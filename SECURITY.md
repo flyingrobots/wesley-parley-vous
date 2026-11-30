@@ -8,7 +8,7 @@ Include what you found, how to reproduce it, the version or commit, and what an 
 
 ## Supported versions
 
-wesley-parley is pre-1.0. Security fixes are made on `main` and released as the next version. Older versions are not patched.
+wesley-parley-vous is pre-1.0. Security fixes are made on `main` and released as the next version. Older versions are not patched.
 
 ## What the target does with its input
 

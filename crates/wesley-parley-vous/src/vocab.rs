@@ -1,5 +1,5 @@
-//! Parley's vocabulary: the `@parley_vous_*` directives Parley declares in its own SDL, interpreted
-//! into the [`model`](crate::model). This is the only place they get their meaning.
+//! Parley-vous's vocabulary: the `@parley_vous_*` directives Parley-vous declares in its own SDL,
+//! interpreted into the [`model`](crate::model). This is the only place they get their meaning.
 //!
 //! Ported from flyingrobots/parley `scripts/sdl-to-json-schema.ts` at `c80771c`, where every rule
 //! here was proven against Parley's 17 hand-written schemas.
@@ -18,7 +18,7 @@ use crate::Error;
 /// The Wesley IR version this target reads.
 pub const IR_VERSION: &str = "1.0.0";
 
-/// Every directive in Parley's vocabulary, with the arguments it takes.
+/// Every directive in Parley-vous's vocabulary, with the arguments it takes.
 pub const DIRECTIVES: &[(&str, &[&str])] = &[
     ("parley_vous_message", &["id", "version", "title"]),
     ("parley_vous_int64", &[]),
@@ -142,7 +142,7 @@ struct Identity {
     version: String,
 }
 
-/// Interprets a Parley SDL's IR into a [`Catalog`].
+/// Interprets a Parley-vous SDL's IR into a [`Catalog`].
 ///
 /// # Errors
 ///
@@ -507,7 +507,7 @@ fn field(
     let r = &f.r#type;
     let optional = arg(d, "parley_vous_optional", &at)?.is_some();
     if r.nullable && !optional {
-        return fail(format!("{at} is nullable but not marked @parley_vous_optional; null is never a legal Parley value, so an optional field is absent when unset"));
+        return fail(format!("{at} is nullable but not marked @parley_vous_optional; null is never a legal Parley-vous value, so an optional field is absent when unset"));
     }
     if !r.nullable && optional {
         return fail(format!("{at} is non-null and marked @parley_vous_optional"));

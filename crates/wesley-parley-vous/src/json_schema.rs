@@ -1,4 +1,4 @@
-//! Parley's message schemas, rendered from the [`model`](crate::model) as JSON Schema 2020-12
+//! Parley-vous's message schemas, rendered from the [`model`](crate::model) as JSON Schema 2020-12
 //! values and printed by `wesley-json-schema`'s canonical printer.
 
 use serde_json::{json, Map, Value as Json};
@@ -6,7 +6,8 @@ use serde_json::{json, Map, Value as Json};
 use crate::model::{Catalog, Field, Message, Object, Value, When};
 use crate::vocab::json_type;
 
-/// Where Parley's message schemas live: a message's `$id` is this, its id, `/`, and its version.
+/// Where Parley-vous's message schemas live: a message's `$id` is this, its id, `/`, and its
+/// version.
 pub const ID_BASE: &str = "https://flyingrobots.dev/parley-vous/schemas/";
 
 /// One message's schema.
@@ -16,7 +17,7 @@ pub struct Document {
     pub id: String,
     /// The message version.
     pub version: String,
-    /// `<id>.schema.json`, the name Parley gives the file.
+    /// `<id>.schema.json`, the name Parley-vous gives the file.
     pub file_name: String,
     /// The schema.
     pub value: Json,

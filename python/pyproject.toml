@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "wesley-parley-vous"
 version = "0.1.0"
-description = "Parley's message types as standard-library Python TypedDicts, rendered from the wesley-parley-vous model."
+description = "Parley-vous's message types as standard-library Python TypedDicts, rendered from the wesley-parley-vous model."
 license = { text = "Apache-2.0" }
 requires-python = ">=3.9"
 dependencies = ["wesley-python>=0.1.0,<0.2"]

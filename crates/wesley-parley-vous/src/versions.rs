@@ -1,4 +1,4 @@
-//! Parley's per-message versioning (spec §4.5; flyingrobots/parley#122), checked against the
+//! Parley-vous's per-message versioning (spec §4.5; flyingrobots/parley#122), checked against the
 //! released snapshots (`schemas/released/<id>/<version>.schema.json`).
 //!
 //! - A message at a released version must render to that snapshot's JSON value (rule (A) of

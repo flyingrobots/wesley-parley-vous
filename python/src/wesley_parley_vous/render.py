@@ -1,8 +1,8 @@
 # Copyright 2026 Captain James
 # SPDX-License-Identifier: Apache-2.0
-"""Parley's message types in Python, rendered from the wesley-parley-vous model.
+"""Parley-vous's message types in Python, rendered from the wesley-parley-vous model.
 
-The model is what ``wesley-parley-vous model`` prints: Parley's vocabulary, interpreted once by the Rust
+The model is what ``wesley-parley-vous model`` prints: Parley-vous's vocabulary, interpreted once by the Rust
 crate. This module reads it and builds a module through wesley-python's syntax API, mirroring the
 TypeScript renderer (``crates/wesley-parley-vous/src/typescript.rs``):
 

@@ -1,4 +1,4 @@
-//! Parley's message types in Rust (flyingrobots/parley#123), rendered from the
+//! Parley-vous's message types in Rust (flyingrobots/parley#123), rendered from the
 //! [`model`](crate::model) as a `syn` tree and printed through wesley-rust's `prettyplease`
 //! printer.
 //!
@@ -10,7 +10,8 @@
 //!   `@parley_vous_enum` are Rust enums whose variants rename to the wire strings.
 //! - Each message has `SCHEMA_ID` and `SCHEMA_VERSION` constants.
 //!
-//! Standard and serde paths are fully qualified, so a Parley type named like one cannot shadow it.
+//! Standard and serde paths are fully qualified, so a Parley-vous type named like one cannot shadow
+//! it.
 
 use std::collections::BTreeMap;
 
@@ -256,7 +257,7 @@ fn rust_type(o: &Object, f: &Field, v: &Value, enums: &Enums) -> TokenStream {
     }
 }
 
-/// An optional field that may hold any JSON value, `null` included: Parley's schema leaves it
+/// An optional field that may hold any JSON value, `null` included: Parley-vous's schema leaves it
 /// unconstrained, so a present `null` is data and must survive a round trip.
 fn keeps_present_null(f: &Field) -> bool {
     !f.required && matches!(f.value, Value::Any)

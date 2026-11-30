@@ -1,13 +1,14 @@
-//! The meaning of a Parley SDL, after its `@parley_vous_*` directives are interpreted and checked.
+//! The meaning of a Parley-vous SDL, after its `@parley_vous_*` directives are interpreted and
+//! checked.
 //!
 //! Every renderer (JSON Schema, TypeScript, Rust, Python) reads this model and nothing else, so
-//! Parley's vocabulary is interpreted exactly once. The model serialises to JSON for renderers
+//! Parley-vous's vocabulary is interpreted exactly once. The model serialises to JSON for renderers
 //! that run in another language (the Python bindings).
 
 use indexmap::IndexMap;
 use serde::Serialize;
 
-/// Everything a Parley SDL declares.
+/// Everything a Parley-vous SDL declares.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct Catalog {
     /// The message types, in the SDL's type-name order.

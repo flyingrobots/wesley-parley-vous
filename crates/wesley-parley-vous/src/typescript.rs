@@ -1,4 +1,4 @@
-//! Parley's message types in TypeScript (flyingrobots/parley#120), rendered from the
+//! Parley-vous's message types in TypeScript (flyingrobots/parley#120), rendered from the
 //! [`model`](crate::model) through wesley-typescript's swc syntax tree.
 //!
 //! - One interface per message and per object a message reaches; an optional field is `field?: T`
@@ -7,7 +7,7 @@
 //! - A GraphQL enum is a string-literal union alias; an inline `@parley_vous_enum` is an inline union.
 //! - `Line` is the union of every message, discriminated by `event`.
 //!
-//! Objects are open in Parley, and TypeScript interfaces are structurally open already, so no
+//! Objects are open in Parley-vous, and TypeScript interfaces are structurally open already, so no
 //! index signature is added: an object literal with a misspelled field is still caught.
 
 use std::collections::BTreeMap;

@@ -1,8 +1,9 @@
-//! `wesley-parley-vous`: reads the Wesley IR of a Parley SDL and writes Parley's artefacts.
+//! `wesley-parley-vous`: reads the Wesley IR of a Parley-vous SDL and writes Parley-vous's
+//! artefacts.
 //!
 //! ```text
-//! wesley schema lower --schema schemas/parley.graphql --json | wesley-parley-vous json-schema --out schemas/
-//! wesley schema lower --schema schemas/parley.graphql --json | wesley-parley-vous model
+//! wesley schema lower --schema spec/parley-vous.graphql --json | wesley-parley-vous json-schema --out schemas/
+//! wesley schema lower --schema spec/parley-vous.graphql --json | wesley-parley-vous model
 //! ```
 
 use std::io::{Read, Write};

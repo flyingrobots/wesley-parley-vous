@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## Unreleased
 
+### Changed
+
+- Parley became Parley-vous (flyingrobots/parley-vous#210), and this target follows (#6). The crate and its binary are `wesley-parley-vous` (library `wesley_parley_vous`); the Python distribution is `wesley-parley-vous`, its package `wesley_parley_vous` and its command `wesley-parley-vous-python`. The vocabulary is `@parley_vous_*`, and the old `@parley_*` names are unknown directives. Message ids are `parley-vous.*`, and every `$id` is under `https://flyingrobots.dev/parley-vous/schemas/`. The fixtures are Parley-vous's SDL and 17 hand-written schemas at `6922da5`, all reproduced as JSON values, and every golden is regenerated. Parley-vous has released no schema, so the old `released/` fixtures have no counterpart: the version check's tests release the hand-written schemas into a temporary tree, and four of Parley's historical snapshots (`parley.lens` and `parley.query`, 1.0.0 and 1.1.0) remain as the real minor releases the bump classification is tested against. Vocabulary errors begin `Parley-vous vocabulary:`.
+
 ### Added
 
 - Parley's message types in Python (`python/`, the package `wesley_parley`, flyingrobots/parley#121): stdlib-only `TypedDict` classes for Python 3.9 or later, rendered from the model through wesley-python's syntax API and printed by `ast.unparse`, with `python -m wesley_parley python [--model FILE] [--out FILE]`. The golden is compiled, imported and type-checked by `mypy --strict --python-version 3.9`; a missing required key, a wrong `event` and a `None` optional are proven type errors. CI runs ruff, mypy and the suite on Python 3.9 and 3.13, and the git hooks run them when `python/.venv` exists.

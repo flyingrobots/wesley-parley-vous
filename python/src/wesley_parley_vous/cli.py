@@ -19,7 +19,7 @@ PROG = "wesley-parley-vous-python"
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog=PROG, description="Render Parley's message types from the wesley-parley-vous model."
+        prog=PROG, description="Render Parley-vous's message types from the wesley-parley-vous model."
     )
     commands = parser.add_subparsers(dest="command", required=True)
     python = commands.add_parser(
