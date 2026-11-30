@@ -1,4 +1,4 @@
-//! Parley's vocabulary refuses what it cannot render faithfully. Ported from flyingrobots/parley
+//! Parley-vous's vocabulary refuses what it cannot render faithfully. Ported from flyingrobots/parley
 //! `scripts/sdl-agreement.test.ts` (SDL-6) at `c80771c`, where the same rules were proven.
 
 use serde_json::{json, Value};

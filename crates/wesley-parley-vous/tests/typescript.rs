@@ -1,4 +1,4 @@
-//! Parley's message types in TypeScript (flyingrobots/parley#120), rendered from the model through
+//! Parley-vous's message types in TypeScript (flyingrobots/parley#120), rendered from the model through
 //! wesley-typescript's swc syntax tree, and type-checked by the real TypeScript compiler.
 
 use std::path::{Path, PathBuf};

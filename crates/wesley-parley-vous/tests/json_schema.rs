@@ -1,4 +1,4 @@
-//! Parley's real SDL, lowered by the published Wesley, reproduces each of Parley's 17
+//! Parley-vous's real SDL, lowered by the published Wesley, reproduces each of Parley-vous's 17
 //! hand-written message schemas as a JSON value (rule (A) of flyingrobots/parley#116).
 
 use std::collections::BTreeMap;
@@ -36,8 +36,8 @@ fn hand_written() -> BTreeMap<String, Value> {
 
 fn generated() -> BTreeMap<String, Value> {
     let ir = wesley_core::lower_schema_sdl(&fixture("parley-vous.graphql"))
-        .expect("Parley's SDL lowers");
-    let catalog = catalog(&ir).expect("Parley's SDL is valid Parley vocabulary");
+        .expect("Parley-vous's SDL lowers");
+    let catalog = catalog(&ir).expect("Parley-vous's SDL is valid Parley-vous vocabulary");
     json_schema::documents(&catalog)
         .into_iter()
         .map(|d| (d.id, d.value))

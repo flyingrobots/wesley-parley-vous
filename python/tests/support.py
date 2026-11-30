@@ -18,7 +18,7 @@ TESTS = ROOT / "tests"
 GOLDEN = TESTS / "golden"
 TYPECHECK = TESTS / "typecheck"
 
-# The Rust crate's golden model is the single source: its own test keeps it fresh against Parley's SDL.
+# The Rust crate's golden model is the single source: its own test keeps it fresh against Parley-vous's SDL.
 MODEL = ROOT.parent / "crates" / "wesley-parley-vous" / "tests" / "golden" / "model.json"
 
 UPDATE_ENV = "WESLEY_UPDATE_GOLDEN"

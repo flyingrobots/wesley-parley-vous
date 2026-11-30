@@ -12,7 +12,7 @@ FROM node@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6e
 FROM rust@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94 AS e2e
 COPY --from=uv /uv /usr/local/bin/uv
 COPY --from=bun /usr/local/bin/bun /usr/local/bin/bun
-# Node and npm: Parley's release-gate tests run `npm pack`, TypeScript's launcher needs `node`, and
+# Node and npm: Parley-vous's release-gate tests run `npm pack`, TypeScript's launcher needs `node`, and
 # wesley-parley-vous's type-check tests run `npx`.
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules

@@ -1,4 +1,4 @@
-//! The generated Rust module for Parley's real SDL is fresh. `tests/rust_bindings.rs` compiles it.
+//! The generated Rust module for Parley-vous's real SDL is fresh. `tests/rust_bindings.rs` compiles it.
 
 use std::path::Path;
 

@@ -1,4 +1,4 @@
-//! The interpreted model of Parley's SDL, as the JSON `wesley-parley-vous model` prints. Renderers in
+//! The interpreted model of Parley-vous's SDL, as the JSON `wesley-parley-vous model` prints. Renderers in
 //! other languages (the Python bindings under `python/`) read this golden, so it must stay fresh.
 
 use std::path::Path;
