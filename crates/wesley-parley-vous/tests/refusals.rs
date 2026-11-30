@@ -85,6 +85,23 @@ fn the_old_parley_vocabulary_is_unknown() {
 }
 
 #[test]
+fn the_old_parley_vocabulary_is_unknown_on_a_field() {
+    // Oracle: as above (flyingrobots/parley-vous#210). A field still marked with the old
+    // @parley_optional is refused by name, not read as optional.
+    let mut v = tiny();
+    let directives = tiny_type(&mut v)["fields"][1]["directives"]
+        .as_object_mut()
+        .expect("directives");
+    directives.remove("parley_vous_optional");
+    directives.insert("parley_optional".into(), json!(true));
+    let e = refusal(&v);
+    assert!(
+        e.contains("Tiny.note: unknown directive @parley_optional"),
+        "{e}"
+    );
+}
+
+#[test]
 fn a_nullable_field_not_marked_optional() {
     let mut v = tiny();
     tiny_type(&mut v)["fields"][1]["directives"] = json!({});
