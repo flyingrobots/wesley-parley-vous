@@ -28,7 +28,7 @@ Parley-vous ([flyingrobots/parley-vous](https://github.com/flyingrobots/parley-v
 
 ## End-to-end check
 
-[`e2e/parley`](e2e/parley/README.md) builds Parley with the pinned Wesley and this target in a hermetic Docker image, with the network disabled, and proves Parley's gate, its 17 schemas, its version check and its TypeScript, Python and Rust bindings. Run it before every release.
+[`e2e/parley-vous`](e2e/parley-vous/README.md) builds Parley-vous with the pinned Wesley and this target in a hermetic Docker image, with the network disabled, and proves Parley-vous's gate, its 17 schemas, its version check and its TypeScript, Python and Rust bindings. Run it before every release.
 
 ## How it generates code
 

@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Each check is a function passed to `step` by name, which shellcheck cannot see.
 # shellcheck disable=SC2329
-# The end-to-end check, run inside the hermetic image with --network none, in a clone of Parley.
+# The end-to-end check, run inside the hermetic image with --network none, in a clone of
+# Parley-vous.
 # Each step reports PASS or FAIL; the run continues so one pass shows every result, and exits 1 if
 # any step failed. Generated files go under /out (mount it to keep them).
 set -uo pipefail
@@ -21,34 +22,33 @@ step() {
   "$@"
   case $? in
     0) results+=("PASS      $name") ;;
-    3) results+=("EXPECTED  $name") ;;
     *) results+=("FAIL      $name"); failed=$((failed + 1)) ;;
   esac
 }
 
 count_files() { find "$1" -maxdepth 1 -type f | wc -l | tr -d ' '; }
 
-sdl=schemas/parley.graphql
+sdl=spec/parley-vous.graphql
 pin="$(jq -r .config.wesley package.json)"
 
 versions() {
   echo "network: $(getent hosts example.com >/dev/null 2>&1 && echo AVAILABLE || echo none)"
-  echo "wesley $(wesley --version) (Parley pins $pin)"
-  wesley-parley --help | head -1
+  echo "wesley $(wesley --version) (Parley-vous pins $pin)"
+  wesley-parley-vous --help | head -1
   python3 --version
   bun --version
   column -t -s $'\t' /e2e/MANIFEST.tsv
   [ "$(wesley --version)" = "$pin" ]
 }
 
-# 1. Parley's own gate, unchanged, with the pinned Wesley on PATH (CI=1: the SDL test may not skip).
+# 1. Parley-vous's own gate, unchanged, with the pinned Wesley on PATH (CI=1: the SDL test may not skip).
 parley_gate() { bun test && bun run check && bun run typecheck; }
 
 lower() { wesley schema lower --schema "$sdl" --json > "$out/ir.json"; }
 
 # 2. The generated schemas equal the hand-written ones as JSON values (rule (A)).
 schemas_equal() {
-  wesley-parley json-schema --ir "$out/ir.json" --out "$out/schemas" || return 1
+  wesley-parley-vous json-schema --ir "$out/ir.json" --out "$out/schemas" || return 1
   local n=0 bad=0 f id
   for f in schemas/*.schema.json; do
     id="$(basename "$f")"
@@ -62,46 +62,54 @@ schemas_equal() {
   [ "$bad" -eq 0 ] && [ "$n" -eq 17 ] && [ "$(count_files "$out/schemas")" -eq "$n" ]
 }
 
-# 3. Every message version checks against the released snapshots (spec §4.5).
-versions_check() { wesley-parley versions --ir "$out/ir.json" --released schemas/released; }
+# 3. Every message version checks against the released snapshots (spec §4.5). Parley-vous has
+#    released nothing (it has no schemas/released/), so the check runs against an empty history and
+#    every one of the 17 messages must be New. A released snapshot appearing fails this step, so
+#    that it is changed deliberately to check against it.
+versions_check() {
+  if [ -e schemas/released ]; then
+    echo "schemas/released exists: Parley-vous has released a schema; check against it instead"
+    return 1
+  fi
+  mkdir -p "$out/released-none" || return 1
+  wesley-parley-vous versions --ir "$out/ir.json" --released "$out/released-none" > "$out/versions.txt" || { cat "$out/versions.txt"; return 1; }
+  cat "$out/versions.txt"
+  local new
+  new="$(grep -c ': New$' "$out/versions.txt")"
+  echo "$new of $(wc -l < "$out/versions.txt" | tr -d ' ') message versions are New"
+  [ "$new" -eq 17 ] && [ "$(wc -l < "$out/versions.txt")" -eq 17 ]
+}
 
 # 4. The generated schemas become the source. Validation cannot differ (step 2 proves every schema
-#    equal as a JSON value, and validation reads only the value), so what this step finds is what
-#    else in Parley observes bytes. Today that is the rule that a top-level schema is byte-identical
-#    to its released snapshot, which rule (A) of flyingrobots/parley#116 replaces with JSON-value
-#    identity (spec change flyingrobots/parley#117). The step passes if Parley accepts the swap, is
-#    EXPECTED if that byte rule is the only refusal, and fails on anything else.
+#    equal as a JSON value, and validation reads only the value), so this step finds whatever else
+#    in Parley-vous observes bytes. Under Parley the only refusal was the rule that a top-level
+#    schema is byte-identical to its released snapshot; Parley-vous has released nothing, so its
+#    check must accept the swap outright, and any refusal fails the step.
 schemas_as_source() {
   cp "$out/schemas/"*.schema.json schemas/ || return 1
-  bun run check > "$out/check.jsonl" 2>&1 && return 0
-  local other
-  other="$(grep '"event":"error"' "$out/check.jsonl" | grep -v 'two files claim .* with different bytes; a released version is immutable' || true)"
-  if [ -z "$other" ] && grep -q 'with different bytes; a released version is immutable' "$out/check.jsonl"; then
-    grep -o 'schemas/released/[^:]*' "$out/check.jsonl" | sort -u | sed 's/^/  byte rule: /'
-    return 3
-  fi
-  echo "$other"
+  bun run check > "$out/check.jsonl" 2>&1 && { echo "Parley-vous's check accepts the generated schemas"; return 0; }
+  grep '"event":"error"' "$out/check.jsonl" || tail -20 "$out/check.jsonl"
   return 1
 }
 
-# 5. TypeScript: the generated module type-checks in both packages under Parley's own compiler and
-#    settings, and a valid use passes while invalid uses fail.
+# 5. TypeScript: the generated module type-checks in the parley-vous package (writer and reader in
+#    one) under Parley-vous's own compiler and settings, and a valid use passes while invalid uses
+#    fail.
 typescript() {
-  wesley-parley typescript --ir "$out/ir.json" --out "$out/messages.generated.ts" || return 1
-  cp "$out/messages.generated.ts" packages/parley-emit/src/messages.generated.ts
-  cp "$out/messages.generated.ts" packages/parley-read/src/messages.generated.ts
+  wesley-parley-vous typescript --ir "$out/ir.json" --out "$out/messages.generated.ts" || return 1
+  cp "$out/messages.generated.ts" packages/parley-vous/src/messages.generated.ts || return 1
   bun run typecheck || return 1
-  # The fixtures import "../../golden/messages.generated", so mirror wesley-parley's tests/ layout, and
-  # run Parley's compiler from there: with no tsconfig.json in the directory, files on the command
-  # line are what it checks.
-  local tsc="$PWD/node_modules/.bin/tsc" dir="$out/ts-uses" fixtures=/src/wesley-parley/crates/wesley-parley/tests/typescript
+  # The fixtures import "../../golden/messages.generated", so mirror wesley-parley-vous's tests/
+  # layout, and run Parley-vous's compiler from there: with no tsconfig.json in the directory, files
+  # on the command line are what it checks.
+  local tsc="$PWD/node_modules/.bin/tsc" dir="$out/ts-uses" fixtures=/src/wesley-parley-vous/crates/wesley-parley-vous/tests/typescript
   mkdir -p "$dir/golden" "$dir/typescript/pass" "$dir/typescript/fail"
   cp "$out/messages.generated.ts" "$dir/golden/"
   cp "$fixtures/pass/"*.ts "$dir/typescript/pass/"
   cp "$fixtures/fail/"*.ts "$dir/typescript/fail/"
   local flags=(--noEmit --strict --target es2022 --module es2022 --moduleResolution bundler)
   (cd "$dir" && "$tsc" "${flags[@]}" golden/messages.generated.ts typescript/pass/*.ts) || return 1
-  echo "a valid use type-checks under Parley's TypeScript ($("$tsc" --version))"
+  echo "a valid use type-checks under Parley-vous's TypeScript ($("$tsc" --version))"
   local f ok=0
   for f in "$dir/typescript/fail/"*.ts; do
     if (cd "$dir" && "$tsc" "${flags[@]}" golden/messages.generated.ts "typescript/fail/$(basename "$f")") >/dev/null 2>&1; then
@@ -116,7 +124,7 @@ typescript() {
 # 6. Python: the generated module is stdlib-only, imports on 3.9 and passes mypy --strict; spliced
 #    into the vendorable writer, the writer's own suite still passes.
 python_bindings() {
-  wesley-parley model --ir "$out/ir.json" | python3 -m wesley_parley python --out "$out/messages.py" || return 1
+  wesley-parley-vous model --ir "$out/ir.json" | python3 -m wesley_parley_vous python --out "$out/messages.py" || return 1
   python3 -I -c "import ast, sys; tree = ast.parse(open('$out/messages.py').read()); mods = {n.module for n in ast.walk(tree) if isinstance(n, ast.ImportFrom)} | {a.name for n in ast.walk(tree) if isinstance(n, ast.Import) for a in n.names}; bad = mods - set(sys.stdlib_module_names if hasattr(sys, 'stdlib_module_names') else {'typing'}); print('imports:', sorted(mods)); sys.exit(1 if bad - {'typing'} else 0)" \
     && python3 -c "import importlib.util as u; s = u.spec_from_file_location('m', '$out/messages.py'); m = u.module_from_spec(s); s.loader.exec_module(m); print('imported', len([k for k in dir(m) if not k.startswith('_')]), 'names')" \
     && python3 -m mypy --strict --python-version 3.9 "$out/messages.py" || return 1
@@ -134,30 +142,30 @@ PY
     && python3 -I "$writer" --vendor-info >/dev/null
 }
 
-# 7. Rust: the generated module for Parley's SDL is the one wesley-parley compiles and round-trips
-#    in its own suite, which runs here offline.
+# 7. Rust: the generated module for Parley-vous's SDL is the one wesley-parley-vous compiles and
+#    round-trips in its own suite, which runs here offline.
 rust_bindings() {
-  wesley-parley rust --ir "$out/ir.json" --out "$out/messages.rs" || return 1
-  if cmp -s "$out/messages.rs" /src/wesley-parley/crates/wesley-parley/tests/golden/messages.rs; then
-    echo "messages.rs equals wesley-parley's compiled, round-tripped golden"
+  wesley-parley-vous rust --ir "$out/ir.json" --out "$out/messages.rs" || return 1
+  if cmp -s "$out/messages.rs" /src/wesley-parley-vous/crates/wesley-parley-vous/tests/golden/messages.rs; then
+    echo "messages.rs equals wesley-parley-vous's compiled, round-tripped golden"
   else
-    echo "note: Parley's SDL differs from wesley-parley's fixture; compiling the generated module"
+    echo "note: Parley-vous's SDL differs from wesley-parley-vous's fixture; compiling the generated module"
   fi
   local rc=0
-  (cd /src/wesley-parley && cargo test --offline --locked -j 2) > "$out/cargo-test.log" 2>&1 || rc=$?
+  (cd /src/wesley-parley-vous && cargo test --offline --locked -j 2) > "$out/cargo-test.log" 2>&1 || rc=$?
   grep -E "^test result|FAILED|panicked|^error" "$out/cargo-test.log"
   return "$rc"
 }
 
 step "toolchain and pins" versions
-step "Parley's own gate (bun test, check, typecheck)" parley_gate
-step "lower Parley's SDL with the pinned Wesley" lower
+step "Parley-vous's own gate (bun test, check, typecheck)" parley_gate
+step "lower Parley-vous's SDL with the pinned Wesley" lower
 step "17 generated schemas equal the hand-written ones as JSON values" schemas_equal
-step "every message version checks against schemas/released" versions_check
-step "TypeScript types type-check in both packages; invalid uses fail" typescript
+step "every message version is New: Parley-vous has released no schema" versions_check
+step "TypeScript types type-check in the parley-vous package; invalid uses fail" typescript
 step "Python TypedDicts: stdlib-only, mypy --strict on 3.9, spliced writer's suite passes" python_bindings
-step "Rust types: wesley-parley's suite offline" rust_bindings
-step "generated schemas as the source: only the byte-identity rule parley#117 replaces refuses them" schemas_as_source
+step "Rust types: wesley-parley-vous's suite offline" rust_bindings
+step "generated schemas as the source: Parley-vous's check accepts them" schemas_as_source
 
 echo
 echo "=== Summary"

@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# Stages a hermetic Docker build context for the Parley-vous end-to-end check.
+#
+# Every source goes in by copy, from committed git objects in local checkouts: no working tree is
+# read, no network is used, and no git remote URL enters the context. Parley-vous goes in as a git
+# bundle (its tests read its history); every other repository as a plain tree.
+#
+#   e2e/parley-vous/stage.sh <context-dir>
+#
+# Environment overrides (defaults in brackets):
+#   GIT_ROOT        directory holding the checkouts [~/git]
+#   PARLEY_DIR      the Parley-vous checkout [$GIT_ROOT/parley-vous, else $GIT_ROOT/parley]
+#   PARLEY_REF      [origin/main]   WESLEY_REF     [v0.3.0-alpha.4]
+#   GENERATOR_REF   commit of wesley-parley-vous, read from the repository holding this script [HEAD]
+#   TARGETS_REF     ref used for every generic wesley-* target repository: their first releases,
+#                   wesley-json-schema, wesley-typescript-syntax and wesley-rust-syntax
+#                   0.1.0-alpha.1 and wesley-python 0.1.0a1 [v0.1.0-alpha.1]
+set -euo pipefail
+
+ctx="${1:?usage: stage.sh <context-dir>}"
+git_root="${GIT_ROOT:-$HOME/git}"
+parley_ref="${PARLEY_REF:-origin/main}"
+wesley_ref="${WESLEY_REF:-v0.3.0-alpha.4}"
+generator_ref="${GENERATOR_REF:-HEAD}"
+targets_ref="${TARGETS_REF:-v0.1.0-alpha.1}"
+here="$(cd "$(dirname "$0")" && pwd)"
+if [ -n "${PARLEY_DIR:-}" ]; then
+  parley="$PARLEY_DIR"
+elif [ -d "$git_root/parley-vous" ]; then
+  parley="$git_root/parley-vous"
+else
+  parley="$git_root/parley"
+fi
+
+if [ -e "$ctx" ] && [ -n "$(command ls -A "$ctx" 2>/dev/null)" ]; then
+  echo "error: $ctx exists and is not empty; give a new directory" >&2
+  exit 2
+fi
+mkdir -p "$ctx/src"
+
+manifest="$ctx/MANIFEST.tsv"
+printf 'repository\tref\tcommit\tform\n' > "$manifest"
+
+commit_of() { git -C "$1" rev-parse --verify --quiet "$2^{commit}"; }
+
+# Parley-vous: a bundle of main's full history, so its release-eligibility tests can read it.
+parley_commit="$(commit_of "$parley" "$parley_ref")" || { echo "error: $parley_ref not found in $parley" >&2; exit 1; }
+# A bundle needs ref names; bundle the ref plus every tag, then check it holds the commit.
+git -C "$parley" bundle create -q "$ctx/src/parley-vous.bundle" "$parley_ref" --tags
+git -C "$parley" bundle list-heads "$ctx/src/parley-vous.bundle" | grep -q "^$parley_commit " || { echo "error: the bundle does not hold $parley_commit" >&2; exit 1; }
+printf 'parley-vous\t%s\t%s\tbundle\n' "$parley_ref" "$parley_commit" >> "$manifest"
+
+# Every other repository: the committed tree only, staged as src/<name>.
+stage_tree() {
+  local name="$1" dir="$2" ref="$3" commit
+  commit="$(commit_of "$dir" "$ref")" || { echo "error: $ref not found in $dir" >&2; exit 1; }
+  mkdir -p "$ctx/src/$name"
+  git -C "$dir" archive --format=tar "$commit" | tar -x -C "$ctx/src/$name"
+  printf '%s\t%s\t%s\ttree\n' "$name" "$ref" "$commit" >> "$manifest"
+}
+stage_tree wesley "$git_root/wesley" "$wesley_ref"
+# The generator under test is the commit this script belongs to, not another checkout's.
+stage_tree wesley-parley-vous "$(git -C "$here" rev-parse --show-toplevel)" "$generator_ref"
+for repo in wesley-json-schema wesley-typescript wesley-rust wesley-python; do
+  stage_tree "$repo" "$git_root/$repo" "$targets_ref"
+done
+
+# wesley-parley-vous pins the generic targets by git URL. In the staged copy each becomes a path
+# dependency on the staged tree, its lockfile git source is dropped (a package without a source is
+# a path package), and its locked version becomes the staged crate's own, so `--locked` still
+# holds and no URL is ever resolved or fetched.
+wp="$ctx/src/wesley-parley-vous"
+manifest_of() { echo "$ctx/src/$1/crates/$2/Cargo.toml"; }
+for pair in wesley-json-schema:wesley-json-schema wesley-typescript:wesley-typescript-syntax wesley-rust:wesley-rust-syntax; do
+  repo="${pair%%:*}" crate="${pair#*:}"
+  version="$(perl -ne 'if (/^version = "([^"]+)"/) { print $1; exit }' "$(manifest_of "$repo" "$crate")")"
+  [ -n "$version" ] || { echo "error: no version in $(manifest_of "$repo" "$crate")" >&2; exit 1; }
+  # perl -i edits in place and leaves no backup file behind (scratch files are never deleted by
+  # this script).
+  CRATE="$crate" REPO="$repo" perl -pi -e 's#^\Q$ENV{CRATE}\E = \{ git = [^}]*\}#$ENV{CRATE} = { path = "../../../$ENV{REPO}/crates/$ENV{CRATE}" }#' "$wp/crates/wesley-parley-vous/Cargo.toml"
+  CRATE="$crate" VERSION="$version" perl -0pi -e 's#(name = "\Q$ENV{CRATE}\E"\n)version = "[^"]*"\n#${1}version = "$ENV{VERSION}"\n#' "$wp/Cargo.lock"
+  printf '%s\t%s\t-\tpath\n' "$crate" "$version" >> "$manifest"
+done
+perl -ni -e 'print unless /^source = "git\+https:\/\/github\.com\/flyingrobots\/wesley-/' "$wp/Cargo.lock"
+perl -ni -e 'print unless /^wesley-python @ git\+/' "$wp/python/requirements-dev.txt"
+
+cp "$here/Dockerfile" "$here/run.sh" "$ctx/"
+if grep -rIlE --exclude=MANIFEST.tsv -e 'git\+(https|ssh)://' -e '\{ *git *= *"' -e 'url = (https|git@)' "$ctx/src" >/dev/null 2>&1; then
+  grep -rIlE --exclude=MANIFEST.tsv -e 'git\+(https|ssh)://' -e '\{ *git *= *"' -e 'url = (https|git@)' "$ctx/src" >&2
+  echo "error: a git remote URL reached the build context" >&2
+  exit 1
+fi
+echo "staged $(($(grep -cE '(tree|bundle)$' "$manifest"))) repositories into $ctx"
+column -t -s $'\t' "$manifest"
