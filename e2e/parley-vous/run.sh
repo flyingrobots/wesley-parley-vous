@@ -144,13 +144,17 @@ PY
 }
 
 # 7. Rust: the generated module for Parley-vous's SDL is the one wesley-parley-vous compiles and
-#    round-trips in its own suite, which runs here offline.
+#    round-trips in its own suite, which runs here offline. A generated module that differs from
+#    the golden fails the step: the suite compiles only the golden, so it would prove nothing.
 rust_bindings() {
+  local golden=/src/wesley-parley-vous/crates/wesley-parley-vous/tests/golden/messages.rs
   wesley-parley-vous rust --ir "$out/ir.json" --out "$out/messages.rs" || return 1
-  if cmp -s "$out/messages.rs" /src/wesley-parley-vous/crates/wesley-parley-vous/tests/golden/messages.rs; then
+  if cmp -s "$out/messages.rs" "$golden"; then
     echo "messages.rs equals wesley-parley-vous's compiled, round-tripped golden"
   else
-    echo "note: Parley-vous's SDL differs from wesley-parley-vous's fixture; compiling the generated module"
+    echo "messages.rs differs from wesley-parley-vous's golden: Parley-vous's SDL has moved past the fixture at the PROVENANCE commit; refresh the fixtures and goldens"
+    diff -u "$golden" "$out/messages.rs" | head -40
+    return 1
   fi
   local rc=0
   (cd /src/wesley-parley-vous && cargo test --offline --locked -j 2) > "$out/cargo-test.log" 2>&1 || rc=$?
