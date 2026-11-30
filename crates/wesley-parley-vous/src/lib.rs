@@ -1,7 +1,7 @@
 //! A Wesley target for Parley.
 //!
 //! Wesley compiles GraphQL SDL to an IR and attaches no meaning to directives. Parley declares its
-//! own vocabulary, the `@parley_*` directives, in its own SDL; this crate is the one place that
+//! own vocabulary, the `@parley_vous_*` directives, in its own SDL; this crate is the one place that
 //! vocabulary means something. [`catalog`] interprets it into a [`model::Catalog`], and each
 //! renderer reads only that model.
 
@@ -20,7 +20,7 @@ pub use vocab::catalog;
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum Error {
     /// The SDL breaks a rule of Parley's vocabulary.
-    #[error("Parley vocabulary: {0}")]
+    #[error("Parley-vous vocabulary: {0}")]
     Vocabulary(String),
     /// A syntax library refused what a renderer built.
     #[error("rendering: {0}")]

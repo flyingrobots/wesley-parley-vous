@@ -1,4 +1,4 @@
-//! Parley's vocabulary: the `@parley_*` directives Parley declares in its own SDL, interpreted
+//! Parley's vocabulary: the `@parley_vous_*` directives Parley declares in its own SDL, interpreted
 //! into the [`model`](crate::model). This is the only place they get their meaning.
 //!
 //! Ported from flyingrobots/parley `scripts/sdl-to-json-schema.ts` at `c80771c`, where every rule
@@ -20,28 +20,28 @@ pub const IR_VERSION: &str = "1.0.0";
 
 /// Every directive in Parley's vocabulary, with the arguments it takes.
 pub const DIRECTIVES: &[(&str, &[&str])] = &[
-    ("parley_message", &["id", "version", "title"]),
-    ("parley_int64", &[]),
-    ("parley_scalar", &["json"]),
-    ("parley_optional", &[]),
-    ("parley_const", &["string", "int", "bool"]),
-    ("parley_message_ref", &[]),
-    ("parley_enum", &["values"]),
-    ("parley_open", &[]),
-    ("parley_closed", &[]),
-    ("parley_pattern", &["regex"]),
-    ("parley_minLength", &["value"]),
-    ("parley_format", &["name"]),
-    ("parley_minimum", &["value"]),
-    ("parley_maximum", &["value"]),
-    ("parley_not_equal", &["int"]),
-    ("parley_minItems", &["value"]),
-    ("parley_maxItems", &["value"]),
-    ("parley_minProperties", &["value"]),
-    ("parley_exclusive", &["fields"]),
-    ("parley_any_non_empty", &["fields"]),
+    ("parley_vous_message", &["id", "version", "title"]),
+    ("parley_vous_int64", &[]),
+    ("parley_vous_scalar", &["json"]),
+    ("parley_vous_optional", &[]),
+    ("parley_vous_const", &["string", "int", "bool"]),
+    ("parley_vous_message_ref", &[]),
+    ("parley_vous_enum", &["values"]),
+    ("parley_vous_open", &[]),
+    ("parley_vous_closed", &[]),
+    ("parley_vous_pattern", &["regex"]),
+    ("parley_vous_minLength", &["value"]),
+    ("parley_vous_format", &["name"]),
+    ("parley_vous_minimum", &["value"]),
+    ("parley_vous_maximum", &["value"]),
+    ("parley_vous_not_equal", &["int"]),
+    ("parley_vous_minItems", &["value"]),
+    ("parley_vous_maxItems", &["value"]),
+    ("parley_vous_minProperties", &["value"]),
+    ("parley_vous_exclusive", &["fields"]),
+    ("parley_vous_any_non_empty", &["fields"]),
     (
-        "parley_when",
+        "parley_vous_when",
         &[
             "path",
             "equals",
@@ -54,14 +54,14 @@ pub const DIRECTIVES: &[(&str, &[&str])] = &[
 ];
 
 const ON_OBJECT: &[&str] = &[
-    "parley_message",
-    "parley_open",
-    "parley_closed",
-    "parley_exclusive",
-    "parley_any_non_empty",
-    "parley_when",
+    "parley_vous_message",
+    "parley_vous_open",
+    "parley_vous_closed",
+    "parley_vous_exclusive",
+    "parley_vous_any_non_empty",
+    "parley_vous_when",
 ];
-const ON_SCALAR: &[&str] = &["parley_int64", "parley_scalar"];
+const ON_SCALAR: &[&str] = &["parley_vous_int64", "parley_vous_scalar"];
 
 fn fail<T>(message: impl Into<String>) -> Result<T, Error> {
     Err(Error::Vocabulary(message.into()))
@@ -164,7 +164,7 @@ pub fn catalog(ir: &WesleyIR) -> Result<Catalog, Error> {
     let mut messages = Vec::new();
     let mut seen = HashSet::new();
     for t in &ir.types {
-        let Some(msg) = arg(&t.directives, "parley_message", &t.name)? else {
+        let Some(msg) = arg(&t.directives, "parley_vous_message", &t.name)? else {
             continue;
         };
         let identity = Identity {
@@ -234,11 +234,11 @@ fn object(
     t: &TypeDefinition,
     message: Option<&Identity>,
 ) -> Result<Object, Error> {
-    let open = arg(&t.directives, "parley_open", &t.name)?.is_some();
-    let closed = arg(&t.directives, "parley_closed", &t.name)?.is_some();
+    let open = arg(&t.directives, "parley_vous_open", &t.name)?.is_some();
+    let closed = arg(&t.directives, "parley_vous_closed", &t.name)?.is_some();
     if open == closed {
         return fail(format!(
-            "{}: an object type carries exactly one of @parley_open and @parley_closed",
+            "{}: an object type carries exactly one of @parley_vous_open and @parley_vous_closed",
             t.name
         ));
     }
@@ -297,16 +297,16 @@ fn rules(
     message: Option<&Identity>,
 ) -> Result<Rules, Error> {
     let mut rules = Rules::default();
-    if let Some(a) = arg(&t.directives, "parley_exclusive", &t.name)? {
+    if let Some(a) = arg(&t.directives, "parley_vous_exclusive", &t.name)? {
         let names = names_arg(&a, "fields", &t.name)?;
         for n in &names {
-            find_field(&o.fields, &t.name, n, "parley_exclusive")?;
+            find_field(&o.fields, &t.name, n, "parley_vous_exclusive")?;
         }
         // `not` of all of them present is "at most one" only for two names.
         let [a_name, b_name] = <[String; 2]>::try_from(names.clone()).map_or_else(
             |_| {
                 fail(format!(
-                    "@parley_exclusive on {} names {} fields; the rendering is exactly two",
+                    "@parley_vous_exclusive on {} names {} fields; the rendering is exactly two",
                     t.name,
                     names.len()
                 ))
@@ -314,41 +314,43 @@ fn rules(
             Ok,
         )?;
         for n in [&a_name, &b_name] {
-            if json_type(&find_field(&o.fields, &t.name, n, "parley_exclusive")?.value).is_none() {
+            if json_type(&find_field(&o.fields, &t.name, n, "parley_vous_exclusive")?.value)
+                .is_none()
+            {
                 return fail(format!(
-                    "@parley_exclusive names {}.{n}, which has no single JSON type",
+                    "@parley_vous_exclusive names {}.{n}, which has no single JSON type",
                     t.name
                 ));
             }
         }
         if a_name == b_name {
             return fail(format!(
-                "@parley_exclusive on {} names {a_name} twice; it needs two different fields",
+                "@parley_vous_exclusive on {} names {a_name} twice; it needs two different fields",
                 t.name
             ));
         }
         rules.exclusive = Some([a_name, b_name]);
     }
-    if let Some(a) = arg(&t.directives, "parley_any_non_empty", &t.name)? {
+    if let Some(a) = arg(&t.directives, "parley_vous_any_non_empty", &t.name)? {
         let names = names_arg(&a, "fields", &t.name)?;
         if names.is_empty() {
             return fail(format!(
-                "@parley_any_non_empty on {} names no fields; it needs at least one",
+                "@parley_vous_any_non_empty on {} names no fields; it needs at least one",
                 t.name
             ));
         }
         for n in &names {
-            let f = find_field(&o.fields, &t.name, n, "parley_any_non_empty")?;
+            let f = find_field(&o.fields, &t.name, n, "parley_vous_any_non_empty")?;
             if !matches!(f.value, Value::List { .. }) {
                 return fail(format!(
-                    "@parley_any_non_empty names {}.{n}, which is not a list",
+                    "@parley_vous_any_non_empty names {}.{n}, which is not a list",
                     t.name
                 ));
             }
         }
         rules.any_non_empty = Some(names);
     }
-    if let Some(a) = arg(&t.directives, "parley_when", &t.name)? {
+    if let Some(a) = arg(&t.directives, "parley_vous_when", &t.name)? {
         rules.when = Some(when(cx, t, o, &a, message)?);
     }
     Ok(rules)
@@ -363,11 +365,14 @@ fn when(
 ) -> Result<When, Error> {
     let path = names_arg(a, "path", &t.name)?;
     if path.is_empty() {
-        return fail(format!("{}: @parley_when needs a non-empty path", t.name));
+        return fail(format!(
+            "{}: @parley_vous_when needs a non-empty path",
+            t.name
+        ));
     }
     let Some(Json::Bool(guarded)) = a.get("guarded") else {
         return fail(format!(
-            "{}: @parley_when needs guarded: true or false",
+            "{}: @parley_vous_when needs guarded: true or false",
             t.name
         ));
     };
@@ -375,11 +380,11 @@ fn when(
     let mut parent_fields: Vec<Field> = o.fields.clone();
     let mut parent_name = t.name.clone();
     for (i, step) in path.iter().enumerate() {
-        let f = find_field(&parent_fields, &parent_name, step, "parley_when")?.clone();
+        let f = find_field(&parent_fields, &parent_name, step, "parley_vous_when")?.clone();
         if i + 1 < path.len() {
             let Value::Object { name, .. } = &f.value else {
                 return fail(format!(
-                    "@parley_when path {}: {parent_name}.{step} is not an object",
+                    "@parley_vous_when path {}: {parent_name}.{step} is not an object",
                     path.join(".")
                 ));
             };
@@ -395,7 +400,7 @@ fn when(
     let _ = message;
     let shape = |name: &str| -> Result<Value, Error> {
         Ok(
-            find_field(&parent_fields, &parent_name, name, "parley_when")?
+            find_field(&parent_fields, &parent_name, name, "parley_vous_when")?
                 .value
                 .clone(),
         )
@@ -405,25 +410,28 @@ fn when(
     check_value(
         &equals,
         &trigger,
-        &format!("@parley_when on {}: equals", t.name),
+        &format!("@parley_vous_when on {}: equals", t.name),
     )?;
 
     let require = names_arg(a, "require", &t.name)?;
     let forbid_otherwise = matches!(a.get("forbidOtherwise"), Some(Json::Bool(true)));
     if forbid_otherwise && require.len() != 1 {
-        return fail(format!("{}: @parley_when forbidOtherwise forbids one required field; `not` of several would only forbid all of them together", t.name));
+        return fail(format!("{}: @parley_vous_when forbidOtherwise forbids one required field; `not` of several would only forbid all of them together", t.name));
     }
     let set: IndexMap<String, Json> = match a.get("set") {
         None | Some(Json::Null) => IndexMap::new(),
         Some(Json::Object(m)) => m.iter().map(|(k, v)| (k.clone(), v.clone())).collect(),
-        Some(_) => return fail(format!("{}: @parley_when set is an object", t.name)),
+        Some(_) => return fail(format!("{}: @parley_vous_when set is an object", t.name)),
     };
     if require.is_empty() && set.is_empty() {
-        return fail(format!("{}: @parley_when requires or sets nothing", t.name));
+        return fail(format!(
+            "{}: @parley_vous_when requires or sets nothing",
+            t.name
+        ));
     }
     for (i, n) in require.iter().enumerate() {
         if require[..i].contains(n) {
-            return fail(format!("{}: @parley_when requires {n} twice", t.name));
+            return fail(format!("{}: @parley_vous_when requires {n} twice", t.name));
         }
     }
     for n in &require {
@@ -433,12 +441,12 @@ fn when(
         check_value(
             v,
             &shape(n)?,
-            &format!("@parley_when on {}: set {n}", t.name),
+            &format!("@parley_vous_when on {}: set {n}", t.name),
         )?;
     }
     if forbid_otherwise && !set.is_empty() {
         return fail(format!(
-            "{}: @parley_when forbidOtherwise applies to required fields only",
+            "{}: @parley_vous_when forbidOtherwise applies to required fields only",
             t.name
         ));
     }
@@ -497,12 +505,12 @@ fn field(
     let at = format!("{}.{}", t.name, f.name);
     let d = &f.directives;
     let r = &f.r#type;
-    let optional = arg(d, "parley_optional", &at)?.is_some();
+    let optional = arg(d, "parley_vous_optional", &at)?.is_some();
     if r.nullable && !optional {
-        return fail(format!("{at} is nullable but not marked @parley_optional; null is never a legal Parley value, so an optional field is absent when unset"));
+        return fail(format!("{at} is nullable but not marked @parley_vous_optional; null is never a legal Parley value, so an optional field is absent when unset"));
     }
     if !r.nullable && optional {
-        return fail(format!("{at} is non-null and marked @parley_optional"));
+        return fail(format!("{at} is non-null and marked @parley_vous_optional"));
     }
     if r.list_wrappers.len() > 1 {
         return fail(format!(
@@ -513,20 +521,24 @@ fn field(
         return fail(format!("{at}: list items are never null"));
     }
 
-    let defining: Vec<&str> = ["parley_const", "parley_message_ref", "parley_enum"]
-        .into_iter()
-        .filter(|n| d.contains_key(*n))
-        .collect();
+    let defining: Vec<&str> = [
+        "parley_vous_const",
+        "parley_vous_message_ref",
+        "parley_vous_enum",
+    ]
+    .into_iter()
+    .filter(|n| d.contains_key(*n))
+    .collect();
     if defining.len() > 1 {
         return fail(format!(
             "{at}: @{} and @{} both define the value; a field takes one",
             defining[0], defining[1]
         ));
     }
-    let mut value = if let Some(lit) = arg(d, "parley_const", &at)? {
+    let mut value = if let Some(lit) = arg(d, "parley_vous_const", &at)? {
         if lit.len() != 1 {
             return fail(format!(
-                "{at}: @parley_const takes exactly one of string, int, bool"
+                "{at}: @parley_vous_const takes exactly one of string, int, bool"
             ));
         }
         let (kind, literal) = lit
@@ -541,25 +553,25 @@ fn field(
         };
         if !fits || r.is_list {
             return fail(format!(
-                "{at}: @parley_const({kind}:) does not fit {}",
+                "{at}: @parley_vous_const({kind}:) does not fit {}",
                 r.base
             ));
         }
         Value::Const { value: literal }
-    } else if arg(d, "parley_message_ref", &at)?.is_some() {
+    } else if arg(d, "parley_vous_message_ref", &at)?.is_some() {
         let Some(identity) = message else {
-            return fail(format!("{at}: @parley_message_ref outside a message"));
+            return fail(format!("{at}: @parley_vous_message_ref outside a message"));
         };
         if r.is_list {
             return fail(format!(
-                "{at}: @parley_message_ref needs a single object, not a list"
+                "{at}: @parley_vous_message_ref needs a single object, not a list"
             ));
         }
         message_ref(cx, &at, &r.base, identity)?
-    } else if let Some(e) = arg(d, "parley_enum", &at)? {
+    } else if let Some(e) = arg(d, "parley_vous_enum", &at)? {
         if r.base != "String" || r.is_list {
             return fail(format!(
-                "{at}: @parley_enum is for a String field whose values are not GraphQL names"
+                "{at}: @parley_vous_enum is for a String field whose values are not GraphQL names"
             ));
         }
         Value::StringEnum {
@@ -587,9 +599,9 @@ fn field(
             other => other,
         };
         for (name, key) in [
-            ("parley_pattern", "regex"),
-            ("parley_minLength", "value"),
-            ("parley_format", "name"),
+            ("parley_vous_pattern", "regex"),
+            ("parley_vous_minLength", "value"),
+            ("parley_vous_format", "name"),
         ] {
             let Some(c) = arg(d, name, &at)? else {
                 continue;
@@ -599,7 +611,7 @@ fn field(
             };
             set_string_constraint(sc, name, &c, key, &at)?;
         }
-        for name in ["parley_minimum", "parley_maximum"] {
+        for name in ["parley_vous_minimum", "parley_vous_maximum"] {
             let Some(c) = arg(d, name, &at)? else {
                 continue;
             };
@@ -607,22 +619,22 @@ fn field(
                 return fail(format!("{at}: @{name} needs an integer"));
             };
             let v = i64_arg(&c, "value", &at)?;
-            if name == "parley_minimum" {
+            if name == "parley_vous_minimum" {
                 constraints.minimum = Some(v);
             } else {
                 constraints.maximum = Some(v);
             }
         }
-        if let Some(c) = arg(d, "parley_not_equal", &at)? {
+        if let Some(c) = arg(d, "parley_vous_not_equal", &at)? {
             let Value::Integer { constraints, .. } = target else {
                 return fail(format!(
-                    "{at}: @parley_not_equal(int:) needs an integer field"
+                    "{at}: @parley_vous_not_equal(int:) needs an integer field"
                 ));
             };
             constraints.not_equal = Some(i64_arg(&c, "int", &at)?);
         }
     }
-    for name in ["parley_minItems", "parley_maxItems"] {
+    for name in ["parley_vous_minItems", "parley_vous_maxItems"] {
         let Some(c) = arg(d, name, &at)? else {
             continue;
         };
@@ -635,13 +647,13 @@ fn field(
             return fail(format!("{at}: @{name} needs a list"));
         };
         let v = u64_arg(&c, "value", &at)?;
-        if name == "parley_minItems" {
+        if name == "parley_vous_minItems" {
             *min_items = Some(v);
         } else {
             *max_items = Some(v);
         }
     }
-    if let Some(c) = arg(d, "parley_minProperties", &at)? {
+    if let Some(c) = arg(d, "parley_vous_minProperties", &at)? {
         let v = u64_arg(&c, "value", &at)?;
         match &mut value {
             Value::Object { min_properties, .. } | Value::JsonObject { min_properties }
@@ -649,7 +661,7 @@ fn field(
             {
                 *min_properties = Some(v);
             }
-            _ => return fail(format!("{at}: @parley_minProperties needs an object")),
+            _ => return fail(format!("{at}: @parley_vous_minProperties needs an object")),
         }
     }
     Ok(Field {
@@ -668,8 +680,8 @@ fn set_string_constraint(
     at: &str,
 ) -> Result<(), Error> {
     match name {
-        "parley_pattern" => sc.pattern = Some(string_arg(c, key, at)?),
-        "parley_minLength" => sc.min_length = Some(u64_arg(c, key, at)?),
+        "parley_vous_pattern" => sc.pattern = Some(string_arg(c, key, at)?),
+        "parley_vous_minLength" => sc.min_length = Some(u64_arg(c, key, at)?),
         _ => sc.format = Some(string_arg(c, key, at)?),
     }
     Ok(())
@@ -688,12 +700,16 @@ fn message_ref(
         .copied()
         .filter(|t| t.kind == TypeKind::Object)
     else {
-        return fail(format!("{at}: @parley_message_ref needs an object type"));
+        return fail(format!(
+            "{at}: @parley_vous_message_ref needs an object type"
+        ));
     };
     let names: Vec<&str> = def.fields.iter().map(|f| f.name.as_str()).collect();
-    if names != ["id", "version"] || arg(&def.directives, "parley_closed", &def.name)?.is_none() {
+    if names != ["id", "version"]
+        || arg(&def.directives, "parley_vous_closed", &def.name)?.is_none()
+    {
         return fail(format!(
-            "{at}: @parley_message_ref needs a closed type of exactly id and version, not {}({})",
+            "{at}: @parley_vous_message_ref needs a closed type of exactly id and version, not {}({})",
             def.name,
             names.join(",")
         ));
@@ -756,7 +772,7 @@ fn base(cx: &mut Context<'_>, at: &str, name: &str) -> Result<Value, Error> {
             type_name: Some(t.name.clone()),
         }),
         TypeKind::Object => {
-            if t.directives.contains_key("parley_message") {
+            if t.directives.contains_key("parley_vous_message") {
                 return fail(format!("{at}: a message type {name} cannot be nested"));
             }
             if t.description.is_some() {
@@ -769,20 +785,20 @@ fn base(cx: &mut Context<'_>, at: &str, name: &str) -> Result<Value, Error> {
             })
         }
         TypeKind::Scalar => {
-            if arg(&t.directives, "parley_int64", name)?.is_some() {
+            if arg(&t.directives, "parley_vous_int64", name)?.is_some() {
                 return Ok(Value::Integer {
                     bits: 64,
                     constraints: IntegerConstraints::default(),
                 });
             }
-            match arg(&t.directives, "parley_scalar", name)?
+            match arg(&t.directives, "parley_vous_scalar", name)?
                 .as_ref()
                 .and_then(|a| a.get("json"))
                 .and_then(Json::as_str)
             {
                 Some("any") => Ok(Value::Any),
                 Some("object") => Ok(Value::JsonObject { min_properties: None }),
-                _ => fail(format!("{at}: scalar {name} declares no JSON kind (@parley_int64, or @parley_scalar(json: \"any\" | \"object\"))")),
+                _ => fail(format!("{at}: scalar {name} declares no JSON kind (@parley_vous_int64, or @parley_vous_scalar(json: \"any\" | \"object\"))")),
             }
         }
         other => fail(format!(

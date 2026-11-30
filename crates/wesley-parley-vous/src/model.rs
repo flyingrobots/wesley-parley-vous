@@ -1,4 +1,4 @@
-//! The meaning of a Parley SDL, after its `@parley_*` directives are interpreted and checked.
+//! The meaning of a Parley SDL, after its `@parley_vous_*` directives are interpreted and checked.
 //!
 //! Every renderer (JSON Schema, TypeScript, Rust, Python) reads this model and nothing else, so
 //! Parley's vocabulary is interpreted exactly once. The model serialises to JSON for renderers

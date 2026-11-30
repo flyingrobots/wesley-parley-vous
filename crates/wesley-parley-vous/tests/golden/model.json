@@ -1,105 +1,105 @@
 {
   "messages": [
     {
-      "id": "parley.cache.hit",
+      "id": "parley-vous.cache.hit",
       "version": "1.0.0",
-      "title": "parley cache hit",
+      "title": "parley-vous cache hit",
       "object": "CacheHit"
     },
     {
-      "id": "parley.command",
+      "id": "parley-vous.command",
       "version": "1.0.0",
-      "title": "parley command",
+      "title": "parley-vous command",
       "object": "Command"
     },
     {
-      "id": "parley.end",
+      "id": "parley-vous.end",
       "version": "1.0.0",
-      "title": "parley end",
+      "title": "parley-vous end",
       "object": "End"
     },
     {
-      "id": "parley.error",
-      "version": "2.0.0",
-      "title": "parley error",
+      "id": "parley-vous.error",
+      "version": "1.0.0",
+      "title": "parley-vous error",
       "object": "Error"
     },
     {
-      "id": "parley.history.transform",
+      "id": "parley-vous.history.transform",
       "version": "1.0.0",
-      "title": "parley history transform",
+      "title": "parley-vous history transform",
       "object": "HistoryTransform"
     },
     {
-      "id": "parley.lens",
-      "version": "1.1.0",
-      "title": "parley lens",
+      "id": "parley-vous.lens",
+      "version": "1.0.0",
+      "title": "parley-vous lens",
       "object": "Lens"
     },
     {
-      "id": "parley.schema",
+      "id": "parley-vous.schema",
       "version": "1.0.0",
-      "title": "parley schema",
+      "title": "parley-vous schema",
       "object": "MessageSchema"
     },
     {
-      "id": "parley.page",
+      "id": "parley-vous.page",
       "version": "1.0.0",
-      "title": "parley page",
+      "title": "parley-vous page",
       "object": "Page"
     },
     {
-      "id": "parley.query",
-      "version": "1.1.0",
-      "title": "parley query",
+      "id": "parley-vous.query",
+      "version": "1.0.0",
+      "title": "parley-vous query",
       "object": "ReadQuery"
     },
     {
-      "id": "parley.receipt.head",
-      "version": "2.0.0",
-      "title": "parley receipt head",
+      "id": "parley-vous.receipt.head",
+      "version": "1.0.0",
+      "title": "parley-vous receipt head",
       "object": "ReceiptHead"
     },
     {
-      "id": "parley.receipt.inputs",
+      "id": "parley-vous.receipt.inputs",
       "version": "1.0.0",
-      "title": "parley receipt inputs",
+      "title": "parley-vous receipt inputs",
       "object": "ReceiptInputs"
     },
     {
-      "id": "parley.receipt.step",
+      "id": "parley-vous.receipt.step",
       "version": "1.0.0",
-      "title": "parley receipt step",
+      "title": "parley-vous receipt step",
       "object": "ReceiptStep"
     },
     {
-      "id": "parley.redaction",
+      "id": "parley-vous.redaction",
       "version": "1.0.0",
-      "title": "parley redaction",
+      "title": "parley-vous redaction",
       "object": "Redaction"
     },
     {
-      "id": "parley.run.bootstrap",
-      "version": "1.1.1",
-      "title": "parley run bootstrap",
+      "id": "parley-vous.run.bootstrap",
+      "version": "1.0.0",
+      "title": "parley-vous run bootstrap",
       "object": "RunBootstrap"
     },
     {
-      "id": "parley.sidecar",
+      "id": "parley-vous.sidecar",
       "version": "1.0.0",
-      "title": "parley sidecar",
+      "title": "parley-vous sidecar",
       "object": "Sidecar"
     },
     {
-      "id": "parley.startup.failed",
+      "id": "parley-vous.startup.failed",
       "version": "1.0.0",
-      "title": "parley startup failed",
+      "title": "parley-vous startup failed",
       "object": "StartupFailed"
     },
     {
-      "id": "parley.warning",
+      "id": "parley-vous.warning",
       "version": "1.0.0",
-      "title": "parley warning",
+      "title": "parley-vous warning",
       "object": "Warning"
     }
   ],
@@ -210,7 +210,7 @@
           "value": {
             "kind": "messageRef",
             "object": "SchemaRef",
-            "id": "parley.cache.hit",
+            "id": "parley-vous.cache.hit",
             "version": "1.0.0"
           }
         }
@@ -318,7 +318,7 @@
           "value": {
             "kind": "messageRef",
             "object": "SchemaRef",
-            "id": "parley.command",
+            "id": "parley-vous.command",
             "version": "1.0.0"
           }
         }
@@ -488,7 +488,7 @@
           "value": {
             "kind": "messageRef",
             "object": "SchemaRef",
-            "id": "parley.end",
+            "id": "parley-vous.end",
             "version": "1.0.0"
           }
         }
@@ -604,8 +604,8 @@
           "value": {
             "kind": "messageRef",
             "object": "SchemaRef",
-            "id": "parley.error",
-            "version": "2.0.0"
+            "id": "parley-vous.error",
+            "version": "1.0.0"
           }
         }
       ],
@@ -804,7 +804,7 @@
           "value": {
             "kind": "messageRef",
             "object": "SchemaRef",
-            "id": "parley.history.transform",
+            "id": "parley-vous.history.transform",
             "version": "1.0.0"
           }
         }
@@ -1009,8 +1009,8 @@
           "value": {
             "kind": "messageRef",
             "object": "SchemaRef",
-            "id": "parley.lens",
-            "version": "1.1.0"
+            "id": "parley-vous.lens",
+            "version": "1.0.0"
           }
         }
       ],
@@ -1277,7 +1277,7 @@
           "value": {
             "kind": "messageRef",
             "object": "SchemaRef",
-            "id": "parley.schema",
+            "id": "parley-vous.schema",
             "version": "1.0.0"
           }
         }
@@ -1352,7 +1352,7 @@
           "value": {
             "kind": "messageRef",
             "object": "SchemaRef",
-            "id": "parley.page",
+            "id": "parley-vous.page",
             "version": "1.0.0"
           }
         }
@@ -1589,7 +1589,7 @@
         },
         {
           "name": "fold",
-          "description": "Whether the read may fold runs it judges to be repeats of one invocation with one result into the most recent of them (flyingrobots/parley#79). false: nothing is folded, so every run in the window keeps its own records and the budget alone decides what the answer names (flyingrobots/parley#133). true or absent: the reader folds, and the result's lens names the runs a fold stands for in the section of the run that stands for them (parley.lens runs.folded.stands_for). The budget can leave that run out of the answer, and its section with it; the lens then reports that fold as a count alone (parley.lens loss.folded). Never inferred: the reader records it only when the asker states it, and the lens echoes it. It selects nothing on a drill-down.",
+          "description": "Whether the read may fold runs it judges to be repeats of one invocation with one result into the most recent of them (flyingrobots/parley#79). false: nothing is folded, so every run in the window keeps its own records and the budget alone decides what the answer names (flyingrobots/parley#133). true or absent: the reader folds, and the result's lens names the runs a fold stands for in the section of the run that stands for them (parley-vous.lens runs.folded.stands_for). The budget can leave that run out of the answer, and its section with it; the lens then reports that fold as a count alone (parley-vous.lens loss.folded). Never inferred: the reader records it only when the asker states it, and the lens echoes it. It selects nothing on a drill-down.",
           "required": false,
           "value": {
             "kind": "boolean"
@@ -1597,7 +1597,7 @@
         },
         {
           "name": "records",
-          "description": "Present only on a drill-down: the records the read asks for by (run, seq), the identity a parley.lens names them by, in the order asked (flyingrobots/parley#51). A drill-down answers with exactly these records in full, a sidecar's stored record included, and an outcome per id; the view and window are recorded and select nothing, budget.records is the number of ids asked, and budget.bytes, when stated, bounds the records opened: whole records in the order asked while their summed size stays within it, and an over_budget outcome with no contents for each id past it (flyingrobots/parley#78). Absent on a read that answers with a digest.",
+          "description": "Present only on a drill-down: the records the read asks for by (run, seq), the identity a parley-vous.lens names them by, in the order asked (flyingrobots/parley#51). A drill-down answers with exactly these records in full, a sidecar's stored record included, and an outcome per id; the view and window are recorded and select nothing, budget.records is the number of ids asked, and budget.bytes, when stated, bounds the records opened: whole records in the order asked while their summed size stays within it, and an over_budget outcome with no contents for each id past it (flyingrobots/parley#78). Absent on a read that answers with a digest.",
           "required": false,
           "value": {
             "kind": "list",
@@ -1614,8 +1614,8 @@
           "value": {
             "kind": "messageRef",
             "object": "SchemaRef",
-            "id": "parley.query",
-            "version": "1.1.0"
+            "id": "parley-vous.query",
+            "version": "1.0.0"
           }
         }
       ],
@@ -1747,8 +1747,8 @@
           "value": {
             "kind": "messageRef",
             "object": "SchemaRef",
-            "id": "parley.receipt.head",
-            "version": "2.0.0"
+            "id": "parley-vous.receipt.head",
+            "version": "1.0.0"
           }
         },
         {
@@ -1845,7 +1845,7 @@
           "value": {
             "kind": "messageRef",
             "object": "SchemaRef",
-            "id": "parley.receipt.inputs",
+            "id": "parley-vous.receipt.inputs",
             "version": "1.0.0"
           }
         }
@@ -1944,7 +1944,7 @@
           "value": {
             "kind": "messageRef",
             "object": "SchemaRef",
-            "id": "parley.receipt.step",
+            "id": "parley-vous.receipt.step",
             "version": "1.0.0"
           }
         }
@@ -2109,7 +2109,7 @@
           "value": {
             "kind": "messageRef",
             "object": "SchemaRef",
-            "id": "parley.redaction",
+            "id": "parley-vous.redaction",
             "version": "1.0.0"
           }
         }
@@ -2209,8 +2209,8 @@
           "value": {
             "kind": "messageRef",
             "object": "SchemaRef",
-            "id": "parley.run.bootstrap",
-            "version": "1.1.1"
+            "id": "parley-vous.run.bootstrap",
+            "version": "1.0.0"
           }
         },
         {
@@ -2526,7 +2526,7 @@
           "value": {
             "kind": "messageRef",
             "object": "SchemaRef",
-            "id": "parley.sidecar",
+            "id": "parley-vous.sidecar",
             "version": "1.0.0"
           }
         }
@@ -2627,7 +2627,7 @@
           "value": {
             "kind": "messageRef",
             "object": "SchemaRef",
-            "id": "parley.startup.failed",
+            "id": "parley-vous.startup.failed",
             "version": "1.0.0"
           }
         }
@@ -2736,7 +2736,7 @@
           "value": {
             "kind": "messageRef",
             "object": "SchemaRef",
-            "id": "parley.warning",
+            "id": "parley-vous.warning",
             "version": "1.0.0"
           }
         }

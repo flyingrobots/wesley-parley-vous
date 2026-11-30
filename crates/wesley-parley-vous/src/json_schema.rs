@@ -7,7 +7,7 @@ use crate::model::{Catalog, Field, Message, Object, Value, When};
 use crate::vocab::json_type;
 
 /// Where Parley's message schemas live: a message's `$id` is this, its id, `/`, and its version.
-pub const ID_BASE: &str = "https://flyingrobots.dev/parley/schemas/";
+pub const ID_BASE: &str = "https://flyingrobots.dev/parley-vous/schemas/";
 
 /// One message's schema.
 #[derive(Debug, Clone, PartialEq)]
