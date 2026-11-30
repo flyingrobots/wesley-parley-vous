@@ -7,7 +7,8 @@ fn generated() -> String {
     let sdl = std::fs::read_to_string(manifest.join("tests/fixtures/parley/parley.graphql"))
         .expect("sdl");
     let ir = wesley_core::lower_schema_sdl(&sdl).expect("lowers");
-    wesley_parley::rust::render(&wesley_parley::catalog(&ir).expect("valid")).expect("renders")
+    wesley_parley_vous::rust::render(&wesley_parley_vous::catalog(&ir).expect("valid"))
+        .expect("renders")
 }
 
 #[test]

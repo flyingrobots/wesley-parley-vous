@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use serde_json::Value;
-use wesley_parley::{catalog, json_schema};
+use wesley_parley_vous::{catalog, json_schema};
 
 fn fixture(path: &str) -> String {
     let p = Path::new(env!("CARGO_MANIFEST_DIR"))

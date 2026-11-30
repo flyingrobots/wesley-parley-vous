@@ -1,4 +1,4 @@
-//! The interpreted model of Parley's SDL, as the JSON `wesley-parley model` prints. Renderers in
+//! The interpreted model of Parley's SDL, as the JSON `wesley-parley-vous model` prints. Renderers in
 //! other languages (the Python bindings under `python/`) read this golden, so it must stay fresh.
 
 use std::path::Path;
@@ -9,7 +9,7 @@ fn the_model_of_parleys_sdl_matches_its_golden_file() {
     let sdl = std::fs::read_to_string(manifest.join("tests/fixtures/parley/parley.graphql"))
         .expect("sdl");
     let ir = wesley_core::lower_schema_sdl(&sdl).expect("lowers");
-    let catalog = wesley_parley::catalog(&ir).expect("valid");
+    let catalog = wesley_parley_vous::catalog(&ir).expect("valid");
     let printed = wesley_json_schema::to_document_string(
         &serde_json::to_value(&catalog).expect("serialises"),
     );

@@ -1,6 +1,6 @@
 # Copyright 2026 Captain James
 # SPDX-License-Identifier: Apache-2.0
-"""The command line: ``python -m wesley_parley python [--model FILE] [--out FILE]``."""
+"""The command line: ``python -m wesley_parley_vous python [--model FILE] [--out FILE]``."""
 
 from __future__ import annotations
 
@@ -9,23 +9,23 @@ import json
 import sys
 from typing import TYPE_CHECKING
 
-from wesley_parley.render import render_model
+from wesley_parley_vous.render import render_model
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-PROG = "wesley-parley-python"
+PROG = "wesley-parley-vous-python"
 
 
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
-        prog=PROG, description="Render Parley's message types from the wesley-parley model."
+        prog=PROG, description="Render Parley's message types from the wesley-parley-vous model."
     )
     commands = parser.add_subparsers(dest="command", required=True)
     python = commands.add_parser(
         "python",
         help="render the message types as standard-library Python TypedDicts",
-        description="Read the model `wesley-parley model` prints and write a Python module of TypedDicts.",
+        description="Read the model `wesley-parley-vous model` prints and write a Python module of TypedDicts.",
     )
     python.add_argument("--model", metavar="FILE", help="the model JSON to read (default: standard input)")
     python.add_argument("--out", metavar="FILE", help="the module to write (default: standard output)")

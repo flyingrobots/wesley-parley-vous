@@ -1,4 +1,4 @@
-//! The `wesley-parley` binary, end to end on Parley's real SDL.
+//! The `wesley-parley-vous` binary, end to end on Parley's real SDL.
 
 use std::io::Write;
 use std::path::Path;
@@ -13,7 +13,7 @@ fn ir_text() -> String {
 }
 
 fn run(args: &[&str], stdin: &str) -> Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_wesley-parley"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_wesley-parley-vous"))
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -31,7 +31,7 @@ fn run(args: &[&str], stdin: &str) -> Output {
 
 #[test]
 fn json_schema_writes_one_file_per_message_equal_to_parleys_as_json() {
-    let out = std::env::temp_dir().join(format!("wesley-parley-cli-{}", std::process::id()));
+    let out = std::env::temp_dir().join(format!("wesley-parley-vous-cli-{}", std::process::id()));
     let o = run(
         &["json-schema", "--out", out.to_str().expect("utf8")],
         &ir_text(),
@@ -83,7 +83,7 @@ fn a_missing_out_is_a_usage_error() {
 
 #[test]
 fn typescript_writes_the_golden_module() {
-    let out = std::env::temp_dir().join(format!("wesley-parley-ts-{}.ts", std::process::id()));
+    let out = std::env::temp_dir().join(format!("wesley-parley-vous-ts-{}.ts", std::process::id()));
     let o = run(
         &["typescript", "--out", out.to_str().expect("utf8")],
         &ir_text(),
@@ -99,7 +99,7 @@ fn typescript_writes_the_golden_module() {
 
 #[test]
 fn rust_writes_the_golden_module() {
-    let out = std::env::temp_dir().join(format!("wesley-parley-rs-{}.rs", std::process::id()));
+    let out = std::env::temp_dir().join(format!("wesley-parley-vous-rs-{}.rs", std::process::id()));
     let o = run(&["rust", "--out", out.to_str().expect("utf8")], &ir_text());
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let golden = std::fs::read_to_string(

@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use wesley_parley::versions::{check, Bump, Verdict};
+use wesley_parley_vous::versions::{check, Bump, Verdict};
 
 fn manifest() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -19,7 +19,7 @@ fn sdl() -> String {
 
 fn verdicts(sdl: &str) -> Vec<(String, Verdict)> {
     let ir = wesley_core::lower_schema_sdl(sdl).expect("lowers");
-    let catalog = wesley_parley::catalog(&ir).expect("valid");
+    let catalog = wesley_parley_vous::catalog(&ir).expect("valid");
     check(&catalog, &released()).expect("reads the snapshots")
 }
 
@@ -160,7 +160,7 @@ fn snapshot(id: &str, version: &str) -> serde_json::Value {
 
 #[test]
 fn parleys_real_lens_1_1_0_release_is_a_minor_change_over_1_0_0() {
-    use wesley_parley::versions::needed_bump;
+    use wesley_parley_vous::versions::needed_bump;
     assert_eq!(
         needed_bump(
             &snapshot("parley.lens", "1.0.0"),
@@ -179,7 +179,7 @@ fn parleys_real_lens_1_1_0_release_is_a_minor_change_over_1_0_0() {
 
 #[test]
 fn a_field_named_description_is_a_field_not_an_annotation() {
-    use wesley_parley::versions::needed_bump;
+    use wesley_parley_vous::versions::needed_bump;
     let old =
         serde_json::json!({"type": "object", "properties": {"description": {"type": "string"}}});
     let new =
@@ -192,13 +192,13 @@ fn a_field_named_description_is_a_field_not_an_annotation() {
 #[test]
 fn a_released_directory_that_does_not_exist_is_an_error_not_an_empty_history() {
     let ir = wesley_core::lower_schema_sdl(&sdl()).expect("lowers");
-    let catalog = wesley_parley::catalog(&ir).expect("valid");
-    let r = wesley_parley::versions::check(
+    let catalog = wesley_parley_vous::catalog(&ir).expect("valid");
+    let r = wesley_parley_vous::versions::check(
         &catalog,
         &manifest().join("tests/fixtures/parley/no-such-dir"),
     );
     assert!(r.is_err());
-    let r = wesley_parley::versions::check(
+    let r = wesley_parley_vous::versions::check(
         &catalog,
         &manifest().join("tests/fixtures/parley/parley.graphql"),
     );

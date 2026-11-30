@@ -3,7 +3,7 @@
 
 use serde_json::{json, Value};
 use wesley_core::WesleyIR;
-use wesley_parley::{catalog, json_schema};
+use wesley_parley_vous::{catalog, json_schema};
 
 /// A minimal well-formed IR: one open message with a closed `_schema`.
 fn tiny() -> Value {
