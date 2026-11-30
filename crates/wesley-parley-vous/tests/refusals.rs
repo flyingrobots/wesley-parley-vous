@@ -10,16 +10,16 @@ fn tiny() -> Value {
     json!({
         "version": "1.0.0",
         "types": [
-            { "name": "SchemaRef", "kind": "OBJECT", "directives": { "parley_closed": true }, "fields": [
+            { "name": "SchemaRef", "kind": "OBJECT", "directives": { "parley_vous_closed": true }, "fields": [
                 { "name": "id", "type": { "base": "String", "nullable": false, "isList": false }, "directives": {} },
                 { "name": "version", "type": { "base": "String", "nullable": false, "isList": false }, "directives": {} }
             ] },
             { "name": "Tiny", "kind": "OBJECT", "description": "A tiny message.",
-              "directives": { "parley_message": { "id": "parley.tiny", "version": "1.0.0", "title": "parley tiny" }, "parley_open": true },
+              "directives": { "parley_vous_message": { "id": "parley-vous.tiny", "version": "1.0.0", "title": "parley-vous tiny" }, "parley_vous_open": true },
               "fields": [
-                { "name": "event", "type": { "base": "String", "nullable": false, "isList": false }, "directives": { "parley_const": { "string": "tiny" } } },
-                { "name": "note", "type": { "base": "String", "nullable": true, "isList": false }, "directives": { "parley_optional": true } },
-                { "name": "_schema", "type": { "base": "SchemaRef", "nullable": false, "isList": false }, "directives": { "parley_message_ref": true } }
+                { "name": "event", "type": { "base": "String", "nullable": false, "isList": false }, "directives": { "parley_vous_const": { "string": "tiny" } } },
+                { "name": "note", "type": { "base": "String", "nullable": true, "isList": false }, "directives": { "parley_vous_optional": true } },
+                { "name": "_schema", "type": { "base": "SchemaRef", "nullable": false, "isList": false }, "directives": { "parley_vous_message_ref": true } }
             ] }
         ]
     })
@@ -43,7 +43,7 @@ fn refusal(v: &Value) -> String {
 fn schema(v: &Value) -> Value {
     let docs = json_schema::documents(&catalog(&ir(v)).expect("valid"));
     docs.into_iter()
-        .find(|d| d.id == "parley.tiny")
+        .find(|d| d.id == "parley-vous.tiny")
         .expect("tiny")
         .value
 }
@@ -55,15 +55,33 @@ fn the_tiny_ir_is_valid_so_each_refusal_below_is_its_one_change() {
     assert_eq!(s["required"], json!(["event", "_schema"]));
     assert_eq!(
         s["properties"]["_schema"]["properties"]["id"],
-        json!({"const": "parley.tiny"})
+        json!({"const": "parley-vous.tiny"})
     );
 }
 
 #[test]
 fn an_unknown_directive() {
     let mut v = tiny();
-    tiny_type(&mut v)["fields"][1]["directives"]["parley_maxLenght"] = json!({"value": 3});
-    assert!(refusal(&v).contains("parley_maxLenght"), "{}", refusal(&v));
+    tiny_type(&mut v)["fields"][1]["directives"]["parley_vous_maxLenght"] = json!({"value": 3});
+    assert!(
+        refusal(&v).contains("parley_vous_maxLenght"),
+        "{}",
+        refusal(&v)
+    );
+}
+
+#[test]
+fn the_old_parley_vocabulary_is_unknown() {
+    // Oracle: Parley-vous renamed every directive to @parley_vous_* (flyingrobots/parley-vous#210);
+    // an SDL still written in the old @parley_* names is not Parley-vous's vocabulary.
+    let mut v = tiny();
+    let directives = tiny_type(&mut v)["directives"]
+        .as_object_mut()
+        .expect("directives");
+    directives.remove("parley_vous_open");
+    directives.insert("parley_open".into(), json!(true));
+    let e = refusal(&v);
+    assert!(e.contains("Tiny: unknown directive @parley_open"), "{e}");
 }
 
 #[test]
@@ -72,7 +90,7 @@ fn a_nullable_field_not_marked_optional() {
     tiny_type(&mut v)["fields"][1]["directives"] = json!({});
     let e = refusal(&v);
     assert!(
-        e.contains("Tiny.note") && e.contains("@parley_optional"),
+        e.contains("Tiny.note") && e.contains("@parley_vous_optional"),
         "{e}"
     );
 }
@@ -83,10 +101,10 @@ fn an_object_type_neither_open_nor_closed() {
     tiny_type(&mut v)["directives"]
         .as_object_mut()
         .expect("map")
-        .remove("parley_open");
+        .remove("parley_vous_open");
     let e = refusal(&v);
     assert!(
-        e.contains("Tiny") && e.contains("@parley_open") && e.contains("@parley_closed"),
+        e.contains("Tiny") && e.contains("@parley_vous_open") && e.contains("@parley_vous_closed"),
         "{e}"
     );
 }
@@ -94,10 +112,10 @@ fn an_object_type_neither_open_nor_closed() {
 #[test]
 fn a_rule_naming_a_field_the_type_does_not_have() {
     let mut v = tiny();
-    tiny_type(&mut v)["directives"]["parley_exclusive"] = json!({"fields": ["note", "nope"]});
+    tiny_type(&mut v)["directives"]["parley_vous_exclusive"] = json!({"fields": ["note", "nope"]});
     let e = refusal(&v);
     assert!(
-        e.contains("@parley_exclusive") && e.contains("Tiny.nope"),
+        e.contains("@parley_vous_exclusive") && e.contains("Tiny.nope"),
         "{e}"
     );
 }
@@ -105,14 +123,14 @@ fn a_rule_naming_a_field_the_type_does_not_have() {
 #[test]
 fn an_unknown_argument_on_a_known_directive() {
     let mut v = tiny();
-    tiny_type(&mut v)["fields"][1]["directives"]["parley_minLength"] =
+    tiny_type(&mut v)["fields"][1]["directives"]["parley_vous_minLength"] =
         json!({"value": 2, "maximum": 3});
     let e = refusal(&v);
     assert!(
-        e.contains("Tiny.note") && e.contains("@parley_minLength") && e.contains("maximum"),
+        e.contains("Tiny.note") && e.contains("@parley_vous_minLength") && e.contains("maximum"),
         "{e}"
     );
-    tiny_type(&mut v)["fields"][1]["directives"]["parley_minLength"] = json!({"value": 2});
+    tiny_type(&mut v)["fields"][1]["directives"]["parley_vous_minLength"] = json!({"value": 2});
     assert_eq!(schema(&v)["properties"]["note"]["minLength"], 2);
 }
 
@@ -120,7 +138,8 @@ fn an_unknown_argument_on_a_known_directive() {
 fn a_field_declared_twice() {
     let mut v = tiny();
     let mut dup = tiny_type(&mut v)["fields"][1].clone();
-    dup["directives"] = json!({"parley_optional": true, "parley_minLength": {"value": 2}});
+    dup["directives"] =
+        json!({"parley_vous_optional": true, "parley_vous_minLength": {"value": 2}});
     tiny_type(&mut v)["fields"]
         .as_array_mut()
         .expect("fields")
@@ -145,7 +164,7 @@ fn a_list_valued_message_ref() {
     tiny_type(&mut v)["fields"][2]["type"] = json!({ "base": "SchemaRef", "nullable": false, "isList": true, "listItemNullable": false });
     let e = refusal(&v);
     assert!(
-        e.contains("Tiny._schema") && e.contains("@parley_message_ref") && e.contains("list"),
+        e.contains("Tiny._schema") && e.contains("@parley_vous_message_ref") && e.contains("list"),
         "{e}"
     );
 }
@@ -167,15 +186,15 @@ fn exclusive_over_three_names_which_not_of_all_present_would_under_enforce() {
     let mut v = tiny();
     for n in ["a", "b", "c"] {
         tiny_type(&mut v)["fields"].as_array_mut().expect("fields").push(json!({
-            "name": n, "type": { "base": "String", "nullable": true, "isList": false }, "directives": { "parley_optional": true }
+            "name": n, "type": { "base": "String", "nullable": true, "isList": false }, "directives": { "parley_vous_optional": true }
         }));
     }
-    tiny_type(&mut v)["directives"]["parley_exclusive"] = json!({"fields": ["a", "b"]});
+    tiny_type(&mut v)["directives"]["parley_vous_exclusive"] = json!({"fields": ["a", "b"]});
     assert!(catalog(&ir(&v)).is_ok());
-    tiny_type(&mut v)["directives"]["parley_exclusive"] = json!({"fields": ["a", "b", "c"]});
+    tiny_type(&mut v)["directives"]["parley_vous_exclusive"] = json!({"fields": ["a", "b", "c"]});
     let e = refusal(&v);
     assert!(
-        e.contains("@parley_exclusive") && e.contains("Tiny") && e.contains("exactly two"),
+        e.contains("@parley_vous_exclusive") && e.contains("Tiny") && e.contains("exactly two"),
         "{e}"
     );
 }
@@ -183,19 +202,19 @@ fn exclusive_over_three_names_which_not_of_all_present_would_under_enforce() {
 /// A message whose optional `detail` object carries a rule on `detail.enabled`.
 fn when_ir(rule: &Value) -> Value {
     let mut v = tiny();
-    v["types"].as_array_mut().expect("types").push(json!({ "name": "Detail", "kind": "OBJECT", "directives": { "parley_open": true }, "fields": [
+    v["types"].as_array_mut().expect("types").push(json!({ "name": "Detail", "kind": "OBJECT", "directives": { "parley_vous_open": true }, "fields": [
         { "name": "enabled", "type": { "base": "Boolean", "nullable": false, "isList": false }, "directives": {} },
-        { "name": "reason", "type": { "base": "String", "nullable": true, "isList": false }, "directives": { "parley_optional": true } },
-        { "name": "note2", "type": { "base": "String", "nullable": true, "isList": false }, "directives": { "parley_optional": true } }
+        { "name": "reason", "type": { "base": "String", "nullable": true, "isList": false }, "directives": { "parley_vous_optional": true } },
+        { "name": "note2", "type": { "base": "String", "nullable": true, "isList": false }, "directives": { "parley_vous_optional": true } }
     ] }));
     tiny_type(&mut v)["fields"].as_array_mut().expect("fields").push(json!({
-        "name": "detail", "type": { "base": "Detail", "nullable": true, "isList": false }, "directives": { "parley_optional": true }
+        "name": "detail", "type": { "base": "Detail", "nullable": true, "isList": false }, "directives": { "parley_vous_optional": true }
     }));
     let mut when = json!({ "path": ["detail", "enabled"], "equals": true, "guarded": true, "forbidOtherwise": true });
     for (k, val) in rule.as_object().expect("rule") {
         when[k] = val.clone();
     }
-    tiny_type(&mut v)["directives"]["parley_when"] = when;
+    tiny_type(&mut v)["directives"]["parley_vous_when"] = when;
     v
 }
 
@@ -232,14 +251,14 @@ fn a_rule_literal_that_violates_the_fields_own_constraints() {
         .expect("fields")
         .push(json!({
             "name": "n", "type": { "base": "Int", "nullable": true, "isList": false },
-            "directives": { "parley_optional": true, "parley_minimum": { "value": 0 } }
+            "directives": { "parley_vous_optional": true, "parley_vous_minimum": { "value": 0 } }
         }));
     let e = refusal(&v);
     assert!(
         e.contains("set n") && e.contains("-1") && e.contains("cannot hold"),
         "{e}"
     );
-    tiny_type(&mut v)["directives"]["parley_when"]["set"] = json!({"n": 0});
+    tiny_type(&mut v)["directives"]["parley_vous_when"]["set"] = json!({"n": 0});
     assert!(catalog(&ir(&v)).is_ok());
 }
 
@@ -253,11 +272,11 @@ fn an_ir_of_another_version_is_refused() {
 #[test]
 fn a_cycle_of_nested_objects_is_refused_not_recursed() {
     let mut v = tiny();
-    v["types"].as_array_mut().expect("types").push(json!({ "name": "Node", "kind": "OBJECT", "directives": { "parley_open": true }, "fields": [
-        { "name": "next", "type": { "base": "Node", "nullable": true, "isList": false }, "directives": { "parley_optional": true } }
+    v["types"].as_array_mut().expect("types").push(json!({ "name": "Node", "kind": "OBJECT", "directives": { "parley_vous_open": true }, "fields": [
+        { "name": "next", "type": { "base": "Node", "nullable": true, "isList": false }, "directives": { "parley_vous_optional": true } }
     ] }));
     tiny_type(&mut v)["fields"].as_array_mut().expect("fields").push(json!({
-        "name": "node", "type": { "base": "Node", "nullable": true, "isList": false }, "directives": { "parley_optional": true }
+        "name": "node", "type": { "base": "Node", "nullable": true, "isList": false }, "directives": { "parley_vous_optional": true }
     }));
     let e = refusal(&v);
     assert!(e.contains("Node") && e.contains("cycle"), "{e}");
@@ -267,7 +286,7 @@ fn a_cycle_of_nested_objects_is_refused_not_recursed() {
 fn a_message_id_that_is_not_a_single_path_component_is_refused() {
     for id in ["../victim", "/abs", "a/b", "a\\b", "..", ".", "", ".hidden"] {
         let mut v = tiny();
-        tiny_type(&mut v)["directives"]["parley_message"]["id"] = json!(id);
+        tiny_type(&mut v)["directives"]["parley_vous_message"]["id"] = json!(id);
         let e = refusal(&v);
         assert!(e.contains("message id"), "{id:?}: {e}");
     }
@@ -276,10 +295,12 @@ fn a_message_id_that_is_not_a_single_path_component_is_refused() {
 #[test]
 fn two_value_directives_on_one_field_are_refused() {
     let mut v = tiny();
-    tiny_type(&mut v)["fields"][0]["directives"]["parley_enum"] = json!({"values": ["b"]});
+    tiny_type(&mut v)["fields"][0]["directives"]["parley_vous_enum"] = json!({"values": ["b"]});
     let e = refusal(&v);
     assert!(
-        e.contains("Tiny.event") && e.contains("@parley_const") && e.contains("@parley_enum"),
+        e.contains("Tiny.event")
+            && e.contains("@parley_vous_const")
+            && e.contains("@parley_vous_enum"),
         "{e}"
     );
 }
@@ -294,7 +315,7 @@ fn a_rule_literal_is_measured_in_characters_as_json_schema_does() {
         .expect("fields")
         .push(json!({
             "name": "label", "type": { "base": "String", "nullable": true, "isList": false },
-            "directives": { "parley_optional": true, "parley_minLength": { "value": 2 } }
+            "directives": { "parley_vous_optional": true, "parley_vous_minLength": { "value": 2 } }
         }));
     let e = refusal(&v);
     assert!(e.contains("set label") && e.contains("cannot hold"), "{e}");
@@ -303,10 +324,10 @@ fn a_rule_literal_is_measured_in_characters_as_json_schema_does() {
 #[test]
 fn an_empty_any_non_empty_list_is_refused() {
     let mut v = tiny();
-    tiny_type(&mut v)["directives"]["parley_any_non_empty"] = json!({"fields": []});
+    tiny_type(&mut v)["directives"]["parley_vous_any_non_empty"] = json!({"fields": []});
     let e = refusal(&v);
     assert!(
-        e.contains("@parley_any_non_empty") && e.contains("at least one"),
+        e.contains("@parley_vous_any_non_empty") && e.contains("at least one"),
         "{e}"
     );
 }
@@ -314,10 +335,10 @@ fn an_empty_any_non_empty_list_is_refused() {
 #[test]
 fn an_exclusive_rule_naming_one_field_twice_is_refused() {
     let mut v = tiny();
-    tiny_type(&mut v)["directives"]["parley_exclusive"] = json!({"fields": ["note", "note"]});
+    tiny_type(&mut v)["directives"]["parley_vous_exclusive"] = json!({"fields": ["note", "note"]});
     let e = refusal(&v);
     assert!(
-        e.contains("@parley_exclusive") && e.contains("twice"),
+        e.contains("@parley_vous_exclusive") && e.contains("twice"),
         "{e}"
     );
 }
@@ -328,7 +349,7 @@ fn a_when_rule_requiring_one_field_twice_is_refused() {
         &json!({"require": ["reason", "reason"], "forbidOtherwise": false}),
     ));
     assert!(
-        e.contains("@parley_when") && e.contains("reason") && e.contains("twice"),
+        e.contains("@parley_vous_when") && e.contains("reason") && e.contains("twice"),
         "{e}"
     );
 }

@@ -9,13 +9,13 @@ use wesley_parley_vous::{catalog, json_schema};
 
 fn fixture(path: &str) -> String {
     let p = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("tests/fixtures/parley")
+        .join("tests/fixtures/parley-vous")
         .join(path);
     std::fs::read_to_string(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()))
 }
 
 fn hand_written() -> BTreeMap<String, Value> {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/parley/schemas");
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/parley-vous/schemas");
     let mut out = BTreeMap::new();
     for entry in std::fs::read_dir(dir).expect("schemas dir") {
         let path = entry.expect("entry").path();
@@ -35,8 +35,8 @@ fn hand_written() -> BTreeMap<String, Value> {
 }
 
 fn generated() -> BTreeMap<String, Value> {
-    let ir =
-        wesley_core::lower_schema_sdl(&fixture("parley.graphql")).expect("Parley's SDL lowers");
+    let ir = wesley_core::lower_schema_sdl(&fixture("parley-vous.graphql"))
+        .expect("Parley's SDL lowers");
     let catalog = catalog(&ir).expect("Parley's SDL is valid Parley vocabulary");
     json_schema::documents(&catalog)
         .into_iter()
@@ -100,29 +100,32 @@ fn every_generated_schema_equals_the_hand_written_one_as_a_json_value() {
 
 #[test]
 fn a_change_in_the_sdl_alone_is_seen() {
-    let sdl = fixture("parley.graphql").replacen(
-        "run: String! @parley_minLength(value: 1)\n  \"Working period",
-        "run: String! @parley_minLength(value: 2)\n  \"Working period",
+    let sdl = fixture("parley-vous.graphql").replacen(
+        "run: String! @parley_vous_minLength(value: 1)\n  \"Working period",
+        "run: String! @parley_vous_minLength(value: 2)\n  \"Working period",
         1,
     );
-    assert_ne!(sdl, fixture("parley.graphql"), "the edit applies");
+    assert_ne!(sdl, fixture("parley-vous.graphql"), "the edit applies");
     let ir = wesley_core::lower_schema_sdl(&sdl).expect("lowers");
     let docs = json_schema::documents(&catalog(&ir).expect("valid"));
     let bootstrap = docs
         .iter()
-        .find(|d| d.id == "parley.run.bootstrap")
+        .find(|d| d.id == "parley-vous.run.bootstrap")
         .expect("bootstrap");
     assert_eq!(bootstrap.value["properties"]["run"]["minLength"], 2);
 }
 
 #[test]
 fn documents_are_named_by_message_id_and_printed_canonically() {
-    let ir = wesley_core::lower_schema_sdl(&fixture("parley.graphql")).expect("lowers");
+    let ir = wesley_core::lower_schema_sdl(&fixture("parley-vous.graphql")).expect("lowers");
     let docs = json_schema::documents(&catalog(&ir).expect("valid"));
-    let end = docs.iter().find(|d| d.id == "parley.end").expect("end");
-    assert_eq!(end.file_name, "parley.end.schema.json");
+    let end = docs
+        .iter()
+        .find(|d| d.id == "parley-vous.end")
+        .expect("end");
+    assert_eq!(end.file_name, "parley-vous.end.schema.json");
     let printed = json_schema::print(end);
-    assert!(printed.starts_with("{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"$id\": \"https://flyingrobots.dev/parley/schemas/parley.end/1.0.0\",\n"));
+    assert!(printed.starts_with("{\n  \"$schema\": \"https://json-schema.org/draft/2020-12/schema\",\n  \"$id\": \"https://flyingrobots.dev/parley-vous/schemas/parley-vous.end/1.0.0\",\n"));
     assert!(printed.ends_with("}\n"));
     assert!(printed.contains("§3.3"), "non-ASCII written as itself");
 }

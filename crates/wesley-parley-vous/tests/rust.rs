@@ -4,8 +4,9 @@ use std::path::Path;
 
 fn generated() -> String {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let sdl = std::fs::read_to_string(manifest.join("tests/fixtures/parley/parley.graphql"))
-        .expect("sdl");
+    let sdl =
+        std::fs::read_to_string(manifest.join("tests/fixtures/parley-vous/parley-vous.graphql"))
+            .expect("sdl");
     let ir = wesley_core::lower_schema_sdl(&sdl).expect("lowers");
     wesley_parley_vous::rust::render(&wesley_parley_vous::catalog(&ir).expect("valid"))
         .expect("renders")

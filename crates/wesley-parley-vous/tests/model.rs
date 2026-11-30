@@ -6,8 +6,9 @@ use std::path::Path;
 #[test]
 fn the_model_of_parleys_sdl_matches_its_golden_file() {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
-    let sdl = std::fs::read_to_string(manifest.join("tests/fixtures/parley/parley.graphql"))
-        .expect("sdl");
+    let sdl =
+        std::fs::read_to_string(manifest.join("tests/fixtures/parley-vous/parley-vous.graphql"))
+            .expect("sdl");
     let ir = wesley_core::lower_schema_sdl(&sdl).expect("lowers");
     let catalog = wesley_parley_vous::catalog(&ir).expect("valid");
     let printed = wesley_json_schema::to_document_string(

@@ -1,12 +1,15 @@
-//! The `wesley-parley-vous` binary, end to end on Parley's real SDL.
+//! The `wesley-parley-vous` binary, end to end on Parley-vous's real SDL.
 
 use std::io::Write;
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 
+mod support;
+
 fn ir_text() -> String {
     let sdl = std::fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/parley/parley.graphql"),
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/parley-vous/parley-vous.graphql"),
     )
     .expect("sdl");
     serde_json::to_string(&wesley_core::lower_schema_sdl(&sdl).expect("lowers")).expect("ir")
@@ -37,7 +40,7 @@ fn json_schema_writes_one_file_per_message_equal_to_parleys_as_json() {
         &ir_text(),
     );
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
-    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/parley/schemas");
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/parley-vous/schemas");
     let mut count = 0;
     for entry in std::fs::read_dir(&fixtures).expect("fixtures") {
         let name = entry.expect("entry").file_name();
@@ -70,10 +73,10 @@ fn model_prints_the_interpreted_catalog() {
 fn a_vocabulary_error_exits_1_and_names_the_rule() {
     let o = run(
         &["model"],
-        r#"{"version":"1.0.0","types":[{"name":"A","kind":"OBJECT","directives":{"parley_bogus":true},"fields":[]}]}"#,
+        r#"{"version":"1.0.0","types":[{"name":"A","kind":"OBJECT","directives":{"parley_vous_bogus":true},"fields":[]}]}"#,
     );
     assert_eq!(o.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&o.stderr).contains("unknown directive @parley_bogus"));
+    assert!(String::from_utf8_lossy(&o.stderr).contains("unknown directive @parley_vous_bogus"));
 }
 
 #[test]
@@ -111,15 +114,16 @@ fn rust_writes_the_golden_module() {
 }
 
 #[test]
-fn versions_passes_parleys_sdl_and_fails_a_changed_release() {
-    let released = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/parley/released");
-    let released = released.to_str().expect("utf8");
+fn versions_passes_parley_vous_sdl_as_released_and_fails_a_changed_release() {
+    let dir = support::released(&[]);
+    let released = dir.to_str().expect("utf8");
     let o = run(&["versions", "--released", released], &ir_text());
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
-    assert!(String::from_utf8_lossy(&o.stdout).contains("parley.end 1.0.0: Released"));
+    assert!(String::from_utf8_lossy(&o.stdout).contains("parley-vous.end 1.0.0: Released"));
 
     let sdl = std::fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/parley/parley.graphql"),
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/parley-vous/parley-vous.graphql"),
     )
     .expect("sdl")
     .replacen(
@@ -131,5 +135,22 @@ fn versions_passes_parleys_sdl_and_fails_a_changed_release() {
         serde_json::to_string(&wesley_core::lower_schema_sdl(&sdl).expect("lowers")).expect("ir");
     let o = run(&["versions", "--released", released], &ir);
     assert_eq!(o.status.code(), Some(1));
-    assert!(String::from_utf8_lossy(&o.stdout).contains("parley.end 1.0.0: ChangedAfterRelease"));
+    assert!(
+        String::from_utf8_lossy(&o.stdout).contains("parley-vous.end 1.0.0: ChangedAfterRelease")
+    );
+    std::fs::remove_dir_all(&dir).expect("cleaned");
+}
+
+#[test]
+fn versions_finds_every_message_new_when_nothing_is_released() {
+    // Oracle: Parley-vous at 6922da5 has no schemas/released/ (PROVENANCE.md).
+    let dir = support::fresh_dir("released-none");
+    let o = run(
+        &["versions", "--released", dir.to_str().expect("utf8")],
+        &ir_text(),
+    );
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let stdout = String::from_utf8_lossy(&o.stdout);
+    assert_eq!(stdout.matches(": New\n").count(), 17, "{stdout}");
+    std::fs::remove_dir_all(&dir).expect("cleaned");
 }

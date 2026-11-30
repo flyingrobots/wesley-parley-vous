@@ -11,8 +11,9 @@ fn manifest() -> &'static Path {
 }
 
 fn generated() -> String {
-    let sdl = std::fs::read_to_string(manifest().join("tests/fixtures/parley/parley.graphql"))
-        .expect("sdl");
+    let sdl =
+        std::fs::read_to_string(manifest().join("tests/fixtures/parley-vous/parley-vous.graphql"))
+            .expect("sdl");
     let ir = wesley_core::lower_schema_sdl(&sdl).expect("lowers");
     typescript::render(&catalog(&ir).expect("valid")).expect("renders")
 }
@@ -38,7 +39,7 @@ fn the_shapes_parley_needs_are_there() {
     for needle in [
         "export interface End {",
         "    event: \"end\";",
-        "    _schema: {\n        id: \"parley.end\";\n        /** Full validation is against the schema for this exact id and version (spec §4.5, §4.6). */\n        version: \"1.0.0\";\n    };",
+        "    _schema: {\n        id: \"parley-vous.end\";\n        /** Full validation is against the schema for this exact id and version (spec §4.5, §4.6). */\n        version: \"1.0.0\";\n    };",
         "    dry_run?: boolean;",
         "export type Line = ",
         "export interface InputDescriptor {",
@@ -121,12 +122,12 @@ fn each_invalid_use_is_a_type_error() {
 #[test]
 fn a_reference_type_also_used_by_an_ordinary_field_is_declared() {
     let sdl = r#"
-type SchemaRef @parley_closed { id: String! version: String! }
+type SchemaRef @parley_vous_closed { id: String! version: String! }
 "A tiny message."
-type Tiny @parley_message(id: "parley.tiny", version: "1.0.0", title: "parley tiny") @parley_open {
-  event: String! @parley_const(string: "tiny")
+type Tiny @parley_vous_message(id: "parley-vous.tiny", version: "1.0.0", title: "parley-vous tiny") @parley_vous_open {
+  event: String! @parley_vous_const(string: "tiny")
   previous: SchemaRef!
-  _schema: SchemaRef! @parley_message_ref
+  _schema: SchemaRef! @parley_vous_message_ref
 }
 "#;
     let ir = wesley_core::lower_schema_sdl(sdl).expect("lowers");
@@ -138,10 +139,10 @@ type Tiny @parley_message(id: "parley.tiny", version: "1.0.0", title: "parley ti
 #[test]
 fn a_type_named_line_is_refused_rather_than_duplicated() {
     let sdl = r#"
-type SchemaRef @parley_closed { id: String! version: String! }
-type Line @parley_message(id: "parley.line", version: "1.0.0", title: "parley line") @parley_open {
-  event: String! @parley_const(string: "line")
-  _schema: SchemaRef! @parley_message_ref
+type SchemaRef @parley_vous_closed { id: String! version: String! }
+type Line @parley_vous_message(id: "parley-vous.line", version: "1.0.0", title: "parley-vous line") @parley_vous_open {
+  event: String! @parley_vous_const(string: "line")
+  _schema: SchemaRef! @parley_vous_message_ref
 }
 "#;
     let ir = wesley_core::lower_schema_sdl(sdl).expect("lowers");
