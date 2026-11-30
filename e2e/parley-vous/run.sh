@@ -34,10 +34,11 @@ pin="$(jq -r .config.wesley package.json)"
 versions() {
   echo "network: $(getent hosts example.com >/dev/null 2>&1 && echo AVAILABLE || echo none)"
   echo "wesley $(wesley --version) (Parley-vous pins $pin)"
-  wesley-parley-vous --help | head -1
+  echo "wesley-parley-vous at $(command -v wesley-parley-vous)"
   python3 --version
-  bun --version
-  column -t -s $'\t' /e2e/MANIFEST.tsv
+  echo "bun $(bun --version)"
+  # The image has no column(1); align the manifest with awk.
+  awk -F'\t' '{ printf "%-26s %-16s %-42s %s\n", $1, $2, $3, $4 }' /e2e/MANIFEST.tsv || return 1
   [ "$(wesley --version)" = "$pin" ]
 }
 
