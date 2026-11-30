@@ -1,6 +1,6 @@
 # Copyright 2026 Captain James
 # SPDX-License-Identifier: Apache-2.0
-"""The command line: ``python -m wesley_parley python [--model FILE] [--out FILE]``."""
+"""The command line: ``python -m wesley_parley_vous python [--model FILE] [--out FILE]``."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from tests.support import GOLDEN, MODEL, SRC
 def _cli(*args: str, stdin: str = "", hash_seed: str = "0") -> subprocess.CompletedProcess[str]:
     env = dict(os.environ, PYTHONPATH=str(SRC), PYTHONHASHSEED=hash_seed)
     return subprocess.run(  # noqa: S603 - runs this interpreter on this package
-        [sys.executable, "-m", "wesley_parley", *args],
+        [sys.executable, "-m", "wesley_parley_vous", *args],
         input=stdin,
         capture_output=True,
         text=True,
@@ -59,7 +59,7 @@ class CommandLineTest(unittest.TestCase):
             result = _cli("python", "--model", str(Path(tmp) / "absent.json"))
         self.assertEqual(result.returncode, 1)
         self.assertEqual(result.stdout, "")
-        self.assertIn("wesley-parley-python: error:", result.stderr)
+        self.assertIn("wesley-parley-vous-python: error:", result.stderr)
 
     def test_invalid_json_is_an_error(self) -> None:
         result = _cli("python", stdin="{not json")

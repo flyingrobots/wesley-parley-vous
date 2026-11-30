@@ -3,9 +3,9 @@ requires = ["setuptools>=61"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "wesley-parley"
+name = "wesley-parley-vous"
 version = "0.1.0"
-description = "Parley's message types as standard-library Python TypedDicts, rendered from the wesley-parley model."
+description = "Parley-vous's message types as standard-library Python TypedDicts, rendered from the wesley-parley-vous model."
 license = { text = "Apache-2.0" }
 requires-python = ">=3.9"
 dependencies = ["wesley-python>=0.1.0,<0.2"]
@@ -16,16 +16,16 @@ classifiers = [
 ]
 
 [project.urls]
-Repository = "https://github.com/flyingrobots/wesley-parley"
+Repository = "https://github.com/flyingrobots/wesley-parley-vous"
 
 [project.scripts]
-wesley-parley-python = "wesley_parley.cli:main"
+wesley-parley-vous-python = "wesley_parley_vous.cli:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
 
 [tool.setuptools.package-data]
-wesley_parley = ["py.typed"]
+wesley_parley_vous = ["py.typed"]
 
 [tool.ruff]
 target-version = "py39"

@@ -1174,7 +1174,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "wesley-parley"
+name = "wesley-parley-vous"
 version = "0.1.0"
 dependencies = [
  "indexmap",
