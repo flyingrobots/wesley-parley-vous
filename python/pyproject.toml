@@ -1,5 +1,6 @@
 [build-system]
-requires = ["setuptools>=61"]
+# 77 is the first setuptools with SPDX `license` expressions and `license-files` (PEP 639).
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,11 +8,11 @@ name = "wesley-parley-vous"
 version = "0.1.0a1"
 description = "Parley-vous's message types as standard-library Python TypedDicts, rendered from the wesley-parley-vous model."
 readme = "README.md"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.9"
 dependencies = ["wesley-python==0.1.0a1"]
 classifiers = [
-    "License :: OSI Approved :: Apache Software License",
     "Programming Language :: Python :: 3",
     "Typing :: Typed",
 ]

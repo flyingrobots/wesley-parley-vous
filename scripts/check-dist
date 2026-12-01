@@ -50,6 +50,12 @@ for path in LICENSE NOTICE src/wesley_parley_vous/py.typed; do
   echo "$sdist_files" | grep -Fqx "wesley_parley_vous-$version/$path" || fail "the sdist lacks $path"
 done
 
+# The test suite needs the repository (fixtures, goldens, scripts, changelog), so the sdist must not
+# ship tests that cannot run from it.
+if echo "$sdist_files" | grep -q "^wesley_parley_vous-$version/tests/"; then
+  fail "the sdist ships tests/, which need the repository"
+fi
+
 work=$(cd "$(mktemp -d)" && pwd -P)
 trap 'rm -rf "${work:?}"' EXIT
 for python_version in "$@"; do

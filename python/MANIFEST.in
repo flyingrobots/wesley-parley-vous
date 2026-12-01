@@ -1,0 +1,3 @@
+# The sdist carries the package, its metadata, README, LICENSE and NOTICE. The test suite needs
+# the repository (the golden model, scripts, the changelog), so it is not shipped.
+prune tests
