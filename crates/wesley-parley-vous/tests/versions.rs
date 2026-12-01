@@ -243,3 +243,75 @@ fn a_released_directory_that_does_not_exist_is_an_error_not_an_empty_history() {
     );
     assert!(r.is_err(), "a file is not a snapshot directory");
 }
+
+/// The verdict on `parley-vous.end` at `version`, against a release of its hand-written schema at
+/// 1.0.0 whose one `"minLength": 1,` is rewritten to `replacement`.
+fn end_against_respelled_snapshot(
+    version: &str,
+    replacement: &str,
+) -> Result<Verdict, wesley_parley_vous::Error> {
+    let s = sdl().replacen(
+        "@parley_vous_message(id: \"parley-vous.end\", version: \"1.0.0\"",
+        &format!("@parley_vous_message(id: \"parley-vous.end\", version: \"{version}\""),
+        1,
+    );
+    let ir = wesley_core::lower_schema_sdl(&s).expect("lowers");
+    let catalog = wesley_parley_vous::catalog(&ir).expect("valid");
+    let released = support::released(&["parley-vous.end"]);
+    let path = released.join("parley-vous.end/1.0.0.schema.json");
+    let text = std::fs::read_to_string(&path).expect("snapshot");
+    assert_eq!(
+        text.matches("\"minLength\": 1,").count(),
+        1,
+        "the anchor is unique"
+    );
+    std::fs::write(&path, text.replacen("\"minLength\": 1,", replacement, 1)).expect("respelled");
+    let verdicts = check(&catalog, &released);
+    std::fs::remove_dir_all(&released).expect("cleaned");
+    verdicts.map(|all| {
+        all.into_iter()
+            .find(|(id, _)| id == "parley-vous.end")
+            .map(|(_, v)| v)
+            .expect("end")
+    })
+}
+
+#[test]
+fn a_snapshot_that_writes_a_number_as_a_decimal_is_still_released() {
+    // Oracle: spec §4.5 rule (A) at flyingrobots/parley-vous@3c69956: 1 and 1.0 are one value.
+    assert_eq!(
+        end_against_respelled_snapshot("1.0.0", "\"minLength\": 1.0,"),
+        Ok(Verdict::Released)
+    );
+}
+
+#[test]
+fn a_snapshot_that_writes_a_number_with_an_exponent_is_still_released() {
+    // Oracle: as above: 1 and 1e0 are one value.
+    assert_eq!(
+        end_against_respelled_snapshot("1.0.0", "\"minLength\": 1e0,"),
+        Ok(Verdict::Released)
+    );
+}
+
+#[test]
+fn a_draft_needs_no_bump_for_a_number_its_snapshot_spells_differently() {
+    // Oracle: as above: the spelling of a number is not part of a schema version.
+    assert_eq!(
+        end_against_respelled_snapshot("1.0.1", "\"minLength\": 1.0,"),
+        Ok(Verdict::Draft {
+            from: "1.0.0".into(),
+            needed: Bump::None,
+        })
+    );
+}
+
+#[test]
+fn a_snapshot_that_repeats_a_member_name_is_refused() {
+    // Oracle: spec §4.5 at flyingrobots/parley-vous@3c69956: a schema file must not repeat a
+    // member name within one object, and a file that does holds no version.
+    let e = end_against_respelled_snapshot("1.0.0", "\"minLength\": 5, \"minLength\": 1,")
+        .expect_err("refused")
+        .to_string();
+    assert!(e.contains("repeats the member name \"minLength\""), "{e}");
+}

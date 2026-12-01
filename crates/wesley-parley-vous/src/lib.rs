@@ -7,6 +7,7 @@
 
 #![deny(missing_docs)]
 
+mod exact;
 pub mod json_schema;
 pub mod model;
 pub mod rust;
