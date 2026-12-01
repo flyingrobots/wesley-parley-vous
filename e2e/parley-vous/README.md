@@ -32,7 +32,7 @@ Run against a clone of Parley-vous with the network disabled (`docker run --netw
 3. Runs `stage.sh`, builds the image, and runs the check with `--network none`.
 4. Writes the MANIFEST, the run time of each phase and the disk figures (bytes used before and after freeing, the peak sampled every 5 seconds while the job runs, the image's content size and `docker system df`) to the job summary, and uploads them as the `e2e-parley-vous` artifact with the MANIFEST, the stage, build and run logs, and the check's `/out` files.
 
-A failing step of the check fails the job. On the first passing run (2026-12-01) the runner's root filesystem, which also holds Docker's data, had 93.1 GB free before the first step and 133.8 GB after it; the job's peak was 15.0 GB above that freed state, and the whole job took about 8 minutes (82 s freeing disk, 293 s building, 92 s checking). A standard runner is enough; no paid larger runner is needed.
+A failing step of the check fails the job. Over the first three runs (2026-12-01) the runner's root filesystem, which also holds Docker's data, had 93.1 GB free before the first step and 133.8 GB after it; the job's peak was 14.9 to 15.0 GB above that freed state (`docker system df`: a 14.5 GB image and 9.6 GB of build cache), and the whole job took 8 to 9.5 minutes (82 to 233 s freeing disk, 250 to 293 s building, 68 to 92 s checking). A standard runner is enough; no paid larger runner is needed.
 
 ### Locally
 
