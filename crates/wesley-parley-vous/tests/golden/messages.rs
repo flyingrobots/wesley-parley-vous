@@ -343,7 +343,7 @@ pub struct InputDescriptor {
     pub role: ::core::option::Option<::std::string::String>,
     #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
     pub sha256: ::core::option::Option<::std::string::String>,
-    /// Why the input could not be read; no digest then.
+    /// Why the input could not be read; no digest then!
     #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
     pub error: ::core::option::Option<::std::string::String>,
     /// Fields this type does not name, kept so they survive a round trip.

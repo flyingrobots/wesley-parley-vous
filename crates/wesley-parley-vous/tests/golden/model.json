@@ -841,7 +841,7 @@
         },
         {
           "name": "error",
-          "description": "Why the input could not be read; no digest then.",
+          "description": "Why the input could not be read; no digest then!",
           "required": false,
           "value": {
             "kind": "string",

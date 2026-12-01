@@ -99,7 +99,7 @@ type InputDescriptor @parley_vous_open @parley_vous_exclusive(fields: ["sha256",
   path: String! @parley_vous_minLength(value: 1)
   role: String @parley_vous_optional @parley_vous_minLength(value: 1)
   sha256: String @parley_vous_optional @parley_vous_pattern(regex: "^[0-9a-f]{64}$")
-  "Why the input could not be read; no digest then."
+  "Why the input could not be read; no digest then!"
   error: String @parley_vous_optional @parley_vous_pattern(regex: "^[a-z0-9_]+(\\.[a-z0-9_]+)+$")
 }
 

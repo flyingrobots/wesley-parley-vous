@@ -42,7 +42,7 @@ export interface InputDescriptor {
     path: string;
     role?: string;
     sha256?: string;
-    /** Why the input could not be read; no digest then. */
+    /** Why the input could not be read; no digest then! */
     error?: string;
 }
 export interface LensAsker {

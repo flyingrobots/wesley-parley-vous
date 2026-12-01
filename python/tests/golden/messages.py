@@ -35,7 +35,7 @@ _InputDescriptorRequired = TypedDict('_InputDescriptorRequired', {'path': str})
 _InputDescriptorOptional = TypedDict('_InputDescriptorOptional', {'role': str, 'sha256': str, 'error': str}, total=False)
 
 class InputDescriptor(_InputDescriptorRequired, _InputDescriptorOptional):
-    """error: Why the input could not be read; no digest then."""
+    """error: Why the input could not be read; no digest then!"""
 _LensAskerRequired = TypedDict('_LensAskerRequired', {'tool': str})
 _LensAskerOptional = TypedDict('_LensAskerOptional', {'cwd': str, 'task': str}, total=False)
 
