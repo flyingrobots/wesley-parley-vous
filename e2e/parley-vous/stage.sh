@@ -3,7 +3,9 @@
 #
 # Every source goes in by copy, from committed git objects in local checkouts: no working tree is
 # read, no network is used, and no git remote URL enters the context. Parley-vous goes in as a git
-# bundle (its tests read its history); every other repository as a plain tree.
+# bundle (its tests read its history); every other repository as a plain tree. The harness (the
+# Dockerfile and run.sh) is copied from the staged generator tree, so it is the GENERATOR_REF
+# commit's own, whatever this script's working tree holds.
 #
 #   e2e/parley-vous/stage.sh <context-dir>
 #
@@ -84,7 +86,13 @@ done
 perl -ni -e 'print unless /^source = "git\+https:\/\/github\.com\/flyingrobots\/wesley-/' "$wp/Cargo.lock"
 perl -ni -e 'print unless /^wesley-python @ git\+/' "$wp/python/requirements-dev.txt"
 
-cp "$here/Dockerfile" "$here/run.sh" "$ctx/"
+# The harness comes from the generator commit's tree, not from this working tree, and is recorded.
+generator_commit="$(awk -F'\t' '$1 == "wesley-parley-vous" { print $3 }' "$manifest")"
+for f in Dockerfile run.sh; do
+  [ -f "$wp/e2e/parley-vous/$f" ] || { echo "error: $generator_ref has no e2e/parley-vous/$f" >&2; exit 1; }
+done
+cp "$wp/e2e/parley-vous/Dockerfile" "$wp/e2e/parley-vous/run.sh" "$ctx/"
+printf 'harness\t%s\t%s\tgenerator tree: e2e/parley-vous/{Dockerfile,run.sh}\n' "$generator_ref" "$generator_commit" >> "$manifest"
 if grep -rIlE --exclude=MANIFEST.tsv -e 'git\+(https|ssh)://' -e '\{ *git *= *"' -e 'url = (https|git@)' "$ctx/src" >/dev/null 2>&1; then
   grep -rIlE --exclude=MANIFEST.tsv -e 'git\+(https|ssh)://' -e '\{ *git *= *"' -e 'url = (https|git@)' "$ctx/src" >&2
   echo "error: a git remote URL reached the build context" >&2
