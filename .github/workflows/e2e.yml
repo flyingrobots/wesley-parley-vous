@@ -141,7 +141,10 @@ jobs:
             exit 1
           }
           tail -20 "$RECORD/build.log"
+          # The image's content size; under the containerd image store this is not its unpacked size
+          # on disk, which `docker system df` shows.
           docker image inspect --format '{{.Size}}' "$IMAGE" | tee "$RECORD/image-bytes"
+          docker system df | tee "$RECORD/docker-df.txt"
           printf 'build\t%s\n' "$(( $(date +%s) - start ))" >> "$RECORD/timings.tsv"
 
       - name: Run the check with no network
@@ -187,7 +190,9 @@ jobs:
             echo "at the end:"
             cat "$RECORD/df-end.txt"
             echo "peak used: $peak ($(( peak / 1073741824 )) GiB), $growth bytes ($(( growth / 1073741824 )) GiB) above the freed state"
-            echo "image size: $(cat "$RECORD/image-bytes" 2>/dev/null || echo none)"
+            echo "image content size: $(cat "$RECORD/image-bytes" 2>/dev/null || echo none)"
+            echo "docker system df:"
+            cat "$RECORD/docker-df.txt" 2>/dev/null || echo none
             echo '```'
             echo
             echo "### Summary"
