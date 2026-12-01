@@ -34,6 +34,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       python-version: ${{ steps.version.outputs.python_version }}
       prerelease: ${{ steps.version.outputs.prerelease }}
+      crate-sha256: ${{ steps.crate.outputs.sha256 }}
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@bf7454d06d71f1098171f2acdf0cd4708d7b5920 # v2.20.0
@@ -111,6 +112,19 @@ jobs:
       - run: cargo test --workspace --all-targets --locked
       - run: scripts/check-package.sh "$CRATE"
       - run: cargo publish --dry-run --locked -p "$CRATE"
+      # The package the gate checked: its SHA-256 is what the crates-io job must reproduce and what
+      # crates.io must serve, and the file itself is kept as an artifact for the record.
+      - name: Package the crate once and record its SHA-256
+        id: crate
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          cargo package --locked -p "$CRATE"
+          mkdir "$RUNNER_TEMP/crate"
+          cp "target/package/${CRATE}-${VERSION}.crate" "$RUNNER_TEMP/crate/"
+          sha=$(sha256sum "$RUNNER_TEMP/crate/${CRATE}-${VERSION}.crate" | cut -d' ' -f1)
+          echo "sha256=$sha" >> "$GITHUB_OUTPUT"
+          echo "${CRATE}-${VERSION}.crate  $sha"
       - name: Lint
         working-directory: python
         run: |
@@ -143,6 +157,11 @@ jobs:
         with:
           name: dist
           path: ${{ runner.temp }}/dist/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: crate
+          path: ${{ runner.temp }}/crate/
           if-no-files-found: error
 
   # The hermetic Parley-vous end-to-end check, on the tagged commit. Nothing is published unless it
@@ -182,16 +201,39 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # v1
         with:
           toolchain: stable
-      - name: Publish, unless crates.io already has this version
+      # Packaging needs no token. The bytes must equal the gate's, so what is published below is
+      # the package the gate checked, not whatever this job's toolchain makes.
+      - name: Package again and require the gate's bytes
         env:
-          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+          GATE_SHA256: ${{ needs.gate.outputs.crate-sha256 }}
+        run: |
+          cargo package --locked -p "$CRATE"
+          got=$(sha256sum "target/package/${CRATE}-${VERSION}.crate" | cut -d' ' -f1)
+          if [ "$got" != "$GATE_SHA256" ]; then
+            echo "::error::this job packaged ${CRATE} ${VERSION} as ${got}, but the gate packaged ${GATE_SHA256}"
+            exit 1
+          fi
+      - name: Ask crates.io whether it has this version
+        id: plan
         run: |
           # cargo info runs outside the workspace so that it asks crates.io, never the local package.
           if (cd "$RUNNER_TEMP" && cargo info "${CRATE}@${VERSION}" --registry crates-io >/dev/null 2>&1); then
             echo "${CRATE} ${VERSION} is already on crates.io; nothing to publish"
-            exit 0
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
           fi
-          cargo publish --locked -p "$CRATE"
+      # The token is in the environment of this step only, and --no-verify keeps it from the build
+      # scripts and proc macros a verifying publish would compile (the gate built and tested them).
+      - name: Publish
+        if: steps.plan.outputs.present != 'true'
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: cargo publish --locked --no-verify -p "$CRATE"
+      - name: Require crates.io to serve the gate's package
+        env:
+          GATE_SHA256: ${{ needs.gate.outputs.crate-sha256 }}
+        run: scripts/check-crates-io "$CRATE" "$VERSION" "$GATE_SHA256" 20
 
   pypi:
     name: Publish to PyPI
@@ -226,13 +268,43 @@ jobs:
         with:
           name: dist
           path: dist/
-      # PyPI never replaces a file, so a re-run after a partial upload skips what is there. The
-      # verify job then refuses unless PyPI's files have exactly the digests the gate built.
+      - name: Choose the files PyPI does not have yet
+        id: plan
+        env:
+          PYTHON_VERSION: ${{ needs.gate.outputs.python-version }}
+        run: |
+          # Decided per file, so a partial upload (one file published, the other not) is completed by
+          # "Re-run failed jobs". A file PyPI has with another SHA-256, or one this build did not
+          # make, stops the release: PyPI never replaces a file, and uploading the rest would leave
+          # one version made of two builds. scripts/release.py upload-plan decides.
+          answer="$RUNNER_TEMP/release.json"
+          status=$(curl -s -o "$answer" -w '%{http_code}' "https://pypi.org/pypi/wesley-parley-vous/${PYTHON_VERSION}/json")
+          case "$status" in
+            200) set -- "$answer" ;;
+            404) set -- ;;
+            *)
+              echo "::error::PyPI answered HTTP $status for wesley-parley-vous ${PYTHON_VERSION}"
+              exit 1
+              ;;
+          esac
+          python3 scripts/release.py upload-plan dist "$@" > "$RUNNER_TEMP/upload.txt"
+          mkdir upload
+          while IFS= read -r name; do
+            cp -- "dist/$name" upload/
+          done < "$RUNNER_TEMP/upload.txt"
+          count=$(wc -l < "$RUNNER_TEMP/upload.txt" | tr -d ' ')
+          if [ "$count" = 0 ]; then
+            echo "::notice::PyPI already has every file of wesley-parley-vous ${PYTHON_VERSION}, with the same digests; nothing to upload"
+          else
+            echo "Uploading $count file(s):"
+            cat "$RUNNER_TEMP/upload.txt"
+          fi
+          echo "count=$count" >> "$GITHUB_OUTPUT"
       - name: Publish by trusted publishing
+        if: steps.plan.outputs.count != '0'
         uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
-          packages-dir: dist/
-          skip-existing: true
+          packages-dir: upload/
 
   verify:
     name: Verify the published versions install
@@ -242,6 +314,7 @@ jobs:
     env:
       VERSION: ${{ needs.gate.outputs.version }}
       PYTHON_VERSION: ${{ needs.gate.outputs.python-version }}
+      CRATE_SHA256: ${{ needs.gate.outputs.crate-sha256 }}
     steps:
       - name: Harden runner
         uses: step-security/harden-runner@bf7454d06d71f1098171f2acdf0cd4708d7b5920 # v2.20.0
@@ -318,6 +391,8 @@ jobs:
           done
           echo "::error::crates.io did not serve ${CRATE} ${VERSION} within 20 attempts"
           exit 1
+      - name: Check crates.io serves the package the gate checked
+        run: scripts/check-crates-io "$CRATE" "$VERSION" "$CRATE_SHA256" 5
       - name: Install the crate from crates.io with its own lockfile and run it
         working-directory: ${{ runner.temp }}
         run: |

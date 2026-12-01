@@ -1,0 +1,43 @@
+#!/bin/sh
+# Checks that crates.io serves a crate version with exactly the SHA-256 the gate computed for the
+# package it checked. crates.io's checksum of a version is the SHA-256 of its .crate file.
+#
+# Usage: scripts/check-crates-io CRATE VERSION SHA256 [ATTEMPTS]
+# Needs curl and jq. Waits up to ATTEMPTS times (default 1), 15 seconds apart, for crates.io to
+# serve the version. CRATES_IO_API overrides the API base (default https://crates.io/api/v1/crates),
+# which the calibration uses with local files. Exit 0 when the checksums are equal, 1 when they are
+# not or the version is never served, 2 on a usage error.
+set -eu
+
+if [ "$#" -lt 3 ] || [ "$#" -gt 4 ]; then
+  echo "usage: scripts/check-crates-io CRATE VERSION SHA256 [ATTEMPTS]" >&2
+  exit 2
+fi
+crate="$1"
+version="$2"
+want="$3"
+attempts="${4:-1}"
+api="${CRATES_IO_API:-https://crates.io/api/v1/crates}"
+
+attempt=1
+while [ "$attempt" -le "$attempts" ]; do
+  # crates.io refuses a request without a User-Agent.
+  if answer="$(curl -sf -A "wesley-parley-vous-release (github.com/flyingrobots/wesley-parley-vous)" "$api/$crate/$version")"; then
+    got="$(printf '%s\n' "$answer" | jq -r '.version.checksum // empty')"
+    if [ -z "$got" ]; then
+      echo "error: crates.io's answer for $crate $version has no checksum" >&2
+      exit 1
+    fi
+    if [ "$got" != "$want" ]; then
+      echo "error: crates.io serves $crate $version with SHA-256 $got, but the gate packaged $want" >&2
+      exit 1
+    fi
+    echo "crates.io serves $crate $version with SHA-256 $got, the gate's package"
+    exit 0
+  fi
+  echo "attempt $attempt/$attempts: crates.io does not serve $crate $version yet" >&2
+  attempt=$((attempt + 1))
+  if [ "$attempt" -le "$attempts" ]; then sleep 15; fi
+done
+echo "error: crates.io did not serve $crate $version" >&2
+exit 1
