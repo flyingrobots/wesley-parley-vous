@@ -114,7 +114,21 @@ pin_of_crate() {
 check_pin wesley-json-schema crates/wesley-json-schema/src "$(pin_of_crate wesley-json-schema)"
 check_pin wesley-typescript crates/wesley-typescript-syntax/src "$(pin_of_crate wesley-typescript-syntax)"
 check_pin wesley-rust crates/wesley-rust-syntax/src "$(pin_of_crate wesley-rust-syntax)"
-check_pin wesley-python src "$(perl -ne 'print "$1\n" if /^wesley-python @ git\+https:\/\/github\.com\/flyingrobots\/wesley-python@([0-9a-f]+)$/' "$wp/python/requirements-dev.txt")"
+# wesley-python is required as one published release (flyingrobots/wesley-parley-vous#11), not a git
+# revision; the image installs the release's source from its tag, so the two must name one version.
+check_release() {
+  local repo=wesley-python pin tag_commit tag_version
+  pin="$(perl -ne 'print "$1\n" if /^dependencies = \["wesley-python==([^"]+)"\]$/' "$wp/python/pyproject.toml")"
+  [ -n "$pin" ] || { echo "error: python/pyproject.toml requires no single exact wesley-python release" >&2; exit 1; }
+  tag_commit="$(commit_of "$git_root/$repo" "$targets_ref")" || { echo "error: $targets_ref not found in $git_root/$repo" >&2; exit 1; }
+  tag_version="$(git -C "$git_root/$repo" show "$tag_commit:src/wesley_python/__init__.py" | perl -ne 'print "$1\n" if /^__version__ = "([^"]+)"$/')"
+  if [ "$pin" != "$tag_version" ]; then
+    echo "error: wesley-parley-vous requires wesley-python==$pin but $targets_ref is version ${tag_version:-unknown}" >&2
+    exit 1
+  fi
+  printf 'pin:%s\t==%s\t%s\trelease equals %s\n' "$repo" "$pin" "$tag_commit" "$targets_ref" >> "$manifest"
+}
+check_release
 
 manifest_of() { echo "$ctx/src/$1/crates/$2/Cargo.toml"; }
 for pair in wesley-json-schema:wesley-json-schema wesley-typescript:wesley-typescript-syntax wesley-rust:wesley-rust-syntax; do
@@ -128,7 +142,6 @@ for pair in wesley-json-schema:wesley-json-schema wesley-typescript:wesley-types
   printf '%s\t%s\t-\tpath\n' "$crate" "$version" >> "$manifest"
 done
 perl -ni -e 'print unless /^source = "git\+https:\/\/github\.com\/flyingrobots\/wesley-/' "$wp/Cargo.lock"
-perl -ni -e 'print unless /^wesley-python @ git\+/' "$wp/python/requirements-dev.txt"
 
 # The harness comes from the generator commit's tree, not from this working tree, and is recorded.
 generator_commit="$(awk -F'\t' '$1 == "wesley-parley-vous" { print $3 }' "$manifest")"
