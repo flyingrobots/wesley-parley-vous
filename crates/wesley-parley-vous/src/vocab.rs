@@ -808,7 +808,6 @@ fn base(cx: &mut Context<'_>, at: &str, name: &str) -> Result<Value, Error> {
     }
 }
 
-/// A message id names a file (`<id>.schema.json`), so it must be one safe path component.
 /// A message version is `MAJOR.MINOR.PATCH` (spec §4.5): three decimal numbers, with no sign and
 /// no leading zero. It is then one path component, so it cannot move a `$id` outside its base.
 fn check_message_version(type_name: &str, version: &str) -> Result<(), Error> {
@@ -829,6 +828,7 @@ fn check_message_version(type_name: &str, version: &str) -> Result<(), Error> {
     }
 }
 
+/// A message id names a file (`<id>.schema.json`), so it must be one safe path component.
 fn check_message_id(type_name: &str, id: &str) -> Result<(), Error> {
     let safe = !id.is_empty()
         && !id.starts_with('.')
