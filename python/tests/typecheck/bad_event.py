@@ -12,5 +12,5 @@ end: End = {
     "status": 0,
     "receipt": "/r.jsonl",
     "redacted": False,
-    "_schema": {"id": "parley.end", "version": "1.0.0"},
+    "_schema": {"id": "parley-vous.end", "version": "1.0.0"},
 }

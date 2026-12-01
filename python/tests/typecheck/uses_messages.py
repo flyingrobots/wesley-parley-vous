@@ -14,7 +14,7 @@ end: End = {
     "status": 0,
     "receipt": "/r.jsonl",
     "redacted": False,
-    "_schema": {"id": "parley.end", "version": "1.0.0"},
+    "_schema": {"id": "parley-vous.end", "version": "1.0.0"},
 }
 
 # An optional key (dry_run) omitted type-checks.
@@ -26,7 +26,7 @@ boot: RunBootstrap = {
     "v": "0.1.0",
     "run": "r",
     "paths": {"receipt": "/r.jsonl"},
-    "_schema": {"id": "parley.run.bootstrap", "version": "1.1.1"},
+    "_schema": {"id": "parley-vous.run.bootstrap", "version": "1.0.0"},
 }
 boot["dry_run"] = True
 

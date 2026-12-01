@@ -1,0 +1,33 @@
+# Parley-vous end-to-end check
+
+Does Parley-vous actually build with the pinned Wesley and this wesley-parley-vous? This check answers that in a hermetic Docker image, before anything is released.
+
+## What it proves
+
+Run against a clone of Parley-vous with the network disabled (`docker run --network none`); the first step fails if the container has any interface besides loopback or can resolve a name:
+
+1. Parley-vous's own gate passes unchanged (`bun test`, `bun run check`, `bun run typecheck`), with the Wesley version Parley-vous pins on `PATH`.
+2. Parley-vous's SDL (`spec/parley-vous.graphql`), lowered by that Wesley, renders all 17 message schemas, each equal to Parley-vous's hand-written schema as a JSON value.
+3. wesley-parley-vous's fixtures and goldens are current: the same SDL renders to the staged fixture schemas as JSON values, and to the staged model, TypeScript and Python goldens byte for byte. Step 2 compares with Parley-vous's own schemas, so a constraint or description that Parley-vous changes in both its SDL and its schemas fails here, not there.
+4. Every message version is `New` (`wesley-parley-vous versions`). Parley-vous has released no schema, so it has no `schemas/released/`, and the check runs against an empty history. The step fails if `schemas/released/` appears, so that it is changed on purpose to check against the released snapshots.
+5. The TypeScript module type-checks inside the `parley-vous` package (the writer and the reader) under Parley-vous's own compiler and settings; a valid use passes and every invalid use is a type error.
+6. The Python module is standard-library only, imports on Python 3.9 and passes `mypy --strict`; spliced into `parley_emit.py`, the writer's own suite still passes.
+7. The Rust module equals wesley-parley-vous's compiled, round-tripped golden, and wesley-parley-vous's suite passes offline.
+8. With the generated schemas swapped in as the source, Parley-vous's check accepts them. Under Parley, the only refusal was the rule that a top-level schema is byte-identical to its released snapshot; with nothing released, any refusal fails this step.
+
+## How it stays hermetic
+
+- `stage.sh` copies every source into the build context from committed git objects in local checkouts: Parley-vous as a git bundle (its tests read its history), every other repository as a plain tree, each at a commit recorded in `MANIFEST.tsv`. No working tree is read. The generator under test is the commit of the repository that holds `stage.sh` (`GENERATOR_REF`), and the harness itself, the `Dockerfile` and `run.sh`, is copied from that commit's tree and recorded in `MANIFEST.tsv` as `harness`.
+- wesley-parley-vous's git dependencies are rewritten to path dependencies on the staged trees, their lockfile sources dropped and their locked versions set to the staged crates' own, so `--locked` holds and no git remote URL enters the context. `stage.sh` refuses to finish if one does: it scans every staged tree and Parley-vous's tree at the staged commit (extracted from the bundle, which grep cannot read). The one URL it allows is npm's `repository` field in a `package.json`, metadata that no step resolves; Parley-vous's two packages carry one each.
+- Base images are pinned by digest. Only the dependency-fetch steps of the build use the network. The build and test steps run with `--network=none`; the setup steps (the npm, npx and bunx links, the `e2e` user, the clone of Parley-vous from the staged bundle, and the final `chown`) run without it but use no network. Cargo and Bun resolve from lockfiles, and the Python patch release (3.9.25, the only interpreter the check uses) and every package in the Python 3.9 tool environment (mypy, setuptools, wheel and their dependencies) are exact versions. Two fetches float: `jq` (apt) and TypeScript 5 (`npx -p typescript@5`, the range wesley-parley-vous's tests name) resolve to whatever is current when the image is built; the toolchain step prints the Python and Bun versions. Every build and test step runs with `--network=none`, and the check itself runs in a container with no network, as an ordinary user (several of Parley-vous's tests prove an unwritable location is handled, which root never sees).
+
+## Run it
+
+```sh
+e2e/parley-vous/stage.sh /tmp/wesley-parley-vous-e2e
+docker build -t wesley-parley-vous-e2e /tmp/wesley-parley-vous-e2e
+mkdir -p /tmp/e2e-out && chmod 777 /tmp/e2e-out
+docker run --rm --network none -v /tmp/e2e-out:/out wesley-parley-vous-e2e
+```
+
+`GIT_ROOT` (default `~/git`) names the directory holding the checkouts, and `PARLEY_DIR` the Parley-vous checkout (default `$GIT_ROOT/parley-vous`, else `$GIT_ROOT/parley`). `PARLEY_REF`, `WESLEY_REF`, `GENERATOR_REF` and `TARGETS_REF` choose the commits, each as a ref or a commit id (defaults: `origin/main`, `v0.3.0-alpha.4`, `HEAD`, `v0.1.0-alpha.1`). The generic targets are staged at their first releases, the tag `v0.1.0-alpha.1` in each repository: wesley-json-schema, wesley-typescript-syntax and wesley-rust-syntax `0.1.0-alpha.1`, and wesley-python `0.1.0a1`. wesley-parley-vous itself pins earlier git revisions of them (in `Cargo.toml` and `python/requirements-dev.txt`); `stage.sh` records each pin in `MANIFEST.tsv` beside its tag, and stops unless the library source (`src/`) is the same at both, apart from a line setting `__version__`. The generated files and logs land in the mounted `/out`. A 4 GB Docker VM is enough; the image links wesley-parley-vous's test binaries two at a time for that reason. Allow about 17 GB of free Docker disk for the build; the finished image is about 8.6 GB. The build uses the network only for its dependency-fetch steps, and the check itself runs with none.

@@ -1,3 +1,3 @@
 # Copyright 2026 Captain James
 # SPDX-License-Identifier: Apache-2.0
-"""The wesley-parley Python test suite."""
+"""The wesley-parley-vous Python test suite."""

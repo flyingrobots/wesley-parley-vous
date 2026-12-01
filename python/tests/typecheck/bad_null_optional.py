@@ -12,6 +12,6 @@ boot: RunBootstrap = {
     "v": "0.1.0",
     "run": "r",
     "paths": {"receipt": "/r.jsonl"},
-    "_schema": {"id": "parley.run.bootstrap", "version": "1.1.1"},
+    "_schema": {"id": "parley-vous.run.bootstrap", "version": "1.0.0"},
     "dry_run": None,
 }
