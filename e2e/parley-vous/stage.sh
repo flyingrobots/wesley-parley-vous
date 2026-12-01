@@ -83,6 +83,36 @@ done
 # a path package), and its locked version becomes the staged crate's own, so `--locked` still
 # holds and no URL is ever resolved or fetched.
 wp="$ctx/src/wesley-parley-vous"
+
+# The repository pins the generic targets at git revisions, but the image builds their release
+# tags. Each pin is recorded next to its tag, and staging stops unless the library source is the
+# same at both. The one difference allowed is a line setting the package's __version__, which a
+# release changes by design.
+check_pin() {
+  local repo="$1" src="$2" pin="$3" pin_commit tag_commit diff changed note
+  [ -n "$pin" ] || { echo "error: no pinned revision found for $repo" >&2; exit 1; }
+  pin_commit="$(commit_of "$git_root/$repo" "$pin")" || { echo "error: pinned revision $pin not found in $git_root/$repo" >&2; exit 1; }
+  tag_commit="$(commit_of "$git_root/$repo" "$targets_ref")" || { echo "error: $targets_ref not found in $git_root/$repo" >&2; exit 1; }
+  diff="$(git -C "$git_root/$repo" diff -U0 "$pin_commit" "$tag_commit" -- "$src")" || { echo "error: cannot diff $repo" >&2; exit 1; }
+  # grep exits 1 when nothing is left, which means no difference beyond __version__.
+  changed="$(printf '%s\n' "$diff" | grep -E '^[-+]' | grep -vE '^(\+\+\+|---) (a/|b/|/dev/null)' | grep -vE '^[-+]__version__ = "[^"]*"$')" || changed=""
+  if [ -n "$changed" ]; then
+    printf '%s\n' "$changed" >&2
+    echo "error: $repo's library source ($src) differs between the pinned $pin and $targets_ref" >&2
+    exit 1
+  fi
+  note="src equals $targets_ref"
+  [ -z "$diff" ] || note="src equals $targets_ref except __version__"
+  printf 'pin:%s\t%s\t%s\t%s\n' "$repo" "$pin" "$pin_commit" "$note" >> "$manifest"
+}
+pin_of_crate() {
+  CRATE="$1" perl -ne 'print "$1\n" if /^\Q$ENV{CRATE}\E = \{ git = "[^"]*", rev = "([0-9a-f]+)" \}/' "$wp/crates/wesley-parley-vous/Cargo.toml"
+}
+check_pin wesley-json-schema crates/wesley-json-schema/src "$(pin_of_crate wesley-json-schema)"
+check_pin wesley-typescript crates/wesley-typescript-syntax/src "$(pin_of_crate wesley-typescript-syntax)"
+check_pin wesley-rust crates/wesley-rust-syntax/src "$(pin_of_crate wesley-rust-syntax)"
+check_pin wesley-python src "$(perl -ne 'print "$1\n" if /^wesley-python @ git\+https:\/\/github\.com\/flyingrobots\/wesley-python@([0-9a-f]+)$/' "$wp/python/requirements-dev.txt")"
+
 manifest_of() { echo "$ctx/src/$1/crates/$2/Cargo.toml"; }
 for pair in wesley-json-schema:wesley-json-schema wesley-typescript:wesley-typescript-syntax wesley-rust:wesley-rust-syntax; do
   repo="${pair%%:*}" crate="${pair#*:}"
