@@ -22,6 +22,20 @@ wesley schema lower --schema spec/parley-vous.graphql --json | wesley-parley-vou
 
 **Parley-vous's real SDL (at `6922da5`), lowered by the published Wesley 0.3.0-alpha.4, reproduces all 17 of Parley-vous's hand-written message schemas as JSON values** (the test fails naming each difference as a JSON Pointer). That is the condition flyingrobots/parley#119 needs to make the SDL the source. With the TypeScript, Rust and Python bindings and the version check, every output Parley-vous's plan asks for (flyingrobots/parley#119 to #123) is generated here. The fixtures and where they come from are in `crates/wesley-parley-vous/tests/fixtures/parley-vous/PROVENANCE.md`.
 
+## Install
+
+Nothing is on a registry yet: the crates.io and PyPI releases come with flyingrobots/wesley-parley-vous#8. Build from a checkout of this repository. The binary:
+
+```sh
+cargo install --path crates/wesley-parley-vous --locked
+```
+
+The Python renderer needs wesley-python. Its only published version, `0.1.0a1`, is outside the range this package requires (flyingrobots/wesley-parley-vous#11), so `pip install ./python` alone fails. Until that is fixed, install the wesley-python revision CI pins with it:
+
+```sh
+pip install "wesley-python @ git+https://github.com/flyingrobots/wesley-python@9ce948901abada83458b4b95f45547e74ff08c55" ./python
+```
+
 ## Where it comes from
 
 Parley-vous ([flyingrobots/parley-vous](https://github.com/flyingrobots/parley-vous), formerly Parley) is a specification of JSON Lines messages for agent-facing command-line tools. A tool author today writes each result message's JSON Schema by hand and repeats its id and version as strings, and the emitted payload is untyped. This target generates those from the tool's SDL, and enforces Parley-vous's per-message versioning (spec §4.5) against the released snapshots. Parley-vous stays the definition of the protocol: this target conforms to the spec and never defines it.
