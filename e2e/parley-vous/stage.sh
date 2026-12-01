@@ -47,9 +47,19 @@ commit_of() { git -C "$1" rev-parse --verify --quiet "$2^{commit}"; }
 
 # Parley-vous: a bundle of main's full history, so its release-eligibility tests can read it.
 parley_commit="$(commit_of "$parley" "$parley_ref")" || { echo "error: $parley_ref not found in $parley" >&2; exit 1; }
-# A bundle needs ref names; bundle the ref plus every tag, then check it holds the commit.
-git -C "$parley" bundle create -q "$ctx/src/parley-vous.bundle" "$parley_ref" --tags
-git -C "$parley" bundle list-heads "$ctx/src/parley-vous.bundle" | grep -q "^$parley_commit " || { echo "error: the bundle does not hold $parley_commit" >&2; exit 1; }
+# A bundle holds only named refs, and PARLEY_REF may be a raw commit id. So the commit is named
+# refs/heads/main, with every tag beside it, in a scratch repository under the context that borrows
+# the checkout's objects (git alternates); the checkout's own refs are never changed. .dockerignore
+# keeps the scratch repository out of the build.
+scratch_git="$ctx/stage-work/parley-vous.git"
+git init -q --bare "$scratch_git"
+parley_objects="$(cd "$parley" && cd "$(git rev-parse --git-common-dir)/objects" && pwd)"
+printf '%s\n' "$parley_objects" > "$scratch_git/objects/info/alternates"
+git -C "$parley" for-each-ref --format='create %(refname) %(objectname)' refs/tags | git -C "$scratch_git" update-ref --stdin
+git -C "$scratch_git" update-ref refs/heads/main "$parley_commit"
+printf 'stage-work\n' > "$ctx/.dockerignore"
+git -C "$scratch_git" bundle create -q "$ctx/src/parley-vous.bundle" refs/heads/main --tags
+git -C "$scratch_git" bundle list-heads "$ctx/src/parley-vous.bundle" | grep -q "^$parley_commit refs/heads/main$" || { echo "error: the bundle does not hold $parley_commit as refs/heads/main" >&2; exit 1; }
 printf 'parley-vous\t%s\t%s\tbundle\n' "$parley_ref" "$parley_commit" >> "$manifest"
 
 # Every other repository: the committed tree only, staged as src/<name>.
