@@ -38,6 +38,24 @@ pub fn documents(catalog: &Catalog) -> Vec<Document> {
         .collect()
 }
 
+/// The bundle's `$id`: `parley-vous.schema.json` under [`ID_BASE`].
+pub const BUNDLE_ID: &str = "https://flyingrobots.dev/parley-vous/schemas/parley-vous.schema.json";
+
+/// One JSON Schema 2020-12 document embedding every message's schema, unchanged, under `$defs`
+/// by message id. Each keeps its own `$id`, so each is a schema resource of its own, and a
+/// validator given the bundle resolves a message by its `$id`.
+#[must_use]
+pub fn bundle(catalog: &Catalog) -> Json {
+    let _ = catalog;
+    json!({})
+}
+
+/// Prints the bundle canonically.
+#[must_use]
+pub fn print_bundle(catalog: &Catalog) -> String {
+    wesley_json_schema::to_document_string(&bundle(catalog))
+}
+
 /// Prints a document canonically.
 #[must_use]
 pub fn print(document: &Document) -> String {

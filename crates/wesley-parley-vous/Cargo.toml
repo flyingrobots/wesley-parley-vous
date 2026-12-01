@@ -32,4 +32,7 @@ syn = { version = "2.0", features = ["full"] }
 wesley-rust-syntax = { git = "https://github.com/flyingrobots/wesley-rust", rev = "f623943c8dc226aa01e9b0d85f5f041b63e88a24" }
 
 [dev-dependencies]
+# Validates the schema bundle against the 2020-12 meta-schema and resolves messages by $id
+# (flyingrobots/wesley-parley-vous#7). Pinned exactly to a release at least two weeks old.
+jsonschema = { version = "=0.61.2", default-features = false }
 pretty_assertions = "1.4"
