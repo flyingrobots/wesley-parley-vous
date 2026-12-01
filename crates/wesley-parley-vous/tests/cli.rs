@@ -34,7 +34,8 @@ fn run(args: &[&str], stdin: &str) -> Output {
 
 #[test]
 fn json_schema_writes_one_file_per_message_equal_to_parleys_as_json() {
-    let out = std::env::temp_dir().join(format!("wesley-parley-vous-cli-{}", std::process::id()));
+    let dir = support::fresh_dir("cli");
+    let out = dir.join("schemas");
     let o = run(
         &["json-schema", "--out", out.to_str().expect("utf8")],
         &ir_text(),
@@ -54,7 +55,6 @@ fn json_schema_writes_one_file_per_message_equal_to_parleys_as_json() {
         count += 1;
     }
     assert_eq!(count, 17);
-    std::fs::remove_dir_all(&out).expect("cleaned");
 }
 
 #[test]
@@ -86,7 +86,8 @@ fn a_missing_out_is_a_usage_error() {
 
 #[test]
 fn typescript_writes_the_golden_module() {
-    let out = std::env::temp_dir().join(format!("wesley-parley-vous-ts-{}.ts", std::process::id()));
+    let dir = support::fresh_dir("ts");
+    let out = dir.join("messages.ts");
     let o = run(
         &["typescript", "--out", out.to_str().expect("utf8")],
         &ir_text(),
@@ -97,12 +98,12 @@ fn typescript_writes_the_golden_module() {
     )
     .expect("golden");
     assert_eq!(std::fs::read_to_string(&out).expect("written"), golden);
-    std::fs::remove_file(&out).expect("cleaned");
 }
 
 #[test]
 fn rust_writes_the_golden_module() {
-    let out = std::env::temp_dir().join(format!("wesley-parley-vous-rs-{}.rs", std::process::id()));
+    let dir = support::fresh_dir("rs");
+    let out = dir.join("messages.rs");
     let o = run(&["rust", "--out", out.to_str().expect("utf8")], &ir_text());
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let golden = std::fs::read_to_string(
@@ -110,7 +111,6 @@ fn rust_writes_the_golden_module() {
     )
     .expect("golden");
     assert_eq!(std::fs::read_to_string(&out).expect("written"), golden);
-    std::fs::remove_file(&out).expect("cleaned");
 }
 
 #[test]
