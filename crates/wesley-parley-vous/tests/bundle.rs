@@ -126,7 +126,6 @@ fn nothing_in_the_bundle_can_use_a_root_as_a_base_uri() {
 fn the_bundle_embeds_every_message_schema_unchanged_under_its_id() {
     let c = parley_vous();
     let bundle = json_schema::bundle(&c);
-    assert_eq!(bundle["$id"], json!(json_schema::BUNDLE_ID));
     let defs = bundle["$defs"].as_object().expect("$defs");
     let documents = json_schema::documents(&c);
     assert_eq!(defs.len(), documents.len());
@@ -137,8 +136,8 @@ fn the_bundle_embeds_every_message_schema_unchanged_under_its_id() {
 }
 
 #[test]
-fn the_bundle_root_is_exactly_its_identity_and_the_messages() {
-    // Nothing at the root may constrain or alter a line: only identity, prose and $defs.
+fn the_bundle_root_has_no_id_and_holds_only_prose_and_the_messages() {
+    // Nothing at the root may constrain or alter a line: only the dialect, prose and $defs.
     let bundle = json_schema::bundle(&parley_vous());
     let keys: Vec<&str> = bundle
         .as_object()
@@ -148,15 +147,13 @@ fn the_bundle_root_is_exactly_its_identity_and_the_messages() {
         .collect();
     let mut keys = keys;
     keys.sort_unstable();
-    assert_eq!(keys, ["$defs", "$id", "$schema", "description", "title"]);
+    assert_eq!(keys, ["$defs", "$schema", "description", "title"]);
     assert_eq!(
         bundle["$schema"],
         json!("https://json-schema.org/draft/2020-12/schema")
     );
-    assert_eq!(
-        bundle["$id"],
-        json!("https://flyingrobots.dev/parley-vous/schemas/parley-vous.schema.json")
-    );
+    // The bundle is packaging: the messages' own `$id`s are its only identities.
+    assert!(bundle.get("$id").is_none(), "the bundle has a root $id");
 }
 
 #[test]
