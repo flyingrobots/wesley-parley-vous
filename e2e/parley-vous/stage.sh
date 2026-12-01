@@ -40,6 +40,9 @@ if [ -e "$ctx" ] && [ -n "$(command ls -A "$ctx" 2>/dev/null)" ]; then
   exit 2
 fi
 mkdir -p "$ctx/src"
+# Absolute from here on: some git commands below run with -C, which would read a relative path
+# against another directory.
+ctx="$(CDPATH='' cd -- "$ctx" && pwd)"
 
 manifest="$ctx/MANIFEST.tsv"
 printf 'repository\tref\tcommit\tform\n' > "$manifest"
