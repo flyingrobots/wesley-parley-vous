@@ -1,8 +1,10 @@
 //! Parley-vous's per-message versioning (spec §4.5; flyingrobots/parley#122), checked against the
 //! released snapshots (`schemas/released/<id>/<version>.schema.json`).
 //!
-//! - A message at a released version must render to that snapshot's JSON value (rule (A) of
-//!   flyingrobots/parley#116): a released schema never changes.
+//! - A message at a released version must render to that snapshot's JSON value: spec §4.5 rule (A)
+//!   (flyingrobots/parley-vous@3c69956), which compares numbers by the mathematical value their
+//!   text states and refuses a text that repeats a member name ([`crate::exact`]). A released
+//!   schema never changes.
 //! - A message at an unreleased version is a draft. It may change in place, but its version must be
 //!   at least as big a bump over the latest release as its change needs: a description edit needs a
 //!   patch, a new optional field a minor, and anything else (a new required field, a changed
@@ -11,8 +13,11 @@
 use std::cmp::Ordering;
 use std::path::Path;
 
-use serde_json::{Map, Value};
+use std::collections::BTreeMap;
 
+use serde_json::Value;
+
+use crate::exact::{self, Exact};
 use crate::json_schema::documents;
 use crate::model::Catalog;
 use crate::Error;
@@ -82,7 +87,8 @@ fn parse_version(s: &str) -> Option<Version> {
 ///
 /// # Errors
 ///
-/// [`Error::Released`] when a snapshot cannot be read or a version is not `MAJOR.MINOR.PATCH`.
+/// [`Error::Released`] when a snapshot cannot be read, is not one JSON value or repeats a member
+/// name (spec §4.5), or a version is not `MAJOR.MINOR.PATCH`.
 pub fn check(catalog: &Catalog, released: &Path) -> Result<Vec<(String, Verdict)>, Error> {
     // A missing or unreadable snapshot root is an error, never an empty history: otherwise a
     // misspelt path would pass every changed release as new.
@@ -101,15 +107,16 @@ pub fn check(catalog: &Catalog, released: &Path) -> Result<Vec<(String, Verdict)
             ))
         })?;
         let versions = released_versions(&released.join(&doc.id))?;
-        let read = |v: &str| -> Result<Value, Error> {
+        let read = |v: &str| -> Result<Exact, Error> {
             let path = released.join(&doc.id).join(format!("{v}.schema.json"));
             let text = std::fs::read_to_string(&path)
                 .map_err(|e| Error::Released(format!("{}: {e}", path.display())))?;
-            serde_json::from_str(&text)
-                .map_err(|e| Error::Released(format!("{}: {e}", path.display())))
+            exact::read(&text).map_err(|e| Error::Released(format!("{}: {e}", path.display())))
         };
+        let generated = Exact::of(&doc.value)
+            .map_err(|e| Error::Released(format!("{}: the generated schema: {e}", doc.id)))?;
         let verdict = if versions.iter().any(|(_, s)| *s == doc.version) {
-            if read(&doc.version)? == doc.value {
+            if read(&doc.version)? == generated {
                 Verdict::Released
             } else {
                 Verdict::ChangedAfterRelease
@@ -120,7 +127,7 @@ pub fn check(catalog: &Catalog, released: &Path) -> Result<Vec<(String, Verdict)
                     latest: latest_text.clone(),
                 }
             } else {
-                let needed = needed_bump(&read(latest_text)?, &doc.value);
+                let needed = bump_between(&read(latest_text)?, &generated);
                 let given = given_bump(*latest, current);
                 if given < needed {
                     Verdict::BumpTooSmall {
@@ -182,8 +189,18 @@ fn given_bump(from: Version, to: Version) -> Bump {
     }
 }
 
-/// The bump a change from the `old` schema to the `new` one needs (both whole message schemas).
+/// The bump a change from the `old` schema to the `new` one needs (both whole message schemas),
+/// comparing values as spec §4.5 rule (A) does. A value that cannot be read exactly needs a major
+/// bump; a `serde_json` value always can.
 pub fn needed_bump(old: &Value, new: &Value) -> Bump {
+    match (Exact::of(old), Exact::of(new)) {
+        (Ok(old), Ok(new)) => bump_between(&old, &new),
+        _ => Bump::Major,
+    }
+}
+
+/// The bump a change from `old` to `new` needs, on rule (A) values.
+fn bump_between(old: &Exact, new: &Exact) -> Bump {
     let (old, new) = (without_identity(old), without_identity(new));
     if old == new {
         return Bump::None;
@@ -199,20 +216,28 @@ pub fn needed_bump(old: &Value, new: &Value) -> Bump {
 }
 
 /// A schema without what changes with every version: its `$id`, and the pinned `_schema.version`.
-fn without_identity(schema: &Value) -> Value {
+fn without_identity(schema: &Exact) -> Exact {
     let mut s = schema.clone();
-    if let Value::Object(map) = &mut s {
+    if let Exact::Object(map) = &mut s {
         map.remove("$id");
-        if let Some(Value::Object(version)) = map
+        if let Some(Exact::Object(version)) = map
             .get_mut("properties")
-            .and_then(|p| p.get_mut("_schema"))
-            .and_then(|r| r.get_mut("properties"))
-            .and_then(|p| p.get_mut("version"))
+            .and_then(|p| member_mut(p, "_schema"))
+            .and_then(|r| member_mut(r, "properties"))
+            .and_then(|p| member_mut(p, "version"))
         {
             version.remove("const");
         }
     }
     s
+}
+
+/// The member `name` of an object value.
+fn member_mut<'a>(value: &'a mut Exact, name: &str) -> Option<&'a mut Exact> {
+    match value {
+        Exact::Object(map) => map.get_mut(name),
+        _ => None,
+    }
 }
 
 /// Keywords whose value is one subschema.
@@ -222,53 +247,52 @@ const SUBSCHEMA_LISTS: &[&str] = &["anyOf", "allOf", "oneOf"];
 
 /// A schema without its `description` annotations. Only schema nodes are walked: a property
 /// *named* `description` is a field, and a `const` or `enum` value is data, so neither is touched.
-fn without_descriptions(schema: &Value) -> Value {
-    let Value::Object(map) = schema else {
+fn without_descriptions(schema: &Exact) -> Exact {
+    let Exact::Object(map) = schema else {
         return schema.clone();
     };
-    let mut out = Map::new();
+    let mut out = BTreeMap::new();
     for (k, v) in map {
         let v = match (k.as_str(), v) {
             ("description", _) => continue,
-            ("properties", Value::Object(props)) => Value::Object(
+            ("properties", Exact::Object(props)) => Exact::Object(
                 props
                     .iter()
                     .map(|(name, s)| (name.clone(), without_descriptions(s)))
                     .collect(),
             ),
-            (k, Value::Array(list)) if SUBSCHEMA_LISTS.contains(&k) => {
-                Value::Array(list.iter().map(without_descriptions).collect())
+            (k, Exact::Array(list)) if SUBSCHEMA_LISTS.contains(&k) => {
+                Exact::Array(list.iter().map(without_descriptions).collect())
             }
             (k, s) if ONE_SUBSCHEMA.contains(&k) => without_descriptions(s),
             (_, other) => other.clone(),
         };
         out.insert(k.clone(), v);
     }
-    Value::Object(out)
+    Exact::Object(out)
 }
 
 /// `new` with every optional property it adds, at any depth, taken out: the properties of an
 /// object node that the matching `old` node lacks and the new node does not require. The two
 /// schemas are walked together through `properties`, single subschemas and subschema lists.
-fn without_new_optional_fields(old: &Value, new: &Value) -> Value {
-    let (Value::Object(old_map), Value::Object(new_map)) = (old, new) else {
+fn without_new_optional_fields(old: &Exact, new: &Exact) -> Exact {
+    let (Exact::Object(old_map), Exact::Object(new_map)) = (old, new) else {
         return new.clone();
     };
-    let required: Vec<&Value> = new_map
-        .get("required")
-        .and_then(Value::as_array)
-        .map(|r| r.iter().collect())
-        .unwrap_or_default();
-    let mut out = Map::new();
+    let required: Vec<&Exact> = match new_map.get("required") {
+        Some(Exact::Array(r)) => r.iter().collect(),
+        _ => Vec::new(),
+    };
+    let mut out = BTreeMap::new();
     for (k, v) in new_map {
         let v = match (k.as_str(), v, old_map.get(k)) {
-            ("properties", Value::Object(new_props), Some(Value::Object(old_props))) => {
-                Value::Object(
+            ("properties", Exact::Object(new_props), Some(Exact::Object(old_props))) => {
+                Exact::Object(
                     new_props
                         .iter()
                         .filter(|(name, _)| {
                             old_props.contains_key(*name)
-                                || required.contains(&&Value::String((*name).clone()))
+                                || required.contains(&&Exact::String((*name).clone()))
                         })
                         .map(|(name, s)| {
                             (
@@ -282,10 +306,10 @@ fn without_new_optional_fields(old: &Value, new: &Value) -> Value {
                         .collect(),
                 )
             }
-            (k, Value::Array(list), Some(Value::Array(old_list)))
+            (k, Exact::Array(list), Some(Exact::Array(old_list)))
                 if SUBSCHEMA_LISTS.contains(&k) && list.len() == old_list.len() =>
             {
-                Value::Array(
+                Exact::Array(
                     old_list
                         .iter()
                         .zip(list)
@@ -298,5 +322,5 @@ fn without_new_optional_fields(old: &Value, new: &Value) -> Value {
         };
         out.insert(k.clone(), v);
     }
-    Value::Object(out)
+    Exact::Object(out)
 }
