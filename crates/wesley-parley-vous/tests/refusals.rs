@@ -370,3 +370,39 @@ fn a_when_rule_requiring_one_field_twice_is_refused() {
         "{e}"
     );
 }
+
+#[test]
+fn a_message_version_that_is_not_major_minor_patch_is_refused() {
+    // Oracle: spec §4.5 versions every message as MAJOR.MINOR.PATCH.
+    let mut v = tiny();
+    tiny_type(&mut v)["directives"]["parley_vous_message"]["version"] = json!("1.0");
+    let e = refusal(&v);
+    assert!(
+        e.contains("Tiny: message version \"1.0\" is not MAJOR.MINOR.PATCH"),
+        "{e}"
+    );
+}
+
+#[test]
+fn a_message_version_that_would_move_its_id_outside_the_base_is_refused() {
+    // Oracle: spec §4.5, as above. The input is the review's probe p3: Parley-vous's own SDL with
+    // one message at "../../../evil/1.0.0", whose `$id` would start with the base as a string but
+    // resolve outside it.
+    let sdl = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/parley-vous/parley-vous.graphql"),
+    )
+    .expect("fixture");
+    let probe = sdl.replacen(
+        "id: \"parley-vous.end\", version: \"1.0.0\"",
+        "id: \"parley-vous.end\", version: \"../../../evil/1.0.0\"",
+        1,
+    );
+    assert_ne!(probe, sdl, "the probe changes the SDL");
+    let ir = wesley_core::lower_schema_sdl(&probe).expect("lowers");
+    let e = catalog(&ir).expect_err("refused").to_string();
+    assert!(
+        e.contains("End: message version \"../../../evil/1.0.0\" is not MAJOR.MINOR.PATCH"),
+        "{e}"
+    );
+}
