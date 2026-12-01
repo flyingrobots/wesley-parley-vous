@@ -2,10 +2,6 @@
 
 One annotated tag on `main` releases the crate to crates.io and the Python distribution to PyPI. Pushing it runs [`.github/workflows/release.yml`](.github/workflows/release.yml). Nothing is published from a laptop.
 
-## Hold
-
-**Do not tag until the owner answers one open question.** The schema bundle's `$id` (`https://flyingrobots.dev/parley-vous/schemas/parley-vous.schema.json`) has no version, and whether a stable Parley-vous distribution may carry such an identity is an open question about Parley-vous's release-eligibility rule. The release waits for the owner's answer. Nothing in the workflow reads that answer, so the only control is this paragraph and the two environment approvals: when you approve `crates-io` or `pypi`, you are releasing the bundle as it is. Remove this section when the owner has answered, in the pull request that records the answer.
-
 ## Before the first tag: set up GitHub and the registries (once)
 
 The workflow names two environments. GitHub creates a missing environment on first use, with no reviewer and no tag rule, so create both **before** pushing a tag. Check what exists:

@@ -38,12 +38,15 @@ pub fn documents(catalog: &Catalog) -> Vec<Document> {
         .collect()
 }
 
-/// The bundle's `$id`: `parley-vous.schema.json` under [`ID_BASE`].
-pub const BUNDLE_ID: &str = "https://flyingrobots.dev/parley-vous/schemas/parley-vous.schema.json";
-
 /// One JSON Schema 2020-12 document embedding every message's schema, unchanged, under `$defs`
 /// by message id. Each keeps its own `$id`, so each is a schema resource of its own, and a
 /// validator given the bundle resolves a message by its `$id`.
+///
+/// The bundle is packaging, so it has no `$id` of its own: the messages' versioned `$id`s are its
+/// only identities. Nothing in it is a `$ref` and every embedded `$id` is absolute, so nothing
+/// needs the root as a base URI. Which published bundle goes with which Parley-vous schema snapshot
+/// is Parley-vous's to pin in its release manifest; a canonical root, if one is ever needed,
+/// would be versioned with that snapshot, never with this generator.
 #[must_use]
 pub fn bundle(catalog: &Catalog) -> Json {
     let mut defs = Map::new();
@@ -52,11 +55,10 @@ pub fn bundle(catalog: &Catalog) -> Json {
     }
     let mut doc = Map::new();
     doc.insert("$schema".into(), json!(wesley_json_schema::DIALECT));
-    doc.insert("$id".into(), json!(BUNDLE_ID));
     doc.insert("title".into(), json!("parley-vous messages"));
     doc.insert(
         "description".into(),
-        json!("Every Parley-vous message schema, each under $defs by message id and each its own resource with its own $id. Validate a line against the message its _schema names, resolved by $id."),
+        json!("Every Parley-vous message schema, each under $defs by message id and each its own resource with its own versioned $id. The bundle has no $id of its own. Validate a line against the message its _schema names, resolved by that $id."),
     );
     doc.insert("$defs".into(), Json::Object(defs));
     Json::Object(doc)
