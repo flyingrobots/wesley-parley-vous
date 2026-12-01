@@ -12,16 +12,58 @@ use std::process::ExitCode;
 
 const USAGE: &str = "usage:\n  wesley-parley-vous json-schema --out <dir> [--bundle <file>] [--ir <file>]\n                                                            write <id>.schema.json for every message, and\n                                                            with --bundle one 2020-12 document embedding them all\n  wesley-parley-vous typescript --out <file> [--ir <file>]   write the message types as one TypeScript module\n  wesley-parley-vous rust --out <file> [--ir <file>]         write the message types as one Rust module\n  wesley-parley-vous versions --released <dir> [--ir <file>] check every message version against the released snapshots\n  wesley-parley-vous model [--ir <file>]                     print the interpreted model as JSON\n\nThe IR is Wesley's (`wesley schema lower --json`), read from --ir or stdin.";
 
-/// Refuses a bundle path inside `out`, after resolving symbolic links and `..`: `out` holds exactly
-/// one schema per message, and a bundle there would be read as one more.
+/// Where `path` leads: the path itself when it exists (following every symbolic link, the last
+/// included), otherwise its longest existing ancestor resolved and the rest appended, `..` and `.`
+/// applied. A path that does not exist yet resolves to where it would be created, and a dangling
+/// symbolic link to where writing through it would create its target.
+fn resolve(path: &Path) -> Result<PathBuf, String> {
+    resolve_within(path, 40)
+}
+
+fn resolve_within(path: &Path, links: u32) -> Result<PathBuf, String> {
+    let absolute = std::env::current_dir()
+        .map_err(|e| format!("current directory: {e}"))?
+        .join(path);
+    if std::fs::canonicalize(&absolute).is_err()
+        && std::fs::symlink_metadata(&absolute).is_ok_and(|m| m.file_type().is_symlink())
+    {
+        if links == 0 {
+            return Err(format!("{}: too many symbolic links", path.display()));
+        }
+        let target =
+            std::fs::read_link(&absolute).map_err(|e| format!("{}: {e}", path.display()))?;
+        let from = absolute.parent().unwrap_or(Path::new("/"));
+        return resolve_within(&from.join(target), links - 1);
+    }
+    let mut rest = Vec::new();
+    let mut base = absolute.as_path();
+    loop {
+        if let Ok(found) = std::fs::canonicalize(base) {
+            let mut out = found;
+            for part in rest.iter().rev() {
+                match part {
+                    std::path::Component::ParentDir => {
+                        out.pop();
+                    }
+                    std::path::Component::CurDir => {}
+                    other => out.push(other.as_os_str()),
+                }
+            }
+            return Ok(out);
+        }
+        let Some(parent) = base.parent() else {
+            return Err(format!("{}: no existing ancestor", path.display()));
+        };
+        rest.push(base.components().next_back().expect("a last component"));
+        base = parent;
+    }
+}
+
+/// Refuses a bundle path that leads into `out` or is `out`, after resolving symbolic links and
+/// `..`, before anything is created: `out` holds exactly one schema per message, and a bundle
+/// there would be read as one more.
 fn refuse_inside(out: &Path, bundle: &Path) -> Result<(), String> {
-    let out = std::fs::canonicalize(out).map_err(|e| format!("{}: {e}", out.display()))?;
-    let parent = match bundle.parent() {
-        Some(p) if !p.as_os_str().is_empty() => p,
-        _ => Path::new("."),
-    };
-    let parent = std::fs::canonicalize(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
-    if parent.starts_with(&out) {
+    if resolve(bundle)?.starts_with(resolve(out)?) {
         return Err(format!(
             "--bundle {} is inside --out {}, which holds exactly one schema per message",
             bundle.display(),
@@ -103,10 +145,10 @@ fn run(command: &Command, ir: Option<&PathBuf>) -> Result<(), String> {
     let catalog = wesley_parley_vous::catalog(&ir).map_err(|e| e.to_string())?;
     match command {
         Command::JsonSchema { out, bundle } => {
-            std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
             if let Some(path) = bundle {
                 refuse_inside(out, path)?;
             }
+            std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
             for d in wesley_parley_vous::json_schema::documents(&catalog) {
                 let path = out.join(&d.file_name);
                 std::fs::write(&path, wesley_parley_vous::json_schema::print(&d))
