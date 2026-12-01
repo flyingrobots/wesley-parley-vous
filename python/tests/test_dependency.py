@@ -1,3 +1,5 @@
+# Copyright 2026 Captain James
+# SPDX-License-Identifier: Apache-2.0
 """The package's wesley-python requirement admits the version this repository installs.
 
 flyingrobots/wesley-parley-vous#11: `wesley-python>=0.1.0,<0.2` excluded the only published
@@ -5,6 +7,8 @@ wesley-python, 0.1.0a1, because a pre-release sorts below 0.1.0. CI did not noti
 git revision whose own version was 0.1.0. The requirement is now one exact published version, and
 the development requirements install that same version from the registry.
 """
+
+from __future__ import annotations
 
 import re
 import unittest
@@ -14,18 +18,22 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def pyproject_requirement() -> str:
+    """Return the single wesley-python requirement pyproject.toml declares."""
     text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     match = re.search(r'^dependencies = \["(wesley-python[^"]*)"\]$', text, re.MULTILINE)
     if match is None:
-        raise AssertionError("pyproject.toml declares no single wesley-python dependency")
+        msg = "pyproject.toml declares no single wesley-python dependency"
+        raise AssertionError(msg)
     return match.group(1)
 
 
 def dev_requirement() -> str:
+    """Return the single wesley-python line requirements-dev.txt installs."""
     lines = (ROOT / "requirements-dev.txt").read_text(encoding="utf-8").splitlines()
     found = [line for line in lines if line.startswith("wesley-python")]
     if len(found) != 1:
-        raise AssertionError(f"requirements-dev.txt names wesley-python {len(found)} times")
+        msg = f"requirements-dev.txt names wesley-python {len(found)} times"
+        raise AssertionError(msg)
     return found[0]
 
 
