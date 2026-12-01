@@ -31,6 +31,97 @@ fn resolved(bundle: &Value, id: &str) -> jsonschema::Validator {
     jsonschema::draft202012::new(&wrapper).unwrap_or_else(|e| panic!("{id}: {e}"))
 }
 
+/// The bundle as a consumer sees it once its root `$id` is gone: only the messages' own `$id`s
+/// identify anything. Built here from `json_schema::bundle` with the key removed, so these tests
+/// hold for the bundle with and without the root `$id`.
+fn rootless() -> Value {
+    let mut bundle = json_schema::bundle(&parley_vous());
+    bundle.as_object_mut().expect("object").remove("$id");
+    bundle
+}
+
+#[test]
+fn without_a_root_id_every_message_resolves_by_its_id_and_refuses_an_empty_object() {
+    let c = parley_vous();
+    let bundle = rootless();
+    let documents = json_schema::documents(&c);
+    assert_eq!(documents.len(), 17);
+    for d in documents {
+        let id = d.value["$id"].as_str().expect("$id").to_owned();
+        assert!(!resolved(&bundle, &id).is_valid(&json!({})), "{id}");
+    }
+}
+
+#[test]
+fn without_a_root_id_real_lines_validate_and_a_broken_one_is_refused() {
+    let bundle = rootless();
+    for line in [BOOTSTRAP, HEAD, STEP, END] {
+        let value: Value = serde_json::from_str(line).expect("json");
+        let id = format!(
+            "{}{}/{}",
+            json_schema::ID_BASE,
+            value["_schema"]["id"].as_str().expect("id"),
+            value["_schema"]["version"].as_str().expect("version")
+        );
+        let errors: Vec<String> = resolved(&bundle, &id)
+            .iter_errors(&value)
+            .map(|e| e.to_string())
+            .collect();
+        assert!(errors.is_empty(), "{id}: {errors:?}");
+    }
+    let mut end: Value = serde_json::from_str(END).expect("json");
+    end.as_object_mut().expect("object").remove("status");
+    let id = format!("{}parley-vous.end/1.0.0", json_schema::ID_BASE);
+    assert!(!resolved(&bundle, &id).is_valid(&end));
+}
+
+/// Every `$ref` and `$id` in `value`, with where it is.
+fn collect(value: &Value, at: &str, refs: &mut Vec<String>, ids: &mut Vec<(String, String)>) {
+    match value {
+        Value::Object(map) => {
+            for (key, member) in map {
+                let here = format!("{at}/{key}");
+                match (key.as_str(), member) {
+                    ("$ref", _) => refs.push(here.clone()),
+                    ("$id", Value::String(s)) => ids.push((here.clone(), s.clone())),
+                    _ => {}
+                }
+                collect(member, &here, refs, ids);
+            }
+        }
+        Value::Array(items) => {
+            for (i, member) in items.iter().enumerate() {
+                collect(member, &format!("{at}/{i}"), refs, ids);
+            }
+        }
+        _ => {}
+    }
+}
+
+#[test]
+fn nothing_in_the_bundle_can_use_a_root_as_a_base_uri() {
+    // A root `$id` matters only to a relative reference, or to an embedded `$id` that is itself
+    // relative. The bundle holds no `$ref` at all, and every `$id` in it is absolute: a scheme, a
+    // host and no fragment.
+    let bundle = rootless();
+    let (mut refs, mut ids) = (Vec::new(), Vec::new());
+    collect(&bundle, "", &mut refs, &mut ids);
+    assert!(refs.is_empty(), "$ref in the bundle at {refs:?}");
+    assert_eq!(
+        ids.len(),
+        17,
+        "every message has one $id and nothing else has: {ids:?}"
+    );
+    for (at, id) in ids {
+        let rest = id
+            .strip_prefix("https://")
+            .unwrap_or_else(|| panic!("{at}: {id} is not an absolute https URI"));
+        let host = rest.split('/').next().unwrap_or_default();
+        assert!(!host.is_empty(), "{at}: {id} has no host");
+        assert!(!id.contains('#'), "{at}: {id} has a fragment");
+    }
+}
+
 #[test]
 fn the_bundle_embeds_every_message_schema_unchanged_under_its_id() {
     let c = parley_vous();
