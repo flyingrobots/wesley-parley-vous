@@ -20,4 +20,4 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Fixed
 
-- The TypeScript type-check tests no longer fail now and then with `tsc: not found`: they ran `npx -p typescript@5` from parallel test threads, which raced to install into one cache. The calls are serialized, and TypeScript is pinned to 5.9.3 in the tests and the e2e image.
+- The TypeScript type-check tests no longer fail now and then with `tsc: not found`: they ran `npx -p typescript@5` from parallel test threads, most likely racing to install into one cache (the failure was seen once in CI and not reproduced). The calls are serialized, and TypeScript is pinned to 5.9.3 in the tests and the e2e image.

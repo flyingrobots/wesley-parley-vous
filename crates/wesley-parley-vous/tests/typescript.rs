@@ -52,8 +52,8 @@ fn the_shapes_parley_needs_are_there() {
 const TYPESCRIPT: &str = "typescript@5.9.3";
 
 /// Held while `npx` runs: the tests run in parallel threads, and two `npx -p` installing into one
-/// cache at once can leave one of them without `tsc` (`tsc: not found`, CI run 46746796242's
-/// sibling on wesley-parley-vous#16).
+/// cache at once most likely left one of them without `tsc` (`sh: 1: tsc: not found` in both tsc
+/// tests at once, CI run 46757579145 attempt 1 on wesley-parley-vous#16; not reproduced locally).
 static NPX: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// Runs `tsc --noEmit --strict` over the given files; `None` when no TypeScript toolchain is
