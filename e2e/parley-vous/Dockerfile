@@ -53,7 +53,7 @@ RUN uv venv -q --python 3.9.25 /venv/py39 \
 RUN su e2e -c "npx --yes -p typescript@5 tsc --version"
 # Ajv 8.17.1 and its dependencies, exact from the consumer test's lockfile, which the test installs
 # with `npm ci`; this fills the cache it installs from once the network is gone.
-RUN su e2e -c "mkdir -p /home/e2e/ajv-warm && cp /src/wesley-parley-vous/crates/wesley-parley-vous/tests/ajv/package.json /src/wesley-parley-vous/crates/wesley-parley-vous/tests/ajv/package-lock.json /home/e2e/ajv-warm/ && npm ci --prefix /home/e2e/ajv-warm --ignore-scripts --no-audit --no-fund"
+RUN su e2e -c "mkdir -p /home/e2e/ajv-warm && cp /src/wesley-parley-vous/crates/wesley-parley-vous/tests/ajv/package.json /src/wesley-parley-vous/crates/wesley-parley-vous/tests/ajv/package-lock.json /home/e2e/ajv-warm/ && cd /home/e2e/ajv-warm && npm ci --ignore-scripts --no-audit --no-fund"
 
 # --- Hermetic from here: no network ---
 RUN --network=none cd /src/wesley && cargo build --release --offline --locked -p wesley-cli \

@@ -76,10 +76,10 @@ fn ajv_resolves_every_message_by_id_from_the_bundle_without_a_root_id() {
     for file in ["package.json", "package-lock.json"] {
         std::fs::copy(locked.join(file), dir.join(file)).expect("lockfile copied");
     }
+    // In the directory, not with --prefix: with --prefix npm ci reads the project as unlocked.
     let install = Command::new("npm")
-        .args(["ci", "--prefix"])
-        .arg(&*dir)
-        .args(["--ignore-scripts", "--no-audit", "--no-fund"])
+        .current_dir(&*dir)
+        .args(["ci", "--ignore-scripts", "--no-audit", "--no-fund"])
         .output()
         .expect("npm runs");
     assert!(
