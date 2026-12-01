@@ -4,7 +4,7 @@
 # Wesley and this wesley-parley-vous? Built from a context staged by stage.sh (sources copied
 # in, no git remote URL). Only the dependency-fetch steps below have network access; every build
 # and test step runs with --network=none. Base images are pinned by digest; Cargo and Bun resolve
-# from lockfiles; the Python patch releases and every package in the Python 3.9 tool environment
+# from lockfiles; the Python patch release and every package in the Python 3.9 tool environment
 # are exact versions. Two fetches float: jq (apt) and TypeScript 5 (`npx -p typescript@5`, the
 # range wesley-parley-vous's tests name) resolve to whatever is current when the image is built.
 
@@ -39,11 +39,11 @@ RUN commit="$(awk -F'\t' '$1 == "parley-vous" { print $3 }' /e2e/MANIFEST.tsv)" 
 
 # --- Dependency fetch: the only steps with network (see the header for what floats) ---
 RUN apt-get update && apt-get install -y --no-install-recommends jq && rm -rf /var/lib/apt/lists/*
-RUN uv python install 3.9.25 3.13.18
+RUN uv python install 3.9.25
 RUN cd /src/wesley && cargo fetch --locked
 RUN cd /src/wesley-parley-vous && cargo fetch --locked
 RUN cd /work/parley-vous && bun install --frozen-lockfile
-RUN uv venv -q --python 3.9 /venv/py39 \
+RUN uv venv -q --python 3.9.25 /venv/py39 \
  && uv pip install -q --python /venv/py39/bin/python \
       "setuptools==82.0.1" "wheel==0.48.0" "mypy==1.19.1" "mypy-extensions==1.1.0" \
       "typing-extensions==4.16.0" "tomli==2.5.0" "pathspec==1.1.1" "packaging==26.3" "librt==0.16.0"
