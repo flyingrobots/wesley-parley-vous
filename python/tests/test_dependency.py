@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import re
 import unittest
+from importlib import metadata
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -43,6 +44,12 @@ class WesleyPythonRequirement(unittest.TestCase):
 
     def test_development_installs_the_same_version_from_the_registry(self) -> None:
         self.assertEqual(dev_requirement(), pyproject_requirement())
+
+    def test_the_pinned_version_is_the_one_installed(self) -> None:
+        # The pin must name a release that exists: development installs it from the registry, so
+        # a pin to an unpublished version either fails to install or disagrees with this.
+        pinned = pyproject_requirement().split("==", 1)[1]
+        self.assertEqual(metadata.version("wesley-python"), pinned)
 
 
 if __name__ == "__main__":

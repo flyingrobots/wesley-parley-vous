@@ -13,6 +13,5 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Changed
 
-- The Python package requires `wesley-python==0.1.0a1`, the published release, instead of `wesley-python>=0.1.0,<0.2`, which excluded it because a pre-release sorts below `0.1.0` (#11). Development installs the same release from PyPI rather than a git revision, so `pip install ./python` works and CI installs what users install.
-
+- The Python package requires `wesley-python==0.1.0a1`, the published release, instead of `wesley-python>=0.1.0,<0.2`, which excluded it because a pre-release sorts below `0.1.0` (#11). Development installs the same release from PyPI rather than a git revision, so `pip install ./python` works and CI installs what users install. The e2e harness's `stage.sh` now checks that the wesley-python tag it stages is that release, instead of comparing a git revision.
 - Parley became Parley-vous (flyingrobots/parley-vous#210), and this target follows it (#6). It was developed as `wesley-parley`, but no version was released under that name. Parley-vous's message ids are `parley-vous.*` (the generator emits whatever ids an SDL declares). The old `@parley_*` directive names are unknown directives. Four of Parley's historical snapshots (`parley.lens` and `parley.query`, 1.0.0 and 1.1.0) remain as test fixtures, the real minor releases the bump classification is tested against.
