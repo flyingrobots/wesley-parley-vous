@@ -23,6 +23,19 @@ Run against a clone of Parley-vous with the network disabled (`docker run --netw
 
 ## Run it
 
+### In CI
+
+`.github/workflows/e2e.yml` runs the check on a standard `ubuntu-latest` runner on every pull request, on demand (`workflow_dispatch`: Actions, e2e, Run workflow, or `gh workflow run e2e.yml --ref <branch>`), and from a release workflow that calls it (`workflow_call`). The job:
+
+1. Frees disk by removing the runner's preinstalled toolchains (.NET, Android, GHC, the tool cache with CodeQL, Swift, the JVMs and others) and its cached Docker images; the check runs entirely in Docker, so none of them is used. It records `df` in bytes before and after.
+2. Checks out the six repositories `stage.sh` reads into one `GIT_ROOT`: this repository at the pull request's head commit (not the merge commit GitHub makes), Parley-vous's `main` with its full history, and Wesley and the four generic targets in full, so every tag and pinned revision is there. `stage.sh` then stages its default refs, the same ones as a local run.
+3. Runs `stage.sh`, builds the image, and runs the check with `--network none`.
+4. Writes the MANIFEST, the run time of each phase and the disk figures (bytes used before and after freeing, the peak sampled every 5 seconds while the job runs, the image's content size and `docker system df`) to the job summary, and uploads them as the `e2e-parley-vous` artifact with the MANIFEST, the stage, build and run logs, and the check's `/out` files.
+
+A failing step of the check fails the job. On the first passing run (2026-12-01) the runner's root filesystem, which also holds Docker's data, had 93.1 GB free before the first step and 133.8 GB after it; the job's peak was 15.0 GB above that freed state, and the whole job took about 8 minutes (82 s freeing disk, 293 s building, 92 s checking). A standard runner is enough; no paid larger runner is needed.
+
+### Locally
+
 ```sh
 e2e/parley-vous/stage.sh /tmp/wesley-parley-vous-e2e
 docker build -t wesley-parley-vous-e2e /tmp/wesley-parley-vous-e2e
