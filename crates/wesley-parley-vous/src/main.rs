@@ -7,34 +7,106 @@
 //! ```
 
 use std::io::{Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "usage:\n  wesley-parley-vous json-schema --out <dir> [--ir <file>]   write <id>.schema.json for every message\n  wesley-parley-vous typescript --out <file> [--ir <file>]   write the message types as one TypeScript module\n  wesley-parley-vous rust --out <file> [--ir <file>]         write the message types as one Rust module\n  wesley-parley-vous versions --released <dir> [--ir <file>] check every message version against the released snapshots\n  wesley-parley-vous model [--ir <file>]                     print the interpreted model as JSON\n\nThe IR is Wesley's (`wesley schema lower --json`), read from --ir or stdin.";
+const USAGE: &str = "usage:\n  wesley-parley-vous json-schema --out <dir> [--bundle <file>] [--ir <file>]\n                                                            write <id>.schema.json for every message, and\n                                                            with --bundle one 2020-12 document embedding them all\n  wesley-parley-vous typescript --out <file> [--ir <file>]   write the message types as one TypeScript module\n  wesley-parley-vous rust --out <file> [--ir <file>]         write the message types as one Rust module\n  wesley-parley-vous versions --released <dir> [--ir <file>] check every message version against the released snapshots\n  wesley-parley-vous model [--ir <file>]                     print the interpreted model as JSON\n\nThe IR is Wesley's (`wesley schema lower --json`), read from --ir or stdin.";
+
+/// Where `path` leads: the path itself when it exists (following every symbolic link, the last
+/// included), otherwise its longest existing ancestor resolved and the rest appended, `..` and `.`
+/// applied. A path that does not exist yet resolves to where it would be created, and a dangling
+/// symbolic link to where writing through it would create its target.
+fn resolve(path: &Path) -> Result<PathBuf, String> {
+    resolve_within(path, 40)
+}
+
+fn resolve_within(path: &Path, links: u32) -> Result<PathBuf, String> {
+    let absolute = std::env::current_dir()
+        .map_err(|e| format!("current directory: {e}"))?
+        .join(path);
+    if std::fs::canonicalize(&absolute).is_err()
+        && std::fs::symlink_metadata(&absolute).is_ok_and(|m| m.file_type().is_symlink())
+    {
+        if links == 0 {
+            return Err(format!("{}: too many symbolic links", path.display()));
+        }
+        let target =
+            std::fs::read_link(&absolute).map_err(|e| format!("{}: {e}", path.display()))?;
+        let from = absolute.parent().unwrap_or(Path::new("/"));
+        return resolve_within(&from.join(target), links - 1);
+    }
+    let mut rest = Vec::new();
+    let mut base = absolute.as_path();
+    loop {
+        if let Ok(found) = std::fs::canonicalize(base) {
+            let mut out = found;
+            for part in rest.iter().rev() {
+                match part {
+                    std::path::Component::ParentDir => {
+                        out.pop();
+                    }
+                    std::path::Component::CurDir => {}
+                    other => out.push(other.as_os_str()),
+                }
+            }
+            return Ok(out);
+        }
+        let Some(parent) = base.parent() else {
+            return Err(format!("{}: no existing ancestor", path.display()));
+        };
+        rest.push(base.components().next_back().expect("a last component"));
+        base = parent;
+    }
+}
+
+/// Refuses a bundle path that leads into `out` or is `out`, after resolving symbolic links and
+/// `..`, before anything is created: `out` holds exactly one schema per message, and a bundle
+/// there would be read as one more.
+fn refuse_inside(out: &Path, bundle: &Path) -> Result<(), String> {
+    if resolve(bundle)?.starts_with(resolve(out)?) {
+        return Err(format!(
+            "--bundle {} is inside --out {}, which holds exactly one schema per message",
+            bundle.display(),
+            out.display()
+        ));
+    }
+    Ok(())
+}
 
 enum Command {
-    JsonSchema { out: PathBuf },
-    TypeScript { out: PathBuf },
-    Rust { out: PathBuf },
-    Versions { released: PathBuf },
+    JsonSchema {
+        out: PathBuf,
+        bundle: Option<PathBuf>,
+    },
+    TypeScript {
+        out: PathBuf,
+    },
+    Rust {
+        out: PathBuf,
+    },
+    Versions {
+        released: PathBuf,
+    },
     Model,
 }
 
 fn parse(mut args: impl Iterator<Item = String>) -> Result<(Command, Option<PathBuf>), String> {
     let command = args.next();
-    let (mut out, mut ir, mut released) = (None, None, None);
+    let (mut out, mut ir, mut released, mut bundle) = (None, None, None, None);
     while let Some(flag) = args.next() {
         let mut value = || args.next().ok_or_else(|| format!("{flag} needs a value"));
         match flag.as_str() {
             "--out" => out = Some(PathBuf::from(value()?)),
             "--ir" => ir = Some(PathBuf::from(value()?)),
             "--released" => released = Some(PathBuf::from(value()?)),
+            "--bundle" => bundle = Some(PathBuf::from(value()?)),
             other => return Err(format!("unknown option {other}")),
         }
     }
     let command = match command.as_deref() {
         Some("json-schema") => Command::JsonSchema {
             out: out.ok_or("--out is required")?,
+            bundle: bundle.take(),
         },
         Some("typescript") => Command::TypeScript {
             out: out.ok_or("--out is required")?,
@@ -50,6 +122,9 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<(Command, Option<Path
         Some("--help" | "-h") | None => return Err(String::new()),
         Some(other) => return Err(format!("unknown command {other}")),
     };
+    if bundle.is_some() {
+        return Err("--bundle belongs to json-schema".into());
+    }
     Ok((command, ir))
 }
 
@@ -69,12 +144,22 @@ fn run(command: &Command, ir: Option<&PathBuf>) -> Result<(), String> {
     let ir = serde_json::from_str(&text).map_err(|e| format!("IR: {e}"))?;
     let catalog = wesley_parley_vous::catalog(&ir).map_err(|e| e.to_string())?;
     match command {
-        Command::JsonSchema { out } => {
+        Command::JsonSchema { out, bundle } => {
+            if let Some(path) = bundle {
+                refuse_inside(out, path)?;
+            }
             std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
             for d in wesley_parley_vous::json_schema::documents(&catalog) {
                 let path = out.join(&d.file_name);
                 std::fs::write(&path, wesley_parley_vous::json_schema::print(&d))
                     .map_err(|e| format!("{}: {e}", path.display()))?;
+            }
+            if let Some(path) = bundle {
+                std::fs::write(
+                    path,
+                    wesley_parley_vous::json_schema::print_bundle(&catalog),
+                )
+                .map_err(|e| format!("{}: {e}", path.display()))?;
             }
         }
         Command::TypeScript { out } => {

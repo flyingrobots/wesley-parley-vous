@@ -23,12 +23,18 @@ fn run(args: &[&str], stdin: &str) -> Output {
         .stderr(Stdio::piped())
         .spawn()
         .expect("runs");
-    child
+    // A command refused before it reads its input exits first, and the write then meets a closed
+    // pipe; that is the child's answer, not a test failure. Any other write error is.
+    match child
         .stdin
         .take()
         .expect("stdin")
         .write_all(stdin.as_bytes())
-        .expect("writes");
+    {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => {}
+        Err(e) => panic!("writes: {e}"),
+    }
     child.wait_with_output().expect("exits")
 }
 
@@ -151,4 +157,151 @@ fn versions_finds_every_message_new_when_nothing_is_released() {
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let stdout = String::from_utf8_lossy(&o.stdout);
     assert_eq!(stdout.matches(": New\n").count(), 17, "{stdout}");
+}
+
+#[test]
+fn json_schema_writes_the_bundle_only_where_bundle_names() {
+    // flyingrobots/wesley-parley-vous#7: the bundle is a file of its own, never in --out, which
+    // holds exactly one schema per message (the e2e and Parley-vous's own check read it so).
+    let dir = support::fresh_dir("bundle");
+    let out = dir.join("schemas");
+    let bundle = dir.join("parley-vous.schema.json");
+    let o = run(
+        &[
+            "json-schema",
+            "--out",
+            out.to_str().expect("utf8"),
+            "--bundle",
+            bundle.to_str().expect("utf8"),
+        ],
+        &ir_text(),
+    );
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(std::fs::read_dir(&out).expect("out").count(), 17);
+    let ir = serde_json::from_str(&ir_text()).expect("ir");
+    let c = wesley_parley_vous::catalog(&ir).expect("valid");
+    assert_eq!(
+        std::fs::read_to_string(&bundle).expect("bundle written"),
+        wesley_parley_vous::json_schema::print_bundle(&c)
+    );
+}
+
+#[test]
+fn json_schema_refuses_a_bundle_inside_out() {
+    // --out holds exactly one schema per message (the e2e and Parley-vous's own check count and copy
+    // it), so a bundle written there would be read as an eighteenth message. Refused before
+    // anything is written, including through a path that only resolves into --out.
+    let dir = support::fresh_dir("bundle-inside");
+    let out = dir.join("schemas");
+    std::fs::create_dir_all(out.join("sub")).expect("sub");
+    for bundle in [
+        out.join("parley-vous.schema.json"),
+        out.join("sub/parley-vous.schema.json"),
+        out.join("sub/../parley-vous.schema.json"),
+    ] {
+        let o = run(
+            &[
+                "json-schema",
+                "--out",
+                out.to_str().expect("utf8"),
+                "--bundle",
+                bundle.to_str().expect("utf8"),
+            ],
+            &ir_text(),
+        );
+        assert!(!o.status.success(), "{}", bundle.display());
+        assert!(
+            String::from_utf8_lossy(&o.stderr).contains("--bundle"),
+            "{}",
+            String::from_utf8_lossy(&o.stderr)
+        );
+        let files: Vec<_> = std::fs::read_dir(&out)
+            .expect("out")
+            .map(|e| e.expect("entry").file_name())
+            .collect();
+        assert_eq!(
+            files,
+            vec![std::ffi::OsString::from("sub")],
+            "nothing written"
+        );
+    }
+}
+
+#[test]
+fn bundle_is_refused_on_every_other_command() {
+    let dir = support::fresh_dir("bundle-elsewhere");
+    let file = dir.join("b.json");
+    let f = file.to_str().expect("utf8");
+    for args in [
+        vec!["typescript", "--out", f, "--bundle", f],
+        vec!["rust", "--out", f, "--bundle", f],
+        vec!["model", "--bundle", f],
+    ] {
+        let o = run(&args, &ir_text());
+        assert_eq!(o.status.code(), Some(2), "{args:?}");
+        assert!(
+            String::from_utf8_lossy(&o.stderr).contains("--bundle belongs to json-schema"),
+            "{args:?}"
+        );
+        assert!(!file.exists(), "{args:?}");
+    }
+}
+
+#[cfg(unix)]
+#[test]
+fn json_schema_refuses_a_bundle_that_only_a_symbolic_link_puts_inside_out() {
+    // Through a linked directory, through a link that is the bundle path itself, and a bundle
+    // path that is --out: each resolves into --out, and each is refused with nothing written.
+    let dir = support::fresh_dir("bundle-links");
+    let out = dir.join("schemas");
+    std::fs::create_dir_all(&out).expect("out");
+    std::os::unix::fs::symlink(&out, dir.join("alias")).expect("dir link");
+    std::os::unix::fs::symlink(out.join("x.schema.json"), dir.join("file-link.json"))
+        .expect("file link");
+    for bundle in [
+        dir.join("alias/parley-vous.schema.json"),
+        dir.join("file-link.json"),
+        out.clone(),
+    ] {
+        let o = run(
+            &[
+                "json-schema",
+                "--out",
+                out.to_str().expect("utf8"),
+                "--bundle",
+                bundle.to_str().expect("utf8"),
+            ],
+            &ir_text(),
+        );
+        assert!(!o.status.success(), "{}", bundle.display());
+        assert!(
+            String::from_utf8_lossy(&o.stderr).contains("--bundle"),
+            "{}",
+            bundle.display()
+        );
+        assert_eq!(
+            std::fs::read_dir(&out).expect("out").count(),
+            0,
+            "{}",
+            bundle.display()
+        );
+    }
+}
+
+#[test]
+fn a_refused_bundle_leaves_no_new_out_directory() {
+    let dir = support::fresh_dir("bundle-no-out");
+    let out = dir.join("schemas");
+    let o = run(
+        &[
+            "json-schema",
+            "--out",
+            out.to_str().expect("utf8"),
+            "--bundle",
+            out.join("b.json").to_str().expect("utf8"),
+        ],
+        &ir_text(),
+    );
+    assert!(!o.status.success());
+    assert!(!out.exists(), "--out was created for a refused run");
 }
