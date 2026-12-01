@@ -2,8 +2,11 @@
 #
 # Hermetic end-to-end check: can Parley-vous generate its schemas and bindings with the pinned
 # Wesley and this wesley-parley-vous? Built from a context staged by stage.sh (sources copied
-# in, no git remote URL). Only the dependency-fetch steps below have network access, each
-# resolving exactly what a lockfile pins; every build and test step runs with --network=none.
+# in, no git remote URL). Only the dependency-fetch steps below have network access; every build
+# and test step runs with --network=none. Base images are pinned by digest; Cargo and Bun resolve
+# from lockfiles; the Python patch releases and every package in the Python 3.9 tool environment
+# are exact versions. Two fetches float: jq (apt) and TypeScript 5 (`npx -p typescript@5`, the
+# range wesley-parley-vous's tests name) resolve to whatever is current when the image is built.
 
 FROM ghcr.io/astral-sh/uv@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
 FROM oven/bun@sha256:ec06c3b6cea04192ae6770c434f668ca41d343ad19fa6472216c7b48be39c598 AS bun
@@ -21,8 +24,7 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 # The tests run as an ordinary user: several prove a read-only or unwritable location is handled,
 # which root, able to write anywhere, would never see.
 RUN useradd --create-home --uid 1000 e2e
-RUN ln -s /usr/local/bin/bun /usr/local/bin/bunx \
- && apt-get update && apt-get install -y --no-install-recommends jq && rm -rf /var/lib/apt/lists/*
+RUN ln -s /usr/local/bin/bun /usr/local/bin/bunx
 ENV UV_PYTHON_INSTALL_DIR=/opt/python CARGO_TERM_COLOR=never CI=1
 
 COPY src/ /src/
@@ -35,13 +37,16 @@ RUN commit="$(awk -F'\t' '$1 == "parley-vous" { print $3 }' /e2e/MANIFEST.tsv)" 
  && git -C /work/parley-vous remote remove origin \
  && git -C /work/parley-vous config user.email e2e@localhost && git -C /work/parley-vous config user.name e2e
 
-# --- Dependency fetch: the only steps with network, each pinned by a lockfile or exact version ---
-RUN uv python install 3.9 3.13
+# --- Dependency fetch: the only steps with network (see the header for what floats) ---
+RUN apt-get update && apt-get install -y --no-install-recommends jq && rm -rf /var/lib/apt/lists/*
+RUN uv python install 3.9.25 3.13.18
 RUN cd /src/wesley && cargo fetch --locked
 RUN cd /src/wesley-parley-vous && cargo fetch --locked
 RUN cd /work/parley-vous && bun install --frozen-lockfile
 RUN uv venv -q --python 3.9 /venv/py39 \
- && uv pip install -q --python /venv/py39/bin/python setuptools wheel "mypy==1.19.1"
+ && uv pip install -q --python /venv/py39/bin/python \
+      "setuptools==82.0.1" "wheel==0.48.0" "mypy==1.19.1" "mypy-extensions==1.1.0" \
+      "typing-extensions==4.16.0" "tomli==2.5.0" "pathspec==1.1.1" "packaging==26.3" "librt==0.16.0"
 # typescript@5 for wesley-parley-vous's `npx -p typescript@5 tsc` tests, cached for the e2e user.
 RUN su e2e -c "npx --yes -p typescript@5 tsc --version"
 
