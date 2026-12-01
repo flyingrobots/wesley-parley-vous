@@ -20,6 +20,12 @@ jobs:
   parley-vous:
     runs-on: ubuntu-latest
     timeout-minutes: 150
+    # An explicit `shell: bash` runs each step with `bash -eo pipefail`; the default for an unnamed
+    # shell is `bash -e` alone, under which `docker run ... | tee` would report tee's status and a
+    # failing check would pass the job.
+    defaults:
+      run:
+        shell: bash
     env:
       # One directory holds every checkout stage.sh reads; the generator is the checkout of this
       # repository under it.
@@ -152,8 +158,11 @@ jobs:
           start=$(date +%s)
           mkdir -p "$OUT"
           chmod 777 "$OUT"
-          status=0
-          docker run --rm --network none -v "$OUT:/out" "$IMAGE" 2>&1 | tee "$RECORD/run.log" || status=$?
+          # The check's own exit status, not tee's: run.sh exits 1 when any step fails.
+          set +e
+          docker run --rm --network none -v "$OUT:/out" "$IMAGE" 2>&1 | tee "$RECORD/run.log"
+          status=${PIPESTATUS[0]}
+          set -e
           printf 'run\t%s\n' "$(( $(date +%s) - start ))" >> "$RECORD/timings.tsv"
           exit "$status"
 
