@@ -46,8 +46,20 @@ pub const BUNDLE_ID: &str = "https://flyingrobots.dev/parley-vous/schemas/parley
 /// validator given the bundle resolves a message by its `$id`.
 #[must_use]
 pub fn bundle(catalog: &Catalog) -> Json {
-    let _ = catalog;
-    json!({})
+    let mut defs = Map::new();
+    for d in documents(catalog) {
+        defs.insert(d.id, d.value);
+    }
+    let mut doc = Map::new();
+    doc.insert("$schema".into(), json!(wesley_json_schema::DIALECT));
+    doc.insert("$id".into(), json!(BUNDLE_ID));
+    doc.insert("title".into(), json!("parley-vous messages"));
+    doc.insert(
+        "description".into(),
+        json!("Every Parley-vous message schema, each under $defs by message id and each its own resource with its own $id. Validate a line against the message its _schema names, resolved by $id."),
+    );
+    doc.insert("$defs".into(), Json::Object(defs));
+    Json::Object(doc)
 }
 
 /// Prints the bundle canonically.

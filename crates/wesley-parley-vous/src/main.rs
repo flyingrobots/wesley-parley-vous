@@ -10,31 +10,42 @@ use std::io::{Read, Write};
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-const USAGE: &str = "usage:\n  wesley-parley-vous json-schema --out <dir> [--ir <file>]   write <id>.schema.json for every message\n  wesley-parley-vous typescript --out <file> [--ir <file>]   write the message types as one TypeScript module\n  wesley-parley-vous rust --out <file> [--ir <file>]         write the message types as one Rust module\n  wesley-parley-vous versions --released <dir> [--ir <file>] check every message version against the released snapshots\n  wesley-parley-vous model [--ir <file>]                     print the interpreted model as JSON\n\nThe IR is Wesley's (`wesley schema lower --json`), read from --ir or stdin.";
+const USAGE: &str = "usage:\n  wesley-parley-vous json-schema --out <dir> [--bundle <file>] [--ir <file>]\n                                                            write <id>.schema.json for every message, and\n                                                            with --bundle one 2020-12 document embedding them all\n  wesley-parley-vous typescript --out <file> [--ir <file>]   write the message types as one TypeScript module\n  wesley-parley-vous rust --out <file> [--ir <file>]         write the message types as one Rust module\n  wesley-parley-vous versions --released <dir> [--ir <file>] check every message version against the released snapshots\n  wesley-parley-vous model [--ir <file>]                     print the interpreted model as JSON\n\nThe IR is Wesley's (`wesley schema lower --json`), read from --ir or stdin.";
 
 enum Command {
-    JsonSchema { out: PathBuf },
-    TypeScript { out: PathBuf },
-    Rust { out: PathBuf },
-    Versions { released: PathBuf },
+    JsonSchema {
+        out: PathBuf,
+        bundle: Option<PathBuf>,
+    },
+    TypeScript {
+        out: PathBuf,
+    },
+    Rust {
+        out: PathBuf,
+    },
+    Versions {
+        released: PathBuf,
+    },
     Model,
 }
 
 fn parse(mut args: impl Iterator<Item = String>) -> Result<(Command, Option<PathBuf>), String> {
     let command = args.next();
-    let (mut out, mut ir, mut released) = (None, None, None);
+    let (mut out, mut ir, mut released, mut bundle) = (None, None, None, None);
     while let Some(flag) = args.next() {
         let mut value = || args.next().ok_or_else(|| format!("{flag} needs a value"));
         match flag.as_str() {
             "--out" => out = Some(PathBuf::from(value()?)),
             "--ir" => ir = Some(PathBuf::from(value()?)),
             "--released" => released = Some(PathBuf::from(value()?)),
+            "--bundle" => bundle = Some(PathBuf::from(value()?)),
             other => return Err(format!("unknown option {other}")),
         }
     }
     let command = match command.as_deref() {
         Some("json-schema") => Command::JsonSchema {
             out: out.ok_or("--out is required")?,
+            bundle: bundle.take(),
         },
         Some("typescript") => Command::TypeScript {
             out: out.ok_or("--out is required")?,
@@ -50,6 +61,9 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<(Command, Option<Path
         Some("--help" | "-h") | None => return Err(String::new()),
         Some(other) => return Err(format!("unknown command {other}")),
     };
+    if bundle.is_some() {
+        return Err("--bundle belongs to json-schema".into());
+    }
     Ok((command, ir))
 }
 
@@ -69,12 +83,19 @@ fn run(command: &Command, ir: Option<&PathBuf>) -> Result<(), String> {
     let ir = serde_json::from_str(&text).map_err(|e| format!("IR: {e}"))?;
     let catalog = wesley_parley_vous::catalog(&ir).map_err(|e| e.to_string())?;
     match command {
-        Command::JsonSchema { out } => {
+        Command::JsonSchema { out, bundle } => {
             std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
             for d in wesley_parley_vous::json_schema::documents(&catalog) {
                 let path = out.join(&d.file_name);
                 std::fs::write(&path, wesley_parley_vous::json_schema::print(&d))
                     .map_err(|e| format!("{}: {e}", path.display()))?;
+            }
+            if let Some(path) = bundle {
+                std::fs::write(
+                    path,
+                    wesley_parley_vous::json_schema::print_bundle(&catalog),
+                )
+                .map_err(|e| format!("{}: {e}", path.display()))?;
             }
         }
         Command::TypeScript { out } => {
