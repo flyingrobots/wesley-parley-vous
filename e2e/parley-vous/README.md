@@ -8,11 +8,12 @@ Run against a clone of Parley-vous with the network disabled (`docker run --netw
 
 1. Parley-vous's own gate passes unchanged (`bun test`, `bun run check`, `bun run typecheck`), with the Wesley version Parley-vous pins on `PATH`.
 2. Parley-vous's SDL (`spec/parley-vous.graphql`), lowered by that Wesley, renders all 17 message schemas, each equal to Parley-vous's hand-written schema as a JSON value.
-3. Every message version is `New` (`wesley-parley-vous versions`). Parley-vous has released no schema, so it has no `schemas/released/`, and the check runs against an empty history. The step fails if `schemas/released/` appears, so that it is changed on purpose to check against the released snapshots.
-4. The TypeScript module type-checks inside the `parley-vous` package (the writer and the reader) under Parley-vous's own compiler and settings; a valid use passes and every invalid use is a type error.
-5. The Python module is standard-library only, imports on Python 3.9 and passes `mypy --strict`; spliced into `parley_emit.py`, the writer's own suite still passes.
-6. The Rust module equals wesley-parley-vous's compiled, round-tripped golden, and wesley-parley-vous's suite passes offline.
-7. With the generated schemas swapped in as the source, Parley-vous's check accepts them. Under Parley, the only refusal was the rule that a top-level schema is byte-identical to its released snapshot; with nothing released, any refusal fails this step.
+3. wesley-parley-vous's fixtures and goldens are current: the same SDL renders to the staged fixture schemas as JSON values, and to the staged model, TypeScript and Python goldens byte for byte. Step 2 compares with Parley-vous's own schemas, so a constraint or description that Parley-vous changes in both its SDL and its schemas fails here, not there.
+4. Every message version is `New` (`wesley-parley-vous versions`). Parley-vous has released no schema, so it has no `schemas/released/`, and the check runs against an empty history. The step fails if `schemas/released/` appears, so that it is changed on purpose to check against the released snapshots.
+5. The TypeScript module type-checks inside the `parley-vous` package (the writer and the reader) under Parley-vous's own compiler and settings; a valid use passes and every invalid use is a type error.
+6. The Python module is standard-library only, imports on Python 3.9 and passes `mypy --strict`; spliced into `parley_emit.py`, the writer's own suite still passes.
+7. The Rust module equals wesley-parley-vous's compiled, round-tripped golden, and wesley-parley-vous's suite passes offline.
+8. With the generated schemas swapped in as the source, Parley-vous's check accepts them. Under Parley, the only refusal was the rule that a top-level schema is byte-identical to its released snapshot; with nothing released, any refusal fails this step.
 
 ## How it stays hermetic
 

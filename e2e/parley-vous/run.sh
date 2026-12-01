@@ -74,6 +74,46 @@ schemas_equal() {
   [ "$bad" -eq 0 ] && [ "$n" -eq 17 ] && [ "$(count_files "$out/schemas")" -eq "$n" ]
 }
 
+# 2b. wesley-parley-vous's fixtures and goldens are current: Parley-vous's SDL renders to the staged
+#     fixture schemas (as JSON values) and to the staged model, TypeScript and Python goldens (byte
+#     for byte). Step 2 compares with Parley-vous's own schemas, so a change Parley-vous makes to
+#     both its SDL and its schemas (a constraint or a description) passes there and fails here.
+fixtures_current() {
+  local wp=/src/wesley-parley-vous dir="$out/fixtures-current" bad=0 n=0 f id
+  local fixtures="$wp/crates/wesley-parley-vous/tests/fixtures/parley-vous/schemas"
+  local golden="$wp/crates/wesley-parley-vous/tests/golden"
+  mkdir -p "$dir" || return 1
+  wesley-parley-vous json-schema --ir "$out/ir.json" --out "$dir/schemas" || return 1
+  for f in "$fixtures"/*.schema.json; do
+    id="$(basename "$f")"
+    n=$((n + 1))
+    if ! cmp -s <(jq -S . "$f") <(jq -S . "$dir/schemas/$id"); then
+      echo "differs from wesley-parley-vous's fixture: $id"
+      diff -u <(jq -S . "$f") <(jq -S . "$dir/schemas/$id") | head -20
+      bad=$((bad + 1))
+    fi
+  done
+  if [ "$n" -ne 17 ] || [ "$(count_files "$dir/schemas")" -ne "$n" ]; then
+    echo "$(count_files "$dir/schemas") schemas generated; the fixtures hold $n"
+    bad=$((bad + 1))
+  fi
+  wesley-parley-vous model --ir "$out/ir.json" > "$dir/model.json" || return 1
+  wesley-parley-vous typescript --ir "$out/ir.json" --out "$dir/messages.generated.ts" || return 1
+  python3 -m wesley_parley_vous python --model "$dir/model.json" --out "$dir/messages.py" || return 1
+  for f in "$golden/model.json" "$golden/messages.generated.ts" "$wp/python/tests/golden/messages.py"; do
+    if ! cmp -s "$f" "$dir/$(basename "$f")"; then
+      echo "differs from wesley-parley-vous's golden: ${f#"$wp"/}"
+      diff -u "$f" "$dir/$(basename "$f")" | head -20
+      bad=$((bad + 1))
+    fi
+  done
+  if [ "$bad" -ne 0 ]; then
+    echo "Parley-vous's SDL has moved past wesley-parley-vous's fixtures at the PROVENANCE commit; refresh the fixtures and goldens"
+    return 1
+  fi
+  echo "$n of $n schemas equal wesley-parley-vous's fixtures as JSON values; the model, TypeScript and Python goldens are byte-identical"
+}
+
 # 3. Every message version checks against the released snapshots (spec §4.5). Parley-vous has
 #    released nothing (it has no schemas/released/), so the check runs against an empty history and
 #    every one of the 17 messages must be New. A released snapshot appearing fails this step, so
@@ -177,6 +217,7 @@ step "toolchain and pins" versions
 step "Parley-vous's own gate (bun test, check, typecheck)" parley_gate
 step "lower Parley-vous's SDL with the pinned Wesley" lower
 step "17 generated schemas equal the hand-written ones as JSON values" schemas_equal
+step "wesley-parley-vous's fixtures and goldens are current with Parley-vous's SDL" fixtures_current
 step "every message version is New: Parley-vous has released no schema" versions_check
 step "TypeScript types type-check in the parley-vous package; invalid uses fail" typescript
 step "Python TypedDicts: stdlib-only, mypy --strict on 3.9, spliced writer's suite passes" python_bindings
