@@ -23,12 +23,18 @@ fn run(args: &[&str], stdin: &str) -> Output {
         .stderr(Stdio::piped())
         .spawn()
         .expect("runs");
-    child
+    // A command refused before it reads its input exits first, and the write then meets a closed
+    // pipe; that is the child's answer, not a test failure. Any other write error is.
+    match child
         .stdin
         .take()
         .expect("stdin")
         .write_all(stdin.as_bytes())
-        .expect("writes");
+    {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => {}
+        Err(e) => panic!("writes: {e}"),
+    }
     child.wait_with_output().expect("exits")
 }
 
