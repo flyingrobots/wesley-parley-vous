@@ -7,10 +7,29 @@
 //! ```
 
 use std::io::{Read, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 const USAGE: &str = "usage:\n  wesley-parley-vous json-schema --out <dir> [--bundle <file>] [--ir <file>]\n                                                            write <id>.schema.json for every message, and\n                                                            with --bundle one 2020-12 document embedding them all\n  wesley-parley-vous typescript --out <file> [--ir <file>]   write the message types as one TypeScript module\n  wesley-parley-vous rust --out <file> [--ir <file>]         write the message types as one Rust module\n  wesley-parley-vous versions --released <dir> [--ir <file>] check every message version against the released snapshots\n  wesley-parley-vous model [--ir <file>]                     print the interpreted model as JSON\n\nThe IR is Wesley's (`wesley schema lower --json`), read from --ir or stdin.";
+
+/// Refuses a bundle path inside `out`, after resolving symbolic links and `..`: `out` holds exactly
+/// one schema per message, and a bundle there would be read as one more.
+fn refuse_inside(out: &Path, bundle: &Path) -> Result<(), String> {
+    let out = std::fs::canonicalize(out).map_err(|e| format!("{}: {e}", out.display()))?;
+    let parent = match bundle.parent() {
+        Some(p) if !p.as_os_str().is_empty() => p,
+        _ => Path::new("."),
+    };
+    let parent = std::fs::canonicalize(parent).map_err(|e| format!("{}: {e}", parent.display()))?;
+    if parent.starts_with(&out) {
+        return Err(format!(
+            "--bundle {} is inside --out {}, which holds exactly one schema per message",
+            bundle.display(),
+            out.display()
+        ));
+    }
+    Ok(())
+}
 
 enum Command {
     JsonSchema {
@@ -85,6 +104,9 @@ fn run(command: &Command, ir: Option<&PathBuf>) -> Result<(), String> {
     match command {
         Command::JsonSchema { out, bundle } => {
             std::fs::create_dir_all(out).map_err(|e| format!("{}: {e}", out.display()))?;
+            if let Some(path) = bundle {
+                refuse_inside(out, path)?;
+            }
             for d in wesley_parley_vous::json_schema::documents(&catalog) {
                 let path = out.join(&d.file_name);
                 std::fs::write(&path, wesley_parley_vous::json_schema::print(&d))
