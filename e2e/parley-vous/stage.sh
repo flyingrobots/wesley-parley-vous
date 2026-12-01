@@ -2,8 +2,9 @@
 # Stages a hermetic Docker build context for the Parley-vous end-to-end check.
 #
 # Every source goes in by copy, from committed git objects in local checkouts: no working tree is
-# read, no network is used, and no git remote URL enters the context. Parley-vous goes in as a git
-# bundle (its tests read its history); every other repository as a plain tree. The harness (the
+# read, no network is used, and no git remote URL enters the context outside npm's repository
+# metadata. Parley-vous goes in as a git bundle (its tests read its history); every other
+# repository as a plain tree. The harness (the
 # Dockerfile and run.sh) is copied from the staged generator tree, so it is the GENERATOR_REF
 # commit's own, whatever this script's working tree holds.
 #
@@ -103,8 +104,41 @@ for f in Dockerfile run.sh; do
 done
 cp "$wp/e2e/parley-vous/Dockerfile" "$wp/e2e/parley-vous/run.sh" "$ctx/"
 printf 'harness\t%s\t%s\tgenerator tree: e2e/parley-vous/{Dockerfile,run.sh}\n' "$generator_ref" "$generator_commit" >> "$manifest"
-if grep -rIlE --exclude=MANIFEST.tsv -e 'git\+(https|ssh)://' -e '\{ *git *= *"' -e 'url = (https|git@)' "$ctx/src" >/dev/null 2>&1; then
-  grep -rIlE --exclude=MANIFEST.tsv -e 'git\+(https|ssh)://' -e '\{ *git *= *"' -e 'url = (https|git@)' "$ctx/src" >&2
+# The URL guard scans the staged trees and Parley-vous's tree at the staged commit (the bundle is
+# binary, so grep cannot read it; its tree is extracted under stage-work/ instead). The one URL
+# allowed is npm's `repository` field in a package.json: metadata that no step resolves.
+url_patterns=(-e 'git\+(https|ssh)://' -e '\{ *git *= *"' -e 'url = (https|git@)')
+url_regex='git\+(https|ssh)://|\{ *git *= *"|url = (https|git@)'
+# Exit 0 when the package.json at $1 holds no URL once its repository field is removed; 1 when it
+# does; perl dies (nonzero) when it is not valid JSON.
+only_repository_url() {
+  URL_REGEX="$url_regex" perl -MJSON::PP -0777 -e '
+    local $/; open(my $fh, "<", $ARGV[0]) or die "$ARGV[0]: $!\n"; my $j = JSON::PP->new->decode(<$fh>);
+    delete $j->{repository} if ref $j eq "HASH";
+    exit(JSON::PP->new->canonical->encode($j) =~ /$ENV{URL_REGEX}/ ? 1 : 0);' "$1"
+}
+# Prints each file under $1 that holds a git remote URL outside npm repository metadata.
+urls_outside_metadata() {
+  local files f status=0
+  files="$(grep -rIlE --exclude=MANIFEST.tsv "${url_patterns[@]}" "$1")" || status=$?
+  if [ "$status" -gt 1 ]; then
+    echo "error: the URL guard cannot scan $1" >&2
+    return 2
+  fi
+  [ -n "$files" ] || return 0
+  while IFS= read -r f; do
+    if [ "${f##*/}" = package.json ] && only_repository_url "$f"; then continue; fi
+    printf '%s\n' "$f"
+  done <<< "$files"
+}
+parley_tree="$ctx/stage-work/parley-vous-tree"
+mkdir -p "$parley_tree"
+git -C "$scratch_git" archive --format=tar "$parley_commit" | tar -x -C "$parley_tree"
+found_staged="$(urls_outside_metadata "$ctx/src")"
+found_parley="$(urls_outside_metadata "$parley_tree")"
+if [ -n "$found_staged$found_parley" ]; then
+  [ -z "$found_staged" ] || printf '%s\n' "$found_staged" >&2
+  [ -z "$found_parley" ] || printf '%s\n' "$found_parley" >&2
   echo "error: a git remote URL reached the build context" >&2
   exit 1
 fi
