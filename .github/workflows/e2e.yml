@@ -1,0 +1,209 @@
+name: e2e
+
+# The Parley-vous end-to-end check (e2e/parley-vous) on a standard runner: stage the six
+# repositories, build the hermetic image, and run the check with no network. It runs on every pull
+# request, on demand, and from a release workflow (workflow_call).
+
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  parley-vous:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      # One directory holds every checkout stage.sh reads; the generator is the checkout of this
+      # repository under it.
+      GIT_ROOT: ${{ github.workspace }}/git
+      IMAGE: wesley-parley-vous-e2e
+    steps:
+      - name: Start the record
+        run: |
+          # The staged context, the check's /out mount and the record (uploaded as an artifact).
+          {
+            echo "CONTEXT=$RUNNER_TEMP/e2e-context"
+            echo "OUT=$RUNNER_TEMP/e2e-out"
+            echo "RECORD=$RUNNER_TEMP/e2e-record"
+          } >> "$GITHUB_ENV"
+          RECORD="$RUNNER_TEMP/e2e-record"
+          mkdir -p "$RECORD"
+          printf 'phase\tseconds\n' > "$RECORD/timings.tsv"
+          date +%s > "$RECORD/job-start"
+          # Byte counts of the filesystem holding Docker's data, before anything is removed.
+          docker_root="$(docker info --format '{{.DockerRootDir}}')"
+          echo "DOCKER_ROOT=$docker_root" >> "$GITHUB_ENV"
+          df -B1 --output=target,size,used,avail / "$docker_root" "$RUNNER_TEMP" "$GITHUB_WORKSPACE" | tee "$RECORD/df-before.txt"
+
+      # The build needs about 17 GB free at its peak; a standard runner starts with about 14 GB. The
+      # check runs entirely in Docker, so the preinstalled toolchains are unused: remove them.
+      - name: Free disk
+        run: |
+          start=$(date +%s)
+          sudo rm -rf -- /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache /usr/share/swift /usr/local/share/powershell \
+            /usr/local/share/chromium /opt/microsoft /opt/google /usr/lib/jvm
+          docker image prune --all --force > /dev/null
+          df -B1 --output=target,size,used,avail / "$DOCKER_ROOT" | tee "$RECORD/df-after-free.txt"
+          printf 'free disk\t%s\n' "$(( $(date +%s) - start ))" >> "$RECORD/timings.tsv"
+
+      # Sample the used bytes of Docker's filesystem every 5 seconds until the job ends, for the
+      # peak. The runner stops this process when the job finishes.
+      - name: Start the disk sampler
+        run: |
+          # The inner script is single-quoted on purpose: the sampler expands it on each pass.
+          # shellcheck disable=SC2016
+          nohup bash -c 'while :; do printf "%s\t%s\n" "$(date +%s)" "$(df -B1 --output=used "$DOCKER_ROOT" | tail -1 | tr -d " ")"; sleep 5; done' \
+            > "$RECORD/disk-samples.tsv" 2>&1 &
+
+      - name: Check out wesley-parley-vous (the generator under test)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # On a pull request, its head commit, not the merge commit GitHub makes: the MANIFEST then
+          # names the commit the pull request proposes.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          path: git/wesley-parley-vous
+          persist-credentials: false
+
+      # Parley-vous with its full history: the harness bundles it, and its tests read the history.
+      # stage.sh stages origin/main.
+      - name: Check out Parley-vous
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: flyingrobots/parley-vous
+          ref: main
+          path: git/parley-vous
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Wesley and the generic targets in full, so the tags stage.sh defaults to and the revisions
+      # wesley-parley-vous pins are all present; stage.sh chooses the commits.
+      - name: Check out Wesley
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: flyingrobots/wesley
+          path: git/wesley
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out wesley-json-schema
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: flyingrobots/wesley-json-schema
+          path: git/wesley-json-schema
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out wesley-typescript
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: flyingrobots/wesley-typescript
+          path: git/wesley-typescript
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out wesley-rust
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: flyingrobots/wesley-rust
+          path: git/wesley-rust
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check out wesley-python
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: flyingrobots/wesley-python
+          path: git/wesley-python
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Stage the build context
+        run: |
+          start=$(date +%s)
+          "$GIT_ROOT/wesley-parley-vous/e2e/parley-vous/stage.sh" "$CONTEXT" 2>&1 | tee "$RECORD/stage.log"
+          cp "$CONTEXT/MANIFEST.tsv" "$RECORD/MANIFEST.tsv"
+          printf 'stage\t%s\n' "$(( $(date +%s) - start ))" >> "$RECORD/timings.tsv"
+
+      - name: Build the image
+        run: |
+          start=$(date +%s)
+          docker build --progress=plain -t "$IMAGE" "$CONTEXT" > "$RECORD/build.log" 2>&1 || {
+            tail -100 "$RECORD/build.log"
+            exit 1
+          }
+          tail -20 "$RECORD/build.log"
+          docker image inspect --format '{{.Size}}' "$IMAGE" | tee "$RECORD/image-bytes"
+          printf 'build\t%s\n' "$(( $(date +%s) - start ))" >> "$RECORD/timings.tsv"
+
+      - name: Run the check with no network
+        run: |
+          start=$(date +%s)
+          mkdir -p "$OUT"
+          chmod 777 "$OUT"
+          status=0
+          docker run --rm --network none -v "$OUT:/out" "$IMAGE" 2>&1 | tee "$RECORD/run.log" || status=$?
+          printf 'run\t%s\n' "$(( $(date +%s) - start ))" >> "$RECORD/timings.tsv"
+          exit "$status"
+
+      - name: Record disk and time
+        if: always()
+        run: |
+          printf 'job\t%s\n' "$(( $(date +%s) - $(cat "$RECORD/job-start") ))" >> "$RECORD/timings.tsv"
+          df -B1 --output=target,size,used,avail / "$DOCKER_ROOT" | tee "$RECORD/df-end.txt"
+          before="$(awk 'NR == 2 { print $3 }' "$RECORD/df-after-free.txt")"
+          peak="$(awk -F'\t' '$2 > max { max = $2 } END { print max + 0 }' "$RECORD/disk-samples.tsv")"
+          growth=$(( peak - before ))
+          {
+            echo "## Parley-vous e2e"
+            echo
+            echo "### MANIFEST"
+            echo
+            echo '```text'
+            column -t -s $'\t' "$RECORD/MANIFEST.tsv" 2>/dev/null || echo "no MANIFEST (staging did not finish)"
+            echo '```'
+            echo
+            echo "### Run time (seconds)"
+            echo
+            echo '```text'
+            column -t -s $'\t' "$RECORD/timings.tsv"
+            echo '```'
+            echo
+            echo "### Disk (bytes, filesystem of $DOCKER_ROOT)"
+            echo
+            echo '```text'
+            echo "before freeing:"
+            cat "$RECORD/df-before.txt"
+            echo "after freeing:"
+            cat "$RECORD/df-after-free.txt"
+            echo "at the end:"
+            cat "$RECORD/df-end.txt"
+            echo "peak used: $peak ($(( peak / 1073741824 )) GiB), $growth bytes ($(( growth / 1073741824 )) GiB) above the freed state"
+            echo "image size: $(cat "$RECORD/image-bytes" 2>/dev/null || echo none)"
+            echo '```'
+            echo
+            echo "### Summary"
+            echo
+            echo '```text'
+            sed -n '/^=== Summary$/,$p' "$RECORD/run.log" 2>/dev/null || true
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+          printf 'peak_used_bytes\t%s\ngrowth_bytes\t%s\n' "$peak" "$growth" > "$RECORD/disk-peak.tsv"
+          # The generated files and logs from /out, beside the record.
+          if [ -d "$OUT" ]; then cp -R "$OUT" "$RECORD/out"; fi
+
+      - name: Upload the MANIFEST, logs and record
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: e2e-parley-vous
+          path: ${{ runner.temp }}/e2e-record
+          if-no-files-found: error
