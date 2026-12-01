@@ -5,25 +5,50 @@
 //! hand-written schema is laid out as `<id>/<version>.schema.json`, its id and version read from
 //! its own `$id`, in a new directory of its own.
 
+use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 static NEXT: AtomicUsize = AtomicUsize::new(0);
 
-/// A new, empty directory under the system temporary directory, unique to this process and call.
-pub fn fresh_dir(label: &str) -> PathBuf {
+/// A temporary directory that is removed when it goes out of scope, including while a failing
+/// test unwinds, so no test leaves a tree behind.
+pub struct TempTree {
+    path: PathBuf,
+}
+
+impl Deref for TempTree {
+    type Target = Path;
+    fn deref(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl AsRef<Path> for TempTree {
+    fn as_ref(&self) -> &Path {
+        &self.path
+    }
+}
+
+impl Drop for TempTree {
+    fn drop(&mut self) {}
+}
+
+/// A new, empty directory under the system temporary directory, unique to this process and call,
+/// removed when the returned guard is dropped.
+pub fn fresh_dir(label: &str) -> TempTree {
     let dir = std::env::temp_dir().join(format!(
         "wesley-parley-vous-{label}-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     ));
     std::fs::create_dir_all(&dir).expect("temporary directory");
-    dir
+    TempTree { path: dir }
 }
 
 /// A new released tree holding the hand-written schemas of the messages `ids` names, each at the
 /// version its `$id` declares; every message when `ids` is empty.
-pub fn released(ids: &[&str]) -> PathBuf {
+pub fn released(ids: &[&str]) -> TempTree {
     let dir = fresh_dir("released");
     let schemas = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/parley-vous/schemas");
     for entry in std::fs::read_dir(schemas).expect("schemas dir") {
