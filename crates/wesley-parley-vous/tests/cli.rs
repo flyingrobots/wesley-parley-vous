@@ -152,3 +152,30 @@ fn versions_finds_every_message_new_when_nothing_is_released() {
     let stdout = String::from_utf8_lossy(&o.stdout);
     assert_eq!(stdout.matches(": New\n").count(), 17, "{stdout}");
 }
+
+#[test]
+fn json_schema_writes_the_bundle_only_where_bundle_names() {
+    // flyingrobots/wesley-parley-vous#7: the bundle is a file of its own, never in --out, which
+    // holds exactly one schema per message (the e2e and Parley-vous's own check read it so).
+    let dir = support::fresh_dir("bundle");
+    let out = dir.join("schemas");
+    let bundle = dir.join("parley-vous.schema.json");
+    let o = run(
+        &[
+            "json-schema",
+            "--out",
+            out.to_str().expect("utf8"),
+            "--bundle",
+            bundle.to_str().expect("utf8"),
+        ],
+        &ir_text(),
+    );
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(std::fs::read_dir(&out).expect("out").count(), 17);
+    let ir = serde_json::from_str(&ir_text()).expect("ir");
+    let c = wesley_parley_vous::catalog(&ir).expect("valid");
+    assert_eq!(
+        std::fs::read_to_string(&bundle).expect("bundle written"),
+        wesley_parley_vous::json_schema::print_bundle(&c)
+    );
+}
