@@ -81,39 +81,31 @@ for repo in wesley-json-schema wesley-typescript wesley-rust wesley-python; do
   stage_tree "$repo" "$git_root/$repo" "$targets_ref"
 done
 
-# wesley-parley-vous pins the generic targets by git URL. In the staged copy each becomes a path
-# dependency on the staged tree, its lockfile git source is dropped (a package without a source is
-# a path package), and its locked version becomes the staged crate's own, so `--locked` still
-# holds and no URL is ever resolved or fetched.
+# wesley-parley-vous requires each generic Rust crate as one exact published release
+# (`crate = "=X"`). In the staged copy each becomes a path dependency on the staged tree that keeps
+# its exact version (`{ version = "=X", path = ... }`), and its registry source and checksum are
+# dropped from the lockfile (a package without a source is a path package), so `--locked` still
+# holds and the build resolves the crate from the staged tag's source, never from the registry.
 wp="$ctx/src/wesley-parley-vous"
 
-# The repository pins the generic targets at git revisions, but the image builds their release
-# tags. Each pin is recorded next to its tag, and staging stops unless the library source is the
-# same at both. The one difference allowed is a line setting the package's __version__, which a
-# release changes by design.
-check_pin() {
-  local repo="$1" src="$2" pin="$3" pin_commit tag_commit diff changed note
-  [ -n "$pin" ] || { echo "error: no pinned revision found for $repo" >&2; exit 1; }
-  pin_commit="$(commit_of "$git_root/$repo" "$pin")" || { echo "error: pinned revision $pin not found in $git_root/$repo" >&2; exit 1; }
+# The image builds the generic targets from their release tags, so the version each requirement
+# names must be the version of the crate at that tag. Anything else stages a different crate than
+# the one the release will install, so staging stops.
+check_crate_release() {
+  local repo="$1" crate="$2" req tag_commit tag_version
+  req="$(CRATE="$crate" perl -ne 'print "$1\n" if /^\Q$ENV{CRATE}\E = "=([^"]+)"$/' "$wp/crates/wesley-parley-vous/Cargo.toml")"
+  [ -n "$req" ] || { echo "error: crates/wesley-parley-vous/Cargo.toml requires no single exact $crate release" >&2; exit 1; }
   tag_commit="$(commit_of "$git_root/$repo" "$targets_ref")" || { echo "error: $targets_ref not found in $git_root/$repo" >&2; exit 1; }
-  diff="$(git -C "$git_root/$repo" diff -U0 "$pin_commit" "$tag_commit" -- "$src")" || { echo "error: cannot diff $repo" >&2; exit 1; }
-  # grep exits 1 when nothing is left, which means no difference beyond __version__.
-  changed="$(printf '%s\n' "$diff" | grep -E '^[-+]' | grep -vE '^(\+\+\+|---) (a/|b/|/dev/null)' | grep -vE '^[-+]__version__ = "[^"]*"$')" || changed=""
-  if [ -n "$changed" ]; then
-    printf '%s\n' "$changed" >&2
-    echo "error: $repo's library source ($src) differs between the pinned $pin and $targets_ref" >&2
+  tag_version="$(git -C "$git_root/$repo" show "$tag_commit:crates/$crate/Cargo.toml" | perl -ne 'if (/^version = "([^"]+)"/) { print $1; exit }')"
+  if [ "$req" != "$tag_version" ]; then
+    echo "error: wesley-parley-vous requires $crate =$req but $targets_ref is version ${tag_version:-unknown}" >&2
     exit 1
   fi
-  note="src equals $targets_ref"
-  [ -z "$diff" ] || note="src equals $targets_ref except __version__"
-  printf 'pin:%s\t%s\t%s\t%s\n' "$repo" "$pin" "$pin_commit" "$note" >> "$manifest"
+  printf 'pin:%s\t=%s\t%s\trelease equals %s\n' "$crate" "$req" "$tag_commit" "$targets_ref" >> "$manifest"
 }
-pin_of_crate() {
-  CRATE="$1" perl -ne 'print "$1\n" if /^\Q$ENV{CRATE}\E = \{\s*git\s*=\s*"[^"]*",\s*rev\s*=\s*"([0-9a-f]+)"\s*\}/' "$wp/crates/wesley-parley-vous/Cargo.toml"
-}
-check_pin wesley-json-schema crates/wesley-json-schema/src "$(pin_of_crate wesley-json-schema)"
-check_pin wesley-typescript crates/wesley-typescript-syntax/src "$(pin_of_crate wesley-typescript-syntax)"
-check_pin wesley-rust crates/wesley-rust-syntax/src "$(pin_of_crate wesley-rust-syntax)"
+check_crate_release wesley-json-schema wesley-json-schema
+check_crate_release wesley-typescript wesley-typescript-syntax
+check_crate_release wesley-rust wesley-rust-syntax
 # wesley-python is required as one published release (flyingrobots/wesley-parley-vous#11), not a git
 # revision; the image installs the release's source from its tag, so the two must name one version.
 check_release() {
@@ -137,11 +129,15 @@ for pair in wesley-json-schema:wesley-json-schema wesley-typescript:wesley-types
   [ -n "$version" ] || { echo "error: no version in $(manifest_of "$repo" "$crate")" >&2; exit 1; }
   # perl -i edits in place and leaves no backup file behind (scratch files are never deleted by
   # this script).
-  CRATE="$crate" REPO="$repo" perl -pi -e 's#^\Q$ENV{CRATE}\E = \{ git = [^}]*\}#$ENV{CRATE} = { path = "../../../$ENV{REPO}/crates/$ENV{CRATE}" }#' "$wp/crates/wesley-parley-vous/Cargo.toml"
-  CRATE="$crate" VERSION="$version" perl -0pi -e 's#(name = "\Q$ENV{CRATE}\E"\n)version = "[^"]*"\n#${1}version = "$ENV{VERSION}"\n#' "$wp/Cargo.lock"
+  CRATE="$crate" REPO="$repo" perl -pi -e 's#^(\Q$ENV{CRATE}\E) = ("=[^"]*")$#$1 = { version = $2, path = "../../../$ENV{REPO}/crates/$ENV{CRATE}" }#' "$wp/crates/wesley-parley-vous/Cargo.toml"
+  grep -qE "^$crate = \{ version = \"=$version\", path = " "$wp/crates/wesley-parley-vous/Cargo.toml" || { echo "error: $crate did not become a path dependency on version =$version" >&2; exit 1; }
+  # The lockfile's registry source and checksum go; a lockfile that held neither is refused, so the
+  # edit cannot silently do nothing.
+  before="$(cksum < "$wp/Cargo.lock")"
+  CRATE="$crate" VERSION="$version" perl -0pi -e 's#(name = "\Q$ENV{CRATE}\E"\nversion = "\Q$ENV{VERSION}\E"\n)source = "registry\+[^"]*"\nchecksum = "[0-9a-f]+"\n#$1#' "$wp/Cargo.lock"
+  [ "$before" != "$(cksum < "$wp/Cargo.lock")" ] || { echo "error: Cargo.lock holds no registry entry for $crate $version" >&2; exit 1; }
   printf '%s\t%s\t-\tpath\n' "$crate" "$version" >> "$manifest"
 done
-perl -ni -e 'print unless /^source = "git\+https:\/\/github\.com\/flyingrobots\/wesley-/' "$wp/Cargo.lock"
 
 # The harness comes from the generator commit's tree, not from this working tree, and is recorded.
 generator_commit="$(awk -F'\t' '$1 == "wesley-parley-vous" { print $3 }' "$manifest")"
