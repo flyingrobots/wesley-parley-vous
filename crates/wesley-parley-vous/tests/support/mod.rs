@@ -31,7 +31,11 @@ impl AsRef<Path> for TempTree {
 }
 
 impl Drop for TempTree {
-    fn drop(&mut self) {}
+    fn drop(&mut self) {
+        // Best effort: a failure to remove must not turn a passing test into a panic, nor mask the
+        // panic that is already unwinding.
+        let _ = std::fs::remove_dir_all(&self.path);
+    }
 }
 
 /// A new, empty directory under the system temporary directory, unique to this process and call,

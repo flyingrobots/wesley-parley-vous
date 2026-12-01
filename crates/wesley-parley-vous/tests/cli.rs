@@ -138,7 +138,6 @@ fn versions_passes_parley_vous_sdl_as_released_and_fails_a_changed_release() {
     assert!(
         String::from_utf8_lossy(&o.stdout).contains("parley-vous.end 1.0.0: ChangedAfterRelease")
     );
-    std::fs::remove_dir_all(&dir).expect("cleaned");
 }
 
 #[test]
@@ -152,5 +151,4 @@ fn versions_finds_every_message_new_when_nothing_is_released() {
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let stdout = String::from_utf8_lossy(&o.stdout);
     assert_eq!(stdout.matches(": New\n").count(), 17, "{stdout}");
-    std::fs::remove_dir_all(&dir).expect("cleaned");
 }
