@@ -172,6 +172,7 @@ pub fn catalog(ir: &WesleyIR) -> Result<Catalog, Error> {
             version: string_arg(&msg, "version", &t.name)?,
         };
         check_message_id(&t.name, &identity.id)?;
+        check_message_version(&t.name, &identity.version)?;
         if !seen.insert(identity.id.clone()) {
             return fail(format!(
                 "{}: message {} is declared twice",
@@ -808,6 +809,26 @@ fn base(cx: &mut Context<'_>, at: &str, name: &str) -> Result<Value, Error> {
 }
 
 /// A message id names a file (`<id>.schema.json`), so it must be one safe path component.
+/// A message version is `MAJOR.MINOR.PATCH` (spec §4.5): three decimal numbers, with no sign and
+/// no leading zero. It is then one path component, so it cannot move a `$id` outside its base.
+fn check_message_version(type_name: &str, version: &str) -> Result<(), Error> {
+    let numbers: Vec<&str> = version.split('.').collect();
+    let valid = numbers.len() == 3
+        && numbers.iter().all(|n| {
+            !n.is_empty()
+                && n.bytes().all(|b| b.is_ascii_digit())
+                && (n.len() == 1 || !n.starts_with('0'))
+                && n.parse::<u64>().is_ok()
+        });
+    if valid {
+        Ok(())
+    } else {
+        fail(format!(
+            "{type_name}: message version {version:?} is not MAJOR.MINOR.PATCH"
+        ))
+    }
+}
+
 fn check_message_id(type_name: &str, id: &str) -> Result<(), Error> {
     let safe = !id.is_empty()
         && !id.starts_with('.')
