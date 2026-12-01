@@ -46,6 +46,29 @@ fn the_bundle_embeds_every_message_schema_unchanged_under_its_id() {
 }
 
 #[test]
+fn the_bundle_root_is_exactly_its_identity_and_the_messages() {
+    // Nothing at the root may constrain or alter a line: only identity, prose and $defs.
+    let bundle = json_schema::bundle(&parley_vous());
+    let keys: Vec<&str> = bundle
+        .as_object()
+        .expect("object")
+        .keys()
+        .map(String::as_str)
+        .collect();
+    let mut keys = keys;
+    keys.sort_unstable();
+    assert_eq!(keys, ["$defs", "$id", "$schema", "description", "title"]);
+    assert_eq!(
+        bundle["$schema"],
+        json!("https://json-schema.org/draft/2020-12/schema")
+    );
+    assert_eq!(
+        bundle["$id"],
+        json!("https://flyingrobots.dev/parley-vous/schemas/parley-vous.schema.json")
+    );
+}
+
+#[test]
 fn the_bundle_is_valid_under_the_2020_12_meta_schema() {
     let bundle = json_schema::bundle(&parley_vous());
     jsonschema::draft202012::meta::validate(&bundle).unwrap_or_else(|e| panic!("{e}"));

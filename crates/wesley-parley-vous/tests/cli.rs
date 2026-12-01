@@ -179,3 +179,64 @@ fn json_schema_writes_the_bundle_only_where_bundle_names() {
         wesley_parley_vous::json_schema::print_bundle(&c)
     );
 }
+
+#[test]
+fn json_schema_refuses_a_bundle_inside_out() {
+    // --out holds exactly one schema per message (the e2e and Parley-vous's own check count and copy
+    // it), so a bundle written there would be read as an eighteenth message. Refused before
+    // anything is written, including through a path that only resolves into --out.
+    let dir = support::fresh_dir("bundle-inside");
+    let out = dir.join("schemas");
+    std::fs::create_dir_all(out.join("sub")).expect("sub");
+    for bundle in [
+        out.join("parley-vous.schema.json"),
+        out.join("sub/parley-vous.schema.json"),
+        out.join("sub/../parley-vous.schema.json"),
+    ] {
+        let o = run(
+            &[
+                "json-schema",
+                "--out",
+                out.to_str().expect("utf8"),
+                "--bundle",
+                bundle.to_str().expect("utf8"),
+            ],
+            &ir_text(),
+        );
+        assert!(!o.status.success(), "{}", bundle.display());
+        assert!(
+            String::from_utf8_lossy(&o.stderr).contains("--bundle"),
+            "{}",
+            String::from_utf8_lossy(&o.stderr)
+        );
+        let files: Vec<_> = std::fs::read_dir(&out)
+            .expect("out")
+            .map(|e| e.expect("entry").file_name())
+            .collect();
+        assert_eq!(
+            files,
+            vec![std::ffi::OsString::from("sub")],
+            "nothing written"
+        );
+    }
+}
+
+#[test]
+fn bundle_is_refused_on_every_other_command() {
+    let dir = support::fresh_dir("bundle-elsewhere");
+    let file = dir.join("b.json");
+    let f = file.to_str().expect("utf8");
+    for args in [
+        vec!["typescript", "--out", f, "--bundle", f],
+        vec!["rust", "--out", f, "--bundle", f],
+        vec!["model", "--bundle", f],
+    ] {
+        let o = run(&args, &ir_text());
+        assert_eq!(o.status.code(), Some(2), "{args:?}");
+        assert!(
+            String::from_utf8_lossy(&o.stderr).contains("--bundle belongs to json-schema"),
+            "{args:?}"
+        );
+        assert!(!file.exists(), "{args:?}");
+    }
+}
