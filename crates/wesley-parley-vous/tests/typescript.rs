@@ -48,9 +48,22 @@ fn the_shapes_parley_needs_are_there() {
     }
 }
 
+/// The one TypeScript every run uses, exact so a new release cannot change the result.
+const TYPESCRIPT: &str = "typescript@5.9.3";
+
+/// Held while `npx` runs: the tests run in parallel threads, and two `npx -p` installing into one
+/// cache at once most likely left one of them without `tsc` (both tsc tests failed together and one
+/// printed `sh: 1: tsc: not found`, CI run 46757579145 attempt 1 on wesley-parley-vous#16; not
+/// reproduced locally).
+static NPX: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
 /// Runs `tsc --noEmit --strict` over the given files; `None` when no TypeScript toolchain is
 /// available off CI.
 fn tsc(files: &[PathBuf]) -> Option<std::process::Output> {
+    // A test that panicked while holding the lock leaves nothing to repair: the guard only orders.
+    let _one_at_a_time = NPX
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let has_npx = Command::new("npx")
         .arg("--version")
         .output()
@@ -67,7 +80,7 @@ fn tsc(files: &[PathBuf]) -> Option<std::process::Output> {
     cmd.args([
         "--yes",
         "-p",
-        "typescript@5",
+        TYPESCRIPT,
         "tsc",
         "--noEmit",
         "--strict",
