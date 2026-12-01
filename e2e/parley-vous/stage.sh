@@ -106,7 +106,7 @@ check_pin() {
   printf 'pin:%s\t%s\t%s\t%s\n' "$repo" "$pin" "$pin_commit" "$note" >> "$manifest"
 }
 pin_of_crate() {
-  CRATE="$1" perl -ne 'print "$1\n" if /^\Q$ENV{CRATE}\E = \{ git = "[^"]*", rev = "([0-9a-f]+)" \}/' "$wp/crates/wesley-parley-vous/Cargo.toml"
+  CRATE="$1" perl -ne 'print "$1\n" if /^\Q$ENV{CRATE}\E = \{\s*git\s*=\s*"[^"]*",\s*rev\s*=\s*"([0-9a-f]+)"\s*\}/' "$wp/crates/wesley-parley-vous/Cargo.toml"
 }
 check_pin wesley-json-schema crates/wesley-json-schema/src "$(pin_of_crate wesley-json-schema)"
 check_pin wesley-typescript crates/wesley-typescript-syntax/src "$(pin_of_crate wesley-typescript-syntax)"
