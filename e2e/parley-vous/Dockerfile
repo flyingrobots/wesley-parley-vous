@@ -2,10 +2,12 @@
 #
 # Hermetic end-to-end check: can Parley-vous generate its schemas and bindings with the pinned
 # Wesley and this wesley-parley-vous? Built from a context staged by stage.sh (sources copied
-# in, no git remote URL). Only the dependency-fetch steps below have network access; every build
-# and test step runs with --network=none. Base images are pinned by digest; Cargo and Bun resolve
-# from lockfiles; the Python patch release and every package in the Python 3.9 tool environment
-# are exact versions. Two fetches float: jq (apt) and TypeScript 5 (`npx -p typescript@5`, the
+# in, no git remote URL). The dependency-fetch steps below are the only ones that use the
+# network. Every build and test step runs with --network=none. The setup steps (the npm, npx and
+# bunx links, the e2e user, the clone of Parley-vous from the staged bundle, and the final chown)
+# run without --network=none but use no network. Base images are pinned by digest; Cargo and
+# Bun resolve from lockfiles; the Python patch release and every package in the Python 3.9 tool
+# environment are exact versions. Two fetches float: jq (apt) and TypeScript 5 (`npx -p typescript@5`, the
 # range wesley-parley-vous's tests name) resolve to whatever is current when the image is built.
 
 FROM ghcr.io/astral-sh/uv@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
