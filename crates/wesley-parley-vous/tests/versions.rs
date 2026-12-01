@@ -25,9 +25,7 @@ fn verdicts_against(sdl: &str, ids: &[&str]) -> Vec<(String, Verdict)> {
     let ir = wesley_core::lower_schema_sdl(sdl).expect("lowers");
     let catalog = wesley_parley_vous::catalog(&ir).expect("valid");
     let released = support::released(ids);
-    let verdicts = check(&catalog, &released).expect("reads the snapshots");
-    std::fs::remove_dir_all(&released).expect("cleaned");
-    verdicts
+    check(&catalog, &released).expect("reads the snapshots")
 }
 
 /// The verdict on one message, with every hand-written schema released at its own version.
@@ -58,7 +56,6 @@ fn parley_vous_has_released_nothing_so_every_message_is_new() {
     let catalog = wesley_parley_vous::catalog(&ir).expect("valid");
     let empty = support::fresh_dir("released-none");
     let all = check(&catalog, &empty).expect("an empty history");
-    std::fs::remove_dir_all(&empty).expect("cleaned");
     assert_eq!(all.len(), 17);
     for (id, v) in all {
         assert_eq!(v, Verdict::New, "{id}");
@@ -267,7 +264,6 @@ fn end_against_respelled_snapshot(
     );
     std::fs::write(&path, text.replacen("\"minLength\": 1,", replacement, 1)).expect("respelled");
     let verdicts = check(&catalog, &released);
-    std::fs::remove_dir_all(&released).expect("cleaned");
     verdicts.map(|all| {
         all.into_iter()
             .find(|(id, _)| id == "parley-vous.end")

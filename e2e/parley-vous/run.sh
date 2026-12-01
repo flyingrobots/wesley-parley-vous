@@ -8,8 +8,8 @@
 set -uo pipefail
 
 # Each run writes to its own new directory under the mount; nothing is ever deleted.
-out="/out/run-$(date -u +%Y%m%dT%H%M%SZ)"
-mkdir -p "$out"
+# mktemp -d creates the directory atomically, so two runs started in the same second never share it.
+out="$(mktemp -d "/out/run-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")" || exit 1
 echo "output: $out"
 results=()
 failed=0

@@ -30,10 +30,10 @@ Nothing is on a registry yet: the crates.io and PyPI releases come with flyingro
 cargo install --path crates/wesley-parley-vous --locked
 ```
 
-The Python renderer needs wesley-python. Its only published version, `0.1.0a1`, is outside the range this package requires (flyingrobots/wesley-parley-vous#11), so `pip install ./python` alone fails. Until that is fixed, install with it the wesley-python revision CI pins, read from `python/requirements-dev.txt` (the e2e check refuses a git URL anywhere else in the repository):
+The Python renderer needs wesley-python. Its only published version, `0.1.0a1`, is outside the range this package requires (flyingrobots/wesley-parley-vous#11), so `pip install ./python` alone fails. Until that is fixed, install it as CI does, with the wesley-python revision pinned in `python/requirements-dev.txt` (which also installs the development tools, ruff and mypy):
 
 ```sh
-pip install "$(grep '^wesley-python @' python/requirements-dev.txt)" ./python
+pip install -r python/requirements-dev.txt ./python
 ```
 
 ## Where it comes from
