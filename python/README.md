@@ -4,8 +4,14 @@ Parley-vous's message types as standard-library Python `TypedDict` classes, for 
 
 The Rust crate [`wesley-parley-vous`](https://github.com/flyingrobots/wesley-parley-vous) interprets Parley-vous's GraphQL vocabulary once into a model and prints it with `wesley-parley-vous model`. This package reads that model and renders the Python module, through [wesley-python](https://pypi.org/project/wesley-python/)'s syntax API.
 
+This package renders; it does not read GraphQL. The model it reads comes from the Rust binary `wesley-parley-vous`, which `pip` does not install, and the binary reads the IR that Wesley's `wesley schema lower --json` writes. So the whole path needs three tools:
+
 ```sh
 pip install wesley-parley-vous==0.1.0a1
+cargo install wesley-parley-vous --version =0.1.0-alpha.1 --locked
+cargo install wesley-cli --version =0.3.0-alpha.4 --locked   # provides `wesley`
+
+wesley schema lower --schema parley-vous.graphql --json > parley-vous.ir.json
 wesley-parley-vous model --ir parley-vous.ir.json > model.json
 python -m wesley_parley_vous python --model model.json --out messages.py
 ```

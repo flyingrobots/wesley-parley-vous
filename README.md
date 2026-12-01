@@ -29,19 +29,21 @@ wesley schema lower --schema spec/parley-vous.graphql --json | wesley-parley-vou
 
 ## Install
 
-Nothing is on a registry yet: the crates.io and PyPI releases come with flyingrobots/wesley-parley-vous#8. Build from a checkout of this repository. The binary:
+This is a pre-release, so each install names its version exactly. The binary, from crates.io (it builds with the Rust toolchain, 1.85 or later):
 
 ```sh
-cargo install --path crates/wesley-parley-vous --locked
+cargo install wesley-parley-vous --version =0.1.0-alpha.1 --locked
 ```
 
-The Python renderer requires the published wesley-python `0.1.0a1` exactly, which pip installs from PyPI:
+The Python renderer, from PyPI (Python 3.9 or later; it installs the published wesley-python `0.1.0a1`, which it requires exactly). It reads the model the binary prints, so it needs the binary as well:
 
 ```sh
-pip install ./python
+pip install wesley-parley-vous==0.1.0a1
 ```
 
-To work on it, `pip install -r python/requirements-dev.txt ./python` installs the same wesley-python with the development tools, ruff and mypy, as CI does.
+The IR the binary reads comes from Wesley (`cargo install wesley-cli --version =0.3.0-alpha.4 --locked` installs its `wesley` command): `wesley schema lower --schema spec/parley-vous.graphql --json`.
+
+To work on it, build from a checkout of this repository: `cargo install --path crates/wesley-parley-vous --locked` for the binary, and `pip install -r python/requirements-dev.txt ./python` for the Python renderer with the development tools, ruff and mypy, as CI does.
 
 ## Where it comes from
 
