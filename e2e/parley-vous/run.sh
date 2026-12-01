@@ -10,6 +10,9 @@ set -uo pipefail
 # Each run writes to its own new directory under the mount; nothing is ever deleted.
 # mktemp -d creates the directory atomically, so two runs started in the same second never share it.
 out="$(mktemp -d "/out/run-$(date -u +%Y%m%dT%H%M%SZ)-XXXXXX")" || exit 1
+# mktemp makes it 0700 and the container runs as root, so the host user (a CI runner, or anyone
+# on Linux) could not read the results; they are logs and generated files, not secrets.
+chmod 0755 "$out" || exit 1
 echo "output: $out"
 results=()
 failed=0
