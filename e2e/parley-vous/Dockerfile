@@ -8,7 +8,7 @@
 # run without --network=none but use no network. Base images are pinned by digest; Cargo and
 # Bun resolve from lockfiles; the Python patch release and every package in the Python 3.9 tool
 # environment are exact versions. Two fetches float: jq (apt) and TypeScript 5 (`npx -p typescript@5`, the
-# range wesley-parley-vous's tests name) resolve to whatever is current when the image is built. Ajv 8.17.1, which the bundle's consumer test installs, is an exact version.
+# range wesley-parley-vous's tests name) resolve to whatever is current when the image is built. Ajv 8.17.1 and its dependencies, which the bundle's consumer test installs, are exact (its package-lock.json).
 
 FROM ghcr.io/astral-sh/uv@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
 FROM oven/bun@sha256:ec06c3b6cea04192ae6770c434f668ca41d343ad19fa6472216c7b48be39c598 AS bun
@@ -51,9 +51,9 @@ RUN uv venv -q --python 3.9.25 /venv/py39 \
       "typing-extensions==4.16.0" "tomli==2.5.0" "pathspec==1.1.1" "packaging==26.3" "librt==0.16.0"
 # typescript@5 for wesley-parley-vous's `npx -p typescript@5 tsc` tests, cached for the e2e user.
 RUN su e2e -c "npx --yes -p typescript@5 tsc --version"
-# ajv 8.17.1 (exact) for the schema bundle's Ajv consumer test, which installs it with npm; this fills
-# the cache it installs from once the network is gone.
-RUN su e2e -c "npm install --prefix /home/e2e/ajv-warm ajv@8.17.1 --ignore-scripts --no-audit --no-fund"
+# Ajv 8.17.1 and its dependencies, exact from the consumer test's lockfile, which the test installs
+# with `npm ci`; this fills the cache it installs from once the network is gone.
+RUN su e2e -c "mkdir -p /home/e2e/ajv-warm && cp /src/wesley-parley-vous/crates/wesley-parley-vous/tests/ajv/package.json /src/wesley-parley-vous/crates/wesley-parley-vous/tests/ajv/package-lock.json /home/e2e/ajv-warm/ && npm ci --prefix /home/e2e/ajv-warm --ignore-scripts --no-audit --no-fund"
 
 # --- Hermetic from here: no network ---
 RUN --network=none cd /src/wesley && cargo build --release --offline --locked -p wesley-cli \

@@ -2,8 +2,8 @@
 //!
 //! The bundle has no root `$id`, so a consumer reaches a message by the message's own `$id`. These
 //! tests give Ajv the bundle with its root `$id` removed and check that all 17 messages resolve,
-//! that real lines validate and a broken one does not. Ajv is installed with `npm` at an exact
-//! version into a temporary directory; off CI the tests skip when `npm` is missing, and on CI
+//! that real lines validate and a broken one does not. Ajv and its dependencies are installed with
+//! `npm ci` from `tests/ajv/package-lock.json` into a temporary directory; off CI the tests skip when `npm` is missing, and on CI
 //! (`CI` set) a missing `npm` fails them.
 
 use std::path::Path;
@@ -70,21 +70,21 @@ fn ajv_resolves_every_message_by_id_from_the_bundle_without_a_root_id() {
     let _turn = NPM
         .lock()
         .unwrap_or_else(std::sync::PoisonError::into_inner);
+    // Ajv and every dependency are exact: `npm ci` installs tests/ajv/package-lock.json as it is.
     let dir = support::fresh_dir("ajv");
+    let locked = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/ajv");
+    for file in ["package.json", "package-lock.json"] {
+        std::fs::copy(locked.join(file), dir.join(file)).expect("lockfile copied");
+    }
     let install = Command::new("npm")
-        .args(["install", "--prefix"])
+        .args(["ci", "--prefix"])
         .arg(&*dir)
-        .args([
-            &format!("ajv@{AJV}"),
-            "--ignore-scripts",
-            "--no-audit",
-            "--no-fund",
-        ])
+        .args(["--ignore-scripts", "--no-audit", "--no-fund"])
         .output()
         .expect("npm runs");
     assert!(
         install.status.success(),
-        "npm install ajv@{AJV}: {}{}",
+        "npm ci (ajv@{AJV}): {}{}",
         String::from_utf8_lossy(&install.stdout),
         String::from_utf8_lossy(&install.stderr)
     );
