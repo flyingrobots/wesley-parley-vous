@@ -4,7 +4,7 @@ Does Parley-vous actually build with the pinned Wesley and this wesley-parley-vo
 
 ## What it proves
 
-Run against a clone of Parley-vous with the network disabled (`docker run --network none`):
+Run against a clone of Parley-vous with the network disabled (`docker run --network none`); the first step fails if the container has any interface besides loopback or can resolve a name:
 
 1. Parley-vous's own gate passes unchanged (`bun test`, `bun run check`, `bun run typecheck`), with the Wesley version Parley-vous pins on `PATH`.
 2. Parley-vous's SDL (`spec/parley-vous.graphql`), lowered by that Wesley, renders all 17 message schemas, each equal to Parley-vous's hand-written schema as a JSON value.

@@ -31,8 +31,19 @@ count_files() { find "$1" -maxdepth 1 -type f | wc -l | tr -d ' '; }
 sdl=spec/parley-vous.graphql
 pin="$(jq -r .config.wesley package.json)"
 
+# The check is hermetic only without a network: any interface besides loopback, or a name that
+# resolves, fails this step (run it with `docker run --network none`).
 versions() {
-  echo "network: $(getent hosts example.com >/dev/null 2>&1 && echo AVAILABLE || echo none)"
+  local network=none iface
+  for iface in /sys/class/net/*; do
+    [ "${iface##*/}" = lo ] || network=AVAILABLE
+  done
+  getent hosts example.com >/dev/null 2>&1 && network=AVAILABLE
+  echo "network: $network ($(cd /sys/class/net && echo *))"
+  if [ "$network" != none ]; then
+    echo "the network is available; run the check with docker run --network none"
+    return 1
+  fi
   echo "wesley $(wesley --version) (Parley-vous pins $pin)"
   echo "wesley-parley-vous at $(command -v wesley-parley-vous)"
   python3 --version
