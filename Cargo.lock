@@ -1603,8 +1603,9 @@ dependencies = [
 
 [[package]]
 name = "wesley-json-schema"
-version = "0.1.0"
-source = "git+https://github.com/flyingrobots/wesley-json-schema?rev=7944714bc4e40968a29d593f963af32e6327190e#7944714bc4e40968a29d593f963af32e6327190e"
+version = "0.1.0-alpha.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "22fd22b26706ea7de55e07192cf1dfd35e454cd0a43f05bf8980cee2790e7bae"
 dependencies = [
  "serde_json",
  "thiserror 2.0.21",
@@ -1613,7 +1614,7 @@ dependencies = [
 
 [[package]]
 name = "wesley-parley-vous"
-version = "0.1.0"
+version = "0.1.0-alpha.1"
 dependencies = [
  "indexmap",
  "jsonschema",
@@ -1632,8 +1633,9 @@ dependencies = [
 
 [[package]]
 name = "wesley-rust-syntax"
-version = "0.1.0"
-source = "git+https://github.com/flyingrobots/wesley-rust?rev=f623943c8dc226aa01e9b0d85f5f041b63e88a24#f623943c8dc226aa01e9b0d85f5f041b63e88a24"
+version = "0.1.0-alpha.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a949b55ebf5186537e4b28ebfce2c17afbeea4f129c704c3aaf8217fe219f474"
 dependencies = [
  "prettyplease",
  "proc-macro2",
@@ -1643,8 +1645,9 @@ dependencies = [
 
 [[package]]
 name = "wesley-typescript-syntax"
-version = "0.1.0"
-source = "git+https://github.com/flyingrobots/wesley-typescript?rev=dca0cd373eaa7f1902fd49529103b219b41d54fa#dca0cd373eaa7f1902fd49529103b219b41d54fa"
+version = "0.1.0-alpha.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ee8c90511b77ab32cd18331632eed856c9571c3c4d405fa9c8e571d6ae4173d0"
 dependencies = [
  "swc_atoms",
  "swc_common",

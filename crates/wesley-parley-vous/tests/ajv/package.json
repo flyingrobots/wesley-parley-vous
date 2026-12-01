@@ -1,0 +1,9 @@
+{
+  "name": "wesley-parley-vous-ajv-consumer",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The schema bundle's Ajv consumer (tests/bundle_ajv.rs): Ajv and every dependency exact, from package-lock.json.",
+  "dependencies": {
+    "ajv": "8.17.1"
+  }
+}
