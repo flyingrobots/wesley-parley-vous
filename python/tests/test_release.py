@@ -9,8 +9,14 @@ carry the repository's LICENSE and NOTICE, which Apache-2.0 requires of every re
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
+import json
 import re
+import shutil
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -127,6 +133,155 @@ class Redistribution(unittest.TestCase):
                     copy = Path(directory / name)
                     self.assertTrue(copy.is_file(), f"{copy} is missing")
                     self.assertEqual(copy.read_bytes(), (REPO / name).read_bytes())
+
+
+FILES = (
+    "crates/wesley-parley-vous/Cargo.toml",
+    "python/pyproject.toml",
+    "python/src/wesley_parley_vous/__init__.py",
+    "CHANGELOG.md",
+)
+
+
+class Copy:
+    """A scratch copy of the files the release checks read, with the real script, edited per test."""
+
+    def __init__(self, test: unittest.TestCase) -> None:
+        """Copy the files into a temporary directory the test removes when it ends."""
+        directory = tempfile.TemporaryDirectory()
+        test.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        for name in (*FILES, "scripts/release.py"):
+            (self.root / name).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(REPO / name, self.root / name)
+
+    def edit(self, name: str, old: str, new: str) -> None:
+        path = self.root / name
+        text = path.read_text(encoding="utf-8")
+        if old not in text:
+            msg = f"{old!r} is not in {name}"
+            raise AssertionError(msg)
+        path.write_text(text.replace(old, new), encoding="utf-8")
+
+    def run(self, *args: str) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(  # noqa: S603 - the interpreter and a script of this repository
+            [sys.executable, str(self.root / "scripts" / "release.py"), *args],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+
+class GateRefusals(unittest.TestCase):
+    """What the gate relies on: a disagreement is refused by `check`, and the command line says so."""
+
+    def test_a_module_version_that_disagrees_is_refused(self) -> None:
+        copy = Copy(self)
+        copy.edit("python/src/wesley_parley_vous/__init__.py", '"0.1.0a1"', '"0.1.0a2"')
+        with self.assertRaisesRegex(ValueError, r"__init__\.py declares 0\.1\.0a2"):
+            release.check(copy.root, "v0.1.0-alpha.1")
+
+    def test_a_pyproject_version_that_disagrees_is_refused(self) -> None:
+        copy = Copy(self)
+        copy.edit("python/pyproject.toml", 'version = "0.1.0a1"', 'version = "0.1.0a2"')
+        with self.assertRaisesRegex(ValueError, r"pyproject\.toml declares 0\.1\.0a2"):
+            release.check(copy.root, "v0.1.0-alpha.1")
+
+    def test_a_cargo_version_that_disagrees_is_refused(self) -> None:
+        copy = Copy(self)
+        copy.edit("crates/wesley-parley-vous/Cargo.toml", 'version = "0.1.0-alpha.1"', 'version = "0.1.0-alpha.2"')
+        with self.assertRaises(ValueError):
+            release.check(copy.root, "v0.1.0-alpha.1")
+
+    def test_a_tag_for_another_version_is_refused(self) -> None:
+        with self.assertRaisesRegex(ValueError, "names 0.1.0-alpha.2"):
+            release.check(Copy(self).root, "v0.1.0-alpha.2")
+
+    def test_a_missing_changelog_section_is_refused_by_check(self) -> None:
+        copy = Copy(self)
+        copy.edit("CHANGELOG.md", "## [0.1.0-alpha.1]", "## [0.1.0-alpha.9]")
+        with self.assertRaisesRegex(ValueError, "no '## \\[0.1.0-alpha.1\\]' section"):
+            release.check(copy.root, "v0.1.0-alpha.1")
+
+
+class CommandLine(unittest.TestCase):
+    """The workflow reads `check`'s exit status and standard output (`version=$(... check TAG)`)."""
+
+    def test_check_prints_the_crate_version_and_exits_zero(self) -> None:
+        done = Copy(self).run("check", "v0.1.0-alpha.1")
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "0.1.0-alpha.1\n", ""))
+
+    def test_check_refuses_with_status_one_and_nothing_on_standard_output(self) -> None:
+        done = Copy(self).run("check", "v0.1.0-alpha.2")
+        self.assertEqual((done.returncode, done.stdout), (1, ""))
+        self.assertIn("error:", done.stderr)
+
+    def test_python_prints_the_pep_440_version(self) -> None:
+        done = Copy(self).run("python", "v0.1.0-alpha.1")
+        self.assertEqual((done.returncode, done.stdout), (0, "0.1.0a1\n"))
+
+    def test_notes_prints_the_section_of_the_version_asked_for(self) -> None:
+        copy = Copy(self)
+        copy.edit("CHANGELOG.md", "## Unreleased\n", "## Unreleased\n\n## [0.2.0] - 2026-12-02\n\nOnly the second.\n")
+        done = copy.run("notes", "0.2.0")
+        self.assertEqual((done.returncode, done.stdout), (0, "Only the second.\n"))
+        self.assertTrue(copy.run("notes", "0.1.0-alpha.1").stdout.startswith("The first release"))
+
+    def test_an_unknown_command_is_a_usage_error(self) -> None:
+        self.assertEqual(Copy(self).run("publish", "x").returncode, 2)
+
+
+def sha256(data: bytes) -> str:
+    """Return the hex SHA-256 of ``data``."""
+    return hashlib.sha256(data).hexdigest()
+
+
+class UploadPlan(unittest.TestCase):
+    """A PyPI upload is planned per file, so a re-run cannot mix two builds under one version."""
+
+    def test_a_version_pypi_lacks_uploads_every_file(self) -> None:
+        self.assertEqual(release.files_to_upload({"a.whl": "1", "a.tar.gz": "2"}, {}), ["a.tar.gz", "a.whl"])
+
+    def test_files_pypi_has_with_the_same_digest_are_not_uploaded_again(self) -> None:
+        built = {"a.whl": "1", "a.tar.gz": "2"}
+        self.assertEqual(release.files_to_upload(built, dict(built)), [])
+
+    def test_a_partial_upload_is_completed_with_the_missing_file(self) -> None:
+        self.assertEqual(release.files_to_upload({"a.whl": "1", "a.tar.gz": "2"}, {"a.whl": "1"}), ["a.tar.gz"])
+
+    def test_a_file_with_another_digest_stops_the_release(self) -> None:
+        with self.assertRaisesRegex(ValueError, "a.whl with SHA-256 9"):
+            release.files_to_upload({"a.whl": "1"}, {"a.whl": "9"})
+
+    def test_a_file_this_build_did_not_make_stops_the_release(self) -> None:
+        with self.assertRaisesRegex(ValueError, "did not make: b.whl"):
+            release.files_to_upload({"a.whl": "1"}, {"b.whl": "1"})
+
+    def test_digests_are_read_from_the_pypi_answer(self) -> None:
+        answer = {"urls": [{"filename": "a.whl", "digests": {"sha256": "1"}}]}
+        self.assertEqual(release.published_digests(answer), {"a.whl": "1"})
+
+    def test_an_answer_without_files_is_refused(self) -> None:
+        answers: list[object] = [{}, {"urls": "x"}, {"urls": [{"filename": "a.whl"}]}, []]
+        for answer in answers:
+            with self.subTest(answer=answer), self.assertRaises(ValueError):
+                release.published_digests(answer)
+
+    def test_the_command_line_lists_the_missing_file_and_refuses_a_different_one(self) -> None:
+        copy = Copy(self)
+        dist = copy.root / "dist"
+        dist.mkdir()
+        (dist / "a.whl").write_bytes(b"wheel")
+        (dist / "a.tar.gz").write_bytes(b"sdist")
+        answer = copy.root / "pypi.json"
+        answer.write_text(json.dumps({"urls": [{"filename": "a.whl", "digests": {"sha256": sha256(b"wheel")}}]}))
+        done = copy.run("upload-plan", str(dist), str(answer))
+        self.assertEqual((done.returncode, done.stdout), (0, "a.tar.gz\n"))
+        nothing = copy.run("upload-plan", str(dist))
+        self.assertEqual((nothing.returncode, nothing.stdout), (0, "a.tar.gz\na.whl\n"))
+        answer.write_text(json.dumps({"urls": [{"filename": "a.whl", "digests": {"sha256": sha256(b"other")}}]}))
+        refused = copy.run("upload-plan", str(dist), str(answer))
+        self.assertEqual((refused.returncode, refused.stdout), (1, ""))
 
 
 if __name__ == "__main__":

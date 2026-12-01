@@ -11,6 +11,11 @@ The release workflow runs these, and python/tests/test_release.py holds them to 
                                              non-empty section for it
     python scripts/release.py python TAG     print the PEP 440 version the tag names
     python scripts/release.py notes VERSION  print that version's changelog section
+    python scripts/release.py upload-plan DIST [PYPI_JSON]
+                                             print the built files PyPI does not have yet (PYPI_JSON
+                                             is PyPI's answer for the version, absent when PyPI has
+                                             none); exit 1 when PyPI has a file with another digest
+                                             or one this build did not make
 
 A tag is the Semantic Versioning spelling with a `v` (`v0.1.0-alpha.1`); the crate takes that
 version, and the Python package its PEP 440 spelling (`0.1.0a1`). Only the standard library is used,
@@ -19,6 +24,8 @@ on Python 3.9 or later, so the tests can run on every supported interpreter.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import sys
 from pathlib import Path
@@ -144,9 +151,67 @@ def check(root: Path, tag: str) -> str:
     return crate
 
 
+def published_digests(release: object) -> dict[str, str]:
+    """Return the file name to SHA-256 map from PyPI's JSON answer for one version (its ``urls`` list)."""
+    urls = release.get("urls") if isinstance(release, dict) else None
+    if not isinstance(urls, list):
+        message = "the PyPI answer has no 'urls' list"
+        raise ValueError(message)
+    digests: dict[str, str] = {}
+    for entry in urls:
+        name = entry.get("filename") if isinstance(entry, dict) else None
+        found = entry.get("digests") if isinstance(entry, dict) else None
+        sha256 = found.get("sha256") if isinstance(found, dict) else None
+        if not isinstance(name, str) or not isinstance(sha256, str):
+            message = f"the PyPI answer has a file without a name and SHA-256 digest: {entry!r}"
+            raise ValueError(message)
+        digests[name] = sha256
+    return digests
+
+
+def files_to_upload(built: dict[str, str], published: dict[str, str]) -> list[str]:
+    """Return, sorted, the built files PyPI does not have yet.
+
+    A file PyPI has with the same digest is not uploaded again. A file PyPI has with another digest,
+    or one this build did not make, raises ``ValueError``: PyPI never replaces a file, so uploading
+    the rest would leave one version made of two builds.
+    """
+    foreign = sorted(set(published) - set(built))
+    if foreign:
+        message = f"PyPI has files this build did not make: {', '.join(foreign)}"
+        raise ValueError(message)
+    for name in sorted(set(published) & set(built)):
+        if published[name] != built[name]:
+            message = f"PyPI has {name} with SHA-256 {published[name]}, but this build made {built[name]}"
+            raise ValueError(message)
+    return sorted(set(built) - set(published))
+
+
+def upload_plan(dist: Path, answer: Path | None) -> list[str]:
+    """Return the files of ``dist`` to upload, given PyPI's saved answer for the version (or none)."""
+    built = {path.name: hashlib.sha256(path.read_bytes()).hexdigest() for path in dist.iterdir() if path.is_file()}
+    published = {} if answer is None else published_digests(json.loads(answer.read_text(encoding="utf-8")))
+    return files_to_upload(built, published)
+
+
+def _plan_command(argv: list[str]) -> int:
+    if len(argv) not in {3, 4}:  # noqa: PLR2004
+        sys.stderr.write(__doc__ or "")
+        return 2
+    try:
+        names = upload_plan(Path(argv[2]), Path(argv[3]) if len(argv) == 4 else None)  # noqa: PLR2004
+    except ValueError as error:
+        sys.stderr.write(f"error: {error}\n")
+        return 1
+    sys.stdout.write("".join(f"{name}\n" for name in names))
+    return 0
+
+
 def main(argv: list[str]) -> int:
     """Run one command; print its answer, or its refusal on standard error with status 1."""
     root = Path(__file__).resolve().parent.parent
+    if len(argv) > 1 and argv[1] == "upload-plan":
+        return _plan_command(argv)
     if len(argv) != 3 or argv[1] not in {"check", "python", "notes"}:  # noqa: PLR2004
         sys.stderr.write(__doc__ or "")
         return 2
