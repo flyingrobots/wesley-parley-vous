@@ -240,3 +240,62 @@ fn bundle_is_refused_on_every_other_command() {
         assert!(!file.exists(), "{args:?}");
     }
 }
+
+#[cfg(unix)]
+#[test]
+fn json_schema_refuses_a_bundle_that_only_a_symbolic_link_puts_inside_out() {
+    // Through a linked directory, through a link that is the bundle path itself, and a bundle
+    // path that is --out: each resolves into --out, and each is refused with nothing written.
+    let dir = support::fresh_dir("bundle-links");
+    let out = dir.join("schemas");
+    std::fs::create_dir_all(&out).expect("out");
+    std::os::unix::fs::symlink(&out, dir.join("alias")).expect("dir link");
+    std::os::unix::fs::symlink(out.join("x.schema.json"), dir.join("file-link.json"))
+        .expect("file link");
+    for bundle in [
+        dir.join("alias/parley-vous.schema.json"),
+        dir.join("file-link.json"),
+        out.clone(),
+    ] {
+        let o = run(
+            &[
+                "json-schema",
+                "--out",
+                out.to_str().expect("utf8"),
+                "--bundle",
+                bundle.to_str().expect("utf8"),
+            ],
+            &ir_text(),
+        );
+        assert!(!o.status.success(), "{}", bundle.display());
+        assert!(
+            String::from_utf8_lossy(&o.stderr).contains("--bundle"),
+            "{}",
+            bundle.display()
+        );
+        assert_eq!(
+            std::fs::read_dir(&out).expect("out").count(),
+            0,
+            "{}",
+            bundle.display()
+        );
+    }
+}
+
+#[test]
+fn a_refused_bundle_leaves_no_new_out_directory() {
+    let dir = support::fresh_dir("bundle-no-out");
+    let out = dir.join("schemas");
+    let o = run(
+        &[
+            "json-schema",
+            "--out",
+            out.to_str().expect("utf8"),
+            "--bundle",
+            out.join("b.json").to_str().expect("utf8"),
+        ],
+        &ir_text(),
+    );
+    assert!(!o.status.success());
+    assert!(!out.exists(), "--out was created for a refused run");
+}

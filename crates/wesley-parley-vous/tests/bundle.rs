@@ -92,6 +92,20 @@ fn real_lines_validate_against_their_message_resolved_by_id_from_the_bundle() {
 }
 
 #[test]
+fn every_message_resolves_by_id_from_the_bundle_to_its_own_schema() {
+    // All 17, not only the four with captured lines: each $id resolves, and to the message's real
+    // schema (it refuses an empty object, which every message's required members exclude).
+    let c = parley_vous();
+    let bundle = json_schema::bundle(&c);
+    let documents = json_schema::documents(&c);
+    assert_eq!(documents.len(), 17);
+    for d in documents {
+        let id = d.value["$id"].as_str().expect("$id").to_owned();
+        assert!(!resolved(&bundle, &id).is_valid(&json!({})), "{id}");
+    }
+}
+
+#[test]
 fn a_line_that_breaks_its_message_is_refused_through_the_bundle() {
     // The control: resolution must reach the real schema, not an empty one that accepts anything.
     let bundle = json_schema::bundle(&parley_vous());
