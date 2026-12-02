@@ -267,12 +267,24 @@ pub struct Error {
     )]
     pub limit: ::core::option::Option<::serde_json::Value>,
     /// The lever to pull. Omit rather than invent one.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_error_remedy",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub remedy: ::core::option::Option<::alloc::string::String>,
     /// What the remedy applies to.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_error_remedy_target",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub remedy_target: ::core::option::Option<::alloc::string::String>,
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_error_retryable",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub retryable: ::core::option::Option<bool>,
     /// Always `{"id": "parley-vous.error", "version": "1.0.0"}`.
     #[serde(rename = "_schema")]
@@ -283,13 +295,29 @@ pub struct Error {
 }
 #[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
 pub struct HeadEffects {
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_head_effects_reads",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub reads: ::core::option::Option<::alloc::vec::Vec<::alloc::string::String>>,
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_head_effects_writes",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub writes: ::core::option::Option<::alloc::vec::Vec<::alloc::string::String>>,
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_head_effects_network",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub network: ::core::option::Option<bool>,
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_head_effects_idempotent",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub idempotent: ::core::option::Option<bool>,
     /// Fields this type does not name, kept so they survive a round trip.
     #[serde(flatten)]
@@ -298,19 +326,39 @@ pub struct HeadEffects {
 #[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
 pub struct HeadRedacted {
     /// Indexes into argv.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_head_redacted_argv",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub argv: ::core::option::Option<::alloc::vec::Vec<i64>>,
     /// JSON Pointers (RFC 6901) into resolved.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_head_redacted_resolved",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub resolved: ::core::option::Option<::alloc::vec::Vec<::alloc::string::String>>,
     /// Names of declared environment variables that were present.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_head_redacted_env",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub env: ::core::option::Option<::alloc::vec::Vec<::alloc::string::String>>,
     /// Indexes into inputs whose path carried a replaced value.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_head_redacted_inputs",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub inputs: ::core::option::Option<::alloc::vec::Vec<i64>>,
     /// Logical names of declared credential sources that were present (spec §5.3).
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_head_redacted_sources",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub sources: ::core::option::Option<::alloc::vec::Vec<::alloc::string::String>>,
     /// Fields this type does not name, kept so they survive a round trip.
     #[serde(flatten)]
@@ -341,12 +389,24 @@ pub struct HistoryTransform {
 #[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
 pub struct InputDescriptor {
     pub path: ::alloc::string::String,
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_input_descriptor_role",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub role: ::core::option::Option<::alloc::string::String>,
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_input_descriptor_sha256",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub sha256: ::core::option::Option<::alloc::string::String>,
     /// Why the input could not be read; no digest then.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_input_descriptor_error",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub error: ::core::option::Option<::alloc::string::String>,
     /// Fields this type does not name, kept so they survive a round trip.
     #[serde(flatten)]
@@ -364,7 +424,11 @@ pub struct Lens {
     /// The execution this line belongs to: the read itself, not the runs being read (spec §2.1).
     pub run: ::alloc::string::String,
     /// Working period spanning runs. Supplied by the caller or inherited; never invented (spec §2.1).
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_lens_session",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub session: ::core::option::Option<::alloc::string::String>,
     /// The recorded query this result answers, by (run, seq). Required: §9 records every query, and a result whose query was not recorded cannot be audited.
     pub query: LensQueryRef,
@@ -377,12 +441,20 @@ pub struct Lens {
     /// The stretch of history the result covers, echoed from the query.
     pub window: LensWindow,
     /// Echoed from the query, present exactly when the query states it (flyingrobots/parley#133). false: the read folded nothing, so loss.folded is 0 and no runs section carries folded because none was allowed to, not because no runs repeated. Two results over one window, one folded and one not, are not comparable, so a lens says which it is.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_lens_fold",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub fold: ::core::option::Option<bool>,
     /// What the view loses against the records it was built from, so a later reader knows which questions this result can still answer and cannot mistake a digest for the whole. A digest that folded runs names fewer records than it stands for, and says how many in folded.
     pub loss: LensLoss,
     /// One section per run that records names, in the order records first names it, and none for any other run (flyingrobots/parley#83). It states once what is true of every record of the run — which invocation it was and what became of it — rather than on each entry. Read off the window's records when the lens is built, so it cannot drift from the head it summarises. Part of the line budget.bytes bounds. Optional so that lines written under the earlier drafts still validate; parley-read always writes it.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_lens_runs",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub runs: ::core::option::Option<::alloc::vec::Vec<RunSection>>,
     /// The records this result was built from, by (run, seq), never more than budget.records of them. Stored rather than recomputed: projecting down to a result is cheap and expanding back up may be impossible within a budget, so the way back has to be written here. A result is built from records, never from another result. Each entry may also carry a fixed summary of the record it names — event, t and, on an error or warning, its code — so a reader can choose what to open without opening it (flyingrobots/parley#77, flyingrobots/parley#83). What is true of the entry's whole run, its identity and outcome, is stated once in runs. The summary is read off the record when the lens is built and is part of the line budget.bytes bounds.
     pub records: ::alloc::vec::Vec<RecordRef>,
@@ -396,9 +468,17 @@ pub struct Lens {
 #[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
 pub struct LensAsker {
     pub tool: ::alloc::string::String,
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_lens_asker_cwd",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub cwd: ::core::option::Option<::alloc::string::String>,
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_lens_asker_task",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub task: ::core::option::Option<::alloc::string::String>,
     /// Fields this type does not name, kept so they survive a round trip.
     #[serde(flatten)]
@@ -407,9 +487,17 @@ pub struct LensAsker {
 #[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
 pub struct LensBudget {
     pub records: i64,
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_lens_budget_bytes",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub bytes: ::core::option::Option<i64>,
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_lens_budget_ms",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub ms: ::core::option::Option<i64>,
     /// Fields this type does not name, kept so they survive a round trip.
     #[serde(flatten)]
@@ -422,7 +510,11 @@ pub struct LensLoss {
     /// How many records in the window the view did not name, whatever left them out: the budget, or a fold (folded). A proxy and a weak one: one withheld record can matter more than fifty, so this count cannot bound what the view loses.
     pub excluded: i64,
     /// How many of excluded were left out because their run was folded into another run of the same invocation and the same result, rather than by the budget (flyingrobots/parley#79): the records of every run the fold left out. A runs section's folded.records counts those its own run stands for, so the sections' folded.records sum to this number unless the budget left a run that stands for others out of records; that run has no section, so the sum is then smaller and this count is all the lens says of its fold. It depends on the window, the view and fold, never on the budget, so excluded minus folded is what the budget cut. At most excluded, which a schema cannot check; a reader can. Optional so that lines written under the earlier drafts still validate; parley-read always writes it, 0 included.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_lens_loss_folded",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub folded: ::core::option::Option<i64>,
     /// Fields this type does not name, kept so they survive a round trip.
     #[serde(flatten)]
@@ -478,7 +570,11 @@ pub struct Page {
     /// The execution this line belongs to (spec §2.1).
     pub run: ::alloc::string::String,
     /// Opaque to the caller.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_page_cursor",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub cursor: ::core::option::Option<::alloc::string::String>,
     pub has_more: bool,
     /// Always `{"id": "parley-vous.page", "version": "1.0.0"}`.
@@ -493,10 +589,18 @@ pub struct QueryAsker {
     /// The calling program, named as in spec §2.1. Established from the caller's own identity or supplied as one argument; never invented, so a read that cannot establish it is refused.
     pub tool: ::alloc::string::String,
     /// Absolute POSIX working directory the read was made from. Inferred from the process; omitted when it is not meaningful.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_query_asker_cwd",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub cwd: ::core::option::Option<::alloc::string::String>,
     /// The caller's current task id, supplied by the caller and never inferred (flyingrobots/parley#61); omitted when the caller does not state it. Not the session: a session is a working period, a task is a unit of work inside one.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_query_asker_task",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub task: ::core::option::Option<::alloc::string::String>,
     /// Fields this type does not name, kept so they survive a round trip.
     #[serde(flatten)]
@@ -507,10 +611,18 @@ pub struct QueryBudget {
     /// The most records the answer may name. Required: a view with no bound collapses into "return every record".
     pub records: i64,
     /// The most bytes the answer may occupy.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_query_budget_bytes",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub bytes: ::core::option::Option<i64>,
     /// The most wall-clock milliseconds the read may spend.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_query_budget_ms",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub ms: ::core::option::Option<i64>,
     /// Fields this type does not name, kept so they survive a round trip.
     #[serde(flatten)]
@@ -538,7 +650,11 @@ pub struct ReadQuery {
     /// The execution this line belongs to: the read itself, not the runs being read (spec §2.1).
     pub run: ::alloc::string::String,
     /// Working period spanning runs. Supplied by the caller or inherited; never invented (spec §2.1).
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_read_query_session",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub session: ::core::option::Option<::alloc::string::String>,
     /// Who the read is for, and the context the budget is inferred from. The asker is not the view: two askers requesting the same view under the same budget get the same answer.
     pub asker: QueryAsker,
@@ -549,13 +665,25 @@ pub struct ReadQuery {
     /// The stretch of history the read covers, always stated as two timestamps and echoed by the result's lens.
     pub window: QueryWindow,
     /// Free text from the asker, recorded and never parsed. Nothing in the answer branches on it.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_read_query_note",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub note: ::core::option::Option<::alloc::string::String>,
     /// Whether the read may fold runs it judges to be repeats of one invocation with one result into the most recent of them (flyingrobots/parley#79). false: nothing is folded, so every run in the window keeps its own records and the budget alone decides what the answer names (flyingrobots/parley#133). true or absent: the reader folds, and the result's lens names the runs a fold stands for in the section of the run that stands for them (parley-vous.lens runs.folded.stands_for). The budget can leave that run out of the answer, and its section with it; the lens then reports that fold as a count alone (parley-vous.lens loss.folded). Never inferred: the reader records it only when the asker states it, and the lens echoes it. It selects nothing on a drill-down.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_read_query_fold",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub fold: ::core::option::Option<bool>,
     /// Present only on a drill-down: the records the read asks for by (run, seq), the identity a parley-vous.lens names them by, in the order asked (flyingrobots/parley#51). A drill-down answers with exactly these records in full, a sidecar's stored record included, and an outcome per id; the view and window are recorded and select nothing, budget.records is the number of ids asked, and budget.bytes, when stated, bounds the records opened: whole records in the order asked while their summed size stays within it, and an over_budget outcome with no contents for each id past it (flyingrobots/parley#78). Absent on a read that answers with a digest.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_read_query_records",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub records: ::core::option::Option<::alloc::vec::Vec<RecordId>>,
     /// Always `{"id": "parley-vous.query", "version": "1.0.0"}`.
     #[serde(rename = "_schema")]
@@ -580,9 +708,17 @@ pub struct ReceiptHead {
     /// That program's own version; with tool, a component of the inv preimage (spec §2.2) that a receipt read alone must carry.
     pub v: ::alloc::string::String,
     /// Content-addressed identity of the question (spec §2.2); never includes a declared secret. Optional in v0.2: supplied when the tool documents its derivation and the identity is known at this point; never a placeholder (spec §2.2).
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_receipt_head_inv",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub inv: ::core::option::Option<::alloc::string::String>,
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_receipt_head_session",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub session: ::core::option::Option<::alloc::string::String>,
     /// As received, after §5.3 redaction: a declared secret appears as the literal [redacted].
     pub argv: ::alloc::vec::Vec<::alloc::string::String>,
@@ -590,16 +726,28 @@ pub struct ReceiptHead {
     pub resolved: ::serde_json::Map<::alloc::string::String, ::serde_json::Value>,
     /// Every declared input as a descriptor: its path, its role when the tool distinguishes roles, and a content digest once read. A digest that arrives later is carried by receipt.inputs (spec §2.2). Credential files are never inputs (§2.2).
     pub inputs: ::alloc::vec::Vec<InputDescriptor>,
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_receipt_head_effects",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub effects: ::core::option::Option<HeadEffects>,
     /// Always `{"id": "parley-vous.receipt.head", "version": "1.0.0"}`.
     #[serde(rename = "_schema")]
     pub schema: SchemaRef,
     /// Present and non-empty whenever a declared secret was supplied to the run; absent otherwise (spec §5.3). Lists where the head carries a replaced value, and which credential sources were present.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_receipt_head_redacted",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub redacted: ::core::option::Option<HeadRedacted>,
     /// True when the run performed no subject-matter writes, no mutating remote action and no retention deletion (spec §4.3). Absent means false.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_receipt_head_dry_run",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub dry_run: ::core::option::Option<bool>,
     /// Fields this type does not name, kept so they survive a round trip.
     #[serde(flatten)]
@@ -619,7 +767,11 @@ pub struct ReceiptInputs {
     /// Every declared input as a descriptor: its path, its role when the tool distinguishes roles, and a content digest once read. A digest that arrives later is carried by receipt.inputs (spec §2.2). Credential files are never inputs (§2.2).
     pub inputs: ::alloc::vec::Vec<InputDescriptor>,
     /// Present when the identity could be computed (spec §2.2).
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_receipt_inputs_inv",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub inv: ::core::option::Option<::alloc::string::String>,
     /// Always `{"id": "parley-vous.receipt.inputs", "version": "1.0.0"}`.
     #[serde(rename = "_schema")]
@@ -649,7 +801,11 @@ pub struct ReceiptStep {
     pub run: ::alloc::string::String,
     pub decision: ::alloc::string::String,
     pub because: ::alloc::string::String,
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_receipt_step_detail",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub detail: ::core::option::Option<
         ::serde_json::Map<::alloc::string::String, ::serde_json::Value>,
     >,
@@ -675,13 +831,25 @@ pub struct RecordRef {
     /// 0 for a bootstrap or startup-failure line (spec §1.3).
     pub seq: i64,
     /// The named record's event token as the loader read it, a tool's own token included verbatim (flyingrobots/parley#77). Absent when the record carries none; never filled in.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_record_ref_event",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub event: ::core::option::Option<::alloc::string::String>,
     /// The named record's POSIX time in milliseconds (spec §1.3) as the loader read it. Absent when the record has no usable t; never a made-up one.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_record_ref_t",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub t: ::core::option::Option<i64>,
     /// On an error or warning entry, the record's code (spec §6), so failures of one case read as one without opening them (flyingrobots/parley#83). Absent on any other record, and on a code that is not spec §6's shape; never filled in.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_record_ref_code",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub code: ::core::option::Option<::alloc::string::String>,
     /// Fields this type does not name, kept so they survive a round trip.
     #[serde(flatten)]
@@ -724,12 +892,20 @@ pub struct RunBootstrap {
     /// The program's own version, distinct from _schema.version on the same line (spec §3).
     pub v: ::alloc::string::String,
     /// Content-addressed identity of the question: tool, version, normalised args, and the bytes of every declared input; never a declared secret (spec §2.2, §5.3). Optional in v0.2: supplied when the tool documents its derivation and the identity is known at this point; never a placeholder (spec §2.2).
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_run_bootstrap_inv",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub inv: ::core::option::Option<::alloc::string::String>,
     /// Unique, lexicographically sortable identity of this execution.
     pub run: ::alloc::string::String,
     /// Working period spanning runs. Supplied by the caller or inherited.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_run_bootstrap_session",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub session: ::core::option::Option<::alloc::string::String>,
     /// Files this run writes.
     pub paths: ReceiptPaths,
@@ -737,7 +913,11 @@ pub struct RunBootstrap {
     #[serde(rename = "_schema")]
     pub schema: SchemaRef,
     /// True when the run performed no subject-matter writes, no mutating remote action and no retention deletion (spec §4.3). Absent means false.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_run_bootstrap_dry_run",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub dry_run: ::core::option::Option<bool>,
     /// Fields this type does not name, kept so they survive a round trip.
     #[serde(flatten)]
@@ -750,7 +930,11 @@ pub struct RunFolded {
     /// How many records of those other runs, in the window, the fold left out of records, this run's own excluded; each is counted in loss.excluded and loss.folded.
     pub records: i64,
     /// The run ids of the other runs this section stands for, this run excluded, most recent first by the rule that makes this run the most recent of them: the latest t among each run's records in the window, then the greater run id, a run with no dated record last (flyingrobots/parley#133). It names runs, not records: the others' seq numbers are not listed and need not be this run's, so their records are read under a window that holds them with fold false, or opened by (run, seq) once their seq is known. As many as others, which a schema cannot check; a reader can. Optional, as every field a minor version adds is (spec §4.5); parley-read always writes it, never shortens it, never drops it to fit the section's bound and does not count it against that bound. It is part of the line budget.bytes bounds: when the line cannot hold it whole, no record of this run is named and this section is absent, and loss.folded still counts the fold.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_run_folded_stands_for",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub stands_for: ::core::option::Option<::alloc::vec::Vec<::alloc::string::String>>,
     /// Fields this type does not name, kept so they survive a round trip.
     #[serde(flatten)]
@@ -761,38 +945,78 @@ pub struct RunSection {
     /// The run this section is about: one that records names.
     pub run: ::alloc::string::String,
     /// The run's receipt head's tool (spec §5), as the loader read it.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_run_section_tool",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub tool: ::core::option::Option<::alloc::string::String>,
     /// The run's receipt head's v (spec §5), as the loader read it.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_run_section_v",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub v: ::core::option::Option<::alloc::string::String>,
     /// The run's receipt head's argv (spec §5), already redacted there (spec §5.3). Never cut part-way: when it does not fit the section's bound it is dropped whole and named in dropped.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_run_section_argv",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub argv: ::core::option::Option<::alloc::vec::Vec<::alloc::string::String>>,
     /// The run's receipt head's resolved (spec §5): its interpretation after defaults, environment and path resolution, copied whole and already redacted there (spec §5.3), so a reader can tell, say, which commits a run compared without opening the head (flyingrobots/parley#90). Its shape is the tool's; the reader chooses none of its keys. Never cut part-way: when it does not fit the section's bound it is dropped whole, first of all fields, and named in dropped. Absent when the window does not hold the head or the head's resolved is not an object.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_run_section_resolved",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub resolved: ::core::option::Option<
         ::serde_json::Map<::alloc::string::String, ::serde_json::Value>,
     >,
     /// The run's inv (spec §2.2): the head's, or else the window's receipt.inputs for the run. Absent when neither carries one; never a placeholder.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_run_section_inv",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub inv: ::core::option::Option<::alloc::string::String>,
     /// What the records in the window establish about the run: failed for an error, a startup failure or a non-zero end; succeeded for an end of 0 and nothing against it; undetermined otherwise (spec §1.2a). It is the window's verdict, not the digest's: a run whose end the bound cut is still succeeded. Absent when the reader established none.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_run_section_outcome",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub outcome: ::core::option::Option<RunOutcome>,
     /// Why the outcome is undetermined, present exactly when it is. no_end_in_window: the window holds no end for the run, which cannot say whether the run ended later or never did. end_status_unusable: the window holds an end whose status is not a number.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_run_section_reason",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub reason: ::core::option::Option<RunReason>,
     /// Present when the window does not hold the run's receipt head, so tool, v and argv are not known from it. Absent when it does.
     ///
     /// Always `"not_in_window"`.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_run_section_head",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub head: ::core::option::Option<::alloc::string::String>,
     /// Present when this run stands for other runs of the same invocation and the same result (flyingrobots/parley#79): runs with an equal inv (spec §2.2) whose outcome, reason, end status, error, warning and startup-failure codes and head's resolved are equal too, and whose result records are equal one for one in seq order: the tool's own records and any other record the protocol does not define, each page, each sidecar by its bytes and sha256, and a read's own lens without its session and the query it names, compared without the envelope's t, seq and run (flyingrobots/parley#133). A top-level session on a record of the tool's own or on a page is that record's own field and is compared (flyingrobots/parley#146). Under a view whose surface holds decision records those are equal as well, compared the same way: receipt.step under how-it-decided and everything, cache.hit under those two and what-ran. A decision record of a kind the view's surface does not hold is not compared, so runs that differ only in such records still stand for one another. Every comparison here is of the records the window holds: two runs whose results in the window differ are a divergence (spec §2.3) and do not stand for one another, and a run only partly inside the window is compared by the part the window holds, so runs that stand for one another under one window can differ under a wider one. A section marks a run the window did not hold whole in two cases: head not_in_window when the window does not hold the run's head, and outcome undetermined with reason no_end_in_window when it holds no end for the run and no failure either; a run the window shows to have failed is failed with or without its end, so its section does not say whether the window holds the end. This run is the most recent of them, by the latest t among each run's records in the window and, where those are equal, the greater run id; the others' records are not named, and stands_for lists the others' run ids. A run with no inv in the window, a run the window shows to be redacted (its head carries redacted, an end in the window states redacted true, or the window holds a redaction event of the run), and a run the window does not show to be unredacted, because it holds neither the run's receipt head nor an end that states redacted false, do not stand for another (spec §1.2a, §2.3). A run that stands for no other has no folded. Never dropped to fit the section's bound.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_run_section_folded",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub folded: ::core::option::Option<RunFolded>,
     /// The fields left out, whole, to bound the section's serialised JSON, in the order they were dropped, each at most once: resolved, then argv, then inv, then v, then tool. The bound is the reader's to state (parley-read: 512 UTF-8 bytes); a string or an object is never cut part-way.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_run_section_dropped",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub dropped: ::core::option::Option<::alloc::vec::Vec<DroppedField>>,
     /// Fields this type does not name, kept so they survive a round trip.
     #[serde(flatten)]
@@ -847,9 +1071,17 @@ pub struct StartupFailed {
     /// A §6 code in the startup namespace.
     pub code: ::alloc::string::String,
     pub problem: ::alloc::string::String,
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_startup_failed_remedy",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub remedy: ::core::option::Option<::alloc::string::String>,
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_startup_failed_remedy_target",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub remedy_target: ::core::option::Option<::alloc::string::String>,
     /// Always `{"id": "parley-vous.startup.failed", "version": "1.0.0"}`.
     #[serde(rename = "_schema")]
@@ -888,10 +1120,18 @@ pub struct Warning {
     )]
     pub limit: ::core::option::Option<::serde_json::Value>,
     /// The lever to pull. Omit rather than invent one.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_warning_remedy",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub remedy: ::core::option::Option<::alloc::string::String>,
     /// What the remedy applies to.
-    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_warning_remedy_target",
+        skip_serializing_if = "::core::option::Option::is_none"
+    )]
     pub remedy_target: ::core::option::Option<::alloc::string::String>,
     /// Always `{"id": "parley-vous.warning", "version": "1.0.0"}`.
     #[serde(rename = "_schema")]
@@ -1008,4 +1248,371 @@ fn deserialize_present<'de, D: ::serde::Deserializer<'de>>(
 ) -> ::core::result::Result<::core::option::Option<::serde_json::Value>, D::Error> {
     <::serde_json::Value as ::serde::Deserialize>::deserialize(deserializer)
         .map(::core::option::Option::Some)
+}
+/// Reads an optional field that the schema does not allow to be `null`: an absent field
+/// stays `None` through `#[serde(default)]`, and a present `null` is an error naming `field`.
+fn refuse_null_field<'de, T, D>(
+    deserializer: D,
+    field: &'static str,
+) -> ::core::result::Result<::core::option::Option<T>, D::Error>
+where
+    T: ::serde::Deserialize<'de>,
+    D: ::serde::Deserializer<'de>,
+{
+    match <::core::option::Option<
+        T,
+    > as ::serde::Deserialize>::deserialize(deserializer)? {
+        ::core::option::Option::Some(value) => {
+            ::core::result::Result::Ok(::core::option::Option::Some(value))
+        }
+        ::core::option::Option::None => {
+            ::core::result::Result::Err(
+                <D::Error as ::serde::de::Error>::custom(
+                    ::core::format_args!(
+                        "the field `{field}` must be absent or not null, but it is null"
+                    ),
+                ),
+            )
+        }
+    }
+}
+fn deserialize_error_remedy<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "remedy")
+}
+fn deserialize_error_remedy_target<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "remedy_target")
+}
+fn deserialize_error_retryable<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<bool>, D::Error> {
+    refuse_null_field(deserializer, "retryable")
+}
+fn deserialize_head_effects_idempotent<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<bool>, D::Error> {
+    refuse_null_field(deserializer, "idempotent")
+}
+fn deserialize_head_effects_network<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<bool>, D::Error> {
+    refuse_null_field(deserializer, "network")
+}
+fn deserialize_head_effects_reads<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<
+    ::core::option::Option<::alloc::vec::Vec<::alloc::string::String>>,
+    D::Error,
+> {
+    refuse_null_field(deserializer, "reads")
+}
+fn deserialize_head_effects_writes<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<
+    ::core::option::Option<::alloc::vec::Vec<::alloc::string::String>>,
+    D::Error,
+> {
+    refuse_null_field(deserializer, "writes")
+}
+fn deserialize_head_redacted_argv<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::vec::Vec<i64>>, D::Error> {
+    refuse_null_field(deserializer, "argv")
+}
+fn deserialize_head_redacted_env<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<
+    ::core::option::Option<::alloc::vec::Vec<::alloc::string::String>>,
+    D::Error,
+> {
+    refuse_null_field(deserializer, "env")
+}
+fn deserialize_head_redacted_inputs<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::vec::Vec<i64>>, D::Error> {
+    refuse_null_field(deserializer, "inputs")
+}
+fn deserialize_head_redacted_resolved<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<
+    ::core::option::Option<::alloc::vec::Vec<::alloc::string::String>>,
+    D::Error,
+> {
+    refuse_null_field(deserializer, "resolved")
+}
+fn deserialize_head_redacted_sources<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<
+    ::core::option::Option<::alloc::vec::Vec<::alloc::string::String>>,
+    D::Error,
+> {
+    refuse_null_field(deserializer, "sources")
+}
+fn deserialize_input_descriptor_error<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "error")
+}
+fn deserialize_input_descriptor_role<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "role")
+}
+fn deserialize_input_descriptor_sha256<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "sha256")
+}
+fn deserialize_lens_fold<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<bool>, D::Error> {
+    refuse_null_field(deserializer, "fold")
+}
+fn deserialize_lens_runs<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<
+    ::core::option::Option<::alloc::vec::Vec<RunSection>>,
+    D::Error,
+> {
+    refuse_null_field(deserializer, "runs")
+}
+fn deserialize_lens_session<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "session")
+}
+fn deserialize_lens_asker_cwd<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "cwd")
+}
+fn deserialize_lens_asker_task<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "task")
+}
+fn deserialize_lens_budget_bytes<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<i64>, D::Error> {
+    refuse_null_field(deserializer, "bytes")
+}
+fn deserialize_lens_budget_ms<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<i64>, D::Error> {
+    refuse_null_field(deserializer, "ms")
+}
+fn deserialize_lens_loss_folded<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<i64>, D::Error> {
+    refuse_null_field(deserializer, "folded")
+}
+fn deserialize_page_cursor<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "cursor")
+}
+fn deserialize_query_asker_cwd<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "cwd")
+}
+fn deserialize_query_asker_task<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "task")
+}
+fn deserialize_query_budget_bytes<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<i64>, D::Error> {
+    refuse_null_field(deserializer, "bytes")
+}
+fn deserialize_query_budget_ms<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<i64>, D::Error> {
+    refuse_null_field(deserializer, "ms")
+}
+fn deserialize_read_query_fold<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<bool>, D::Error> {
+    refuse_null_field(deserializer, "fold")
+}
+fn deserialize_read_query_note<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "note")
+}
+fn deserialize_read_query_records<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<
+    ::core::option::Option<::alloc::vec::Vec<RecordId>>,
+    D::Error,
+> {
+    refuse_null_field(deserializer, "records")
+}
+fn deserialize_read_query_session<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "session")
+}
+fn deserialize_receipt_head_dry_run<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<bool>, D::Error> {
+    refuse_null_field(deserializer, "dry_run")
+}
+fn deserialize_receipt_head_effects<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<HeadEffects>, D::Error> {
+    refuse_null_field(deserializer, "effects")
+}
+fn deserialize_receipt_head_inv<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "inv")
+}
+fn deserialize_receipt_head_redacted<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<HeadRedacted>, D::Error> {
+    refuse_null_field(deserializer, "redacted")
+}
+fn deserialize_receipt_head_session<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "session")
+}
+fn deserialize_receipt_inputs_inv<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "inv")
+}
+fn deserialize_receipt_step_detail<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<
+    ::core::option::Option<
+        ::serde_json::Map<::alloc::string::String, ::serde_json::Value>,
+    >,
+    D::Error,
+> {
+    refuse_null_field(deserializer, "detail")
+}
+fn deserialize_record_ref_code<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "code")
+}
+fn deserialize_record_ref_event<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "event")
+}
+fn deserialize_record_ref_t<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<i64>, D::Error> {
+    refuse_null_field(deserializer, "t")
+}
+fn deserialize_run_bootstrap_dry_run<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<bool>, D::Error> {
+    refuse_null_field(deserializer, "dry_run")
+}
+fn deserialize_run_bootstrap_inv<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "inv")
+}
+fn deserialize_run_bootstrap_session<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "session")
+}
+fn deserialize_run_folded_stands_for<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<
+    ::core::option::Option<::alloc::vec::Vec<::alloc::string::String>>,
+    D::Error,
+> {
+    refuse_null_field(deserializer, "stands_for")
+}
+fn deserialize_run_section_argv<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<
+    ::core::option::Option<::alloc::vec::Vec<::alloc::string::String>>,
+    D::Error,
+> {
+    refuse_null_field(deserializer, "argv")
+}
+fn deserialize_run_section_dropped<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<
+    ::core::option::Option<::alloc::vec::Vec<DroppedField>>,
+    D::Error,
+> {
+    refuse_null_field(deserializer, "dropped")
+}
+fn deserialize_run_section_folded<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<RunFolded>, D::Error> {
+    refuse_null_field(deserializer, "folded")
+}
+fn deserialize_run_section_head<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "head")
+}
+fn deserialize_run_section_inv<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "inv")
+}
+fn deserialize_run_section_outcome<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<RunOutcome>, D::Error> {
+    refuse_null_field(deserializer, "outcome")
+}
+fn deserialize_run_section_reason<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<RunReason>, D::Error> {
+    refuse_null_field(deserializer, "reason")
+}
+fn deserialize_run_section_resolved<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<
+    ::core::option::Option<
+        ::serde_json::Map<::alloc::string::String, ::serde_json::Value>,
+    >,
+    D::Error,
+> {
+    refuse_null_field(deserializer, "resolved")
+}
+fn deserialize_run_section_tool<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "tool")
+}
+fn deserialize_run_section_v<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "v")
+}
+fn deserialize_startup_failed_remedy<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "remedy")
+}
+fn deserialize_startup_failed_remedy_target<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "remedy_target")
+}
+fn deserialize_warning_remedy<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "remedy")
+}
+fn deserialize_warning_remedy_target<'de, D: ::serde::Deserializer<'de>>(
+    deserializer: D,
+) -> ::core::result::Result<::core::option::Option<::alloc::string::String>, D::Error> {
+    refuse_null_field(deserializer, "remedy_target")
 }

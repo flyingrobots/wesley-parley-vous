@@ -4,6 +4,12 @@
 //!
 //! - One struct per message and per object a message reaches, deriving serde's traits. An optional
 //!   field is `Option<T>`, absent when `None` and never serialised as `null`.
+//!   Read, an absent property is `None` and an explicit `null` is an error naming the field, unless
+//!   the schema allows `null` (an optional field holding any JSON value), where `null` is kept. The
+//!   module emits the helper that does it, `refuse_null_field`, and one reader per field, named
+//!   `deserialize_<type>_<field>`; the helper's name has no such prefix, so no type and field can
+//!   produce it. The helper uses only `core` and `serde` paths; whether the whole module builds
+//!   under `no_std` is a matter of the paths of its types, not of the helper.
 //! - An open object keeps the fields it does not name in a flattened `extra` map, so a reader or a
 //!   transforming writer never drops a tool's own fields; a closed object refuses unknown fields.
 //! - Every integer is `i64`; any JSON value is `serde_json::Value`; a GraphQL enum and an inline
@@ -42,8 +48,9 @@ pub fn render(catalog: &Catalog) -> Result<String, Error> {
     for (name, values) in declared {
         items.push(enum_item(name, values));
     }
+    let refusers = refusers(catalog);
     for o in catalog.objects.values() {
-        items.push(struct_item(o, &enums));
+        items.push(struct_item(o, &enums, &refusers));
     }
     for m in &catalog.messages {
         let name = ident(&naming::type_name(&m.object));
@@ -74,6 +81,46 @@ pub fn render(catalog: &Catalog) -> Result<String, Error> {
                 <::serde_json::Value as ::serde::Deserialize>::deserialize(deserializer).map(::core::option::Option::Some)
             }
         });
+    }
+
+    if !refusers.is_empty() {
+        items.push(parse_quote! {
+            /// Reads an optional field that the schema does not allow to be `null`: an absent field
+            /// stays `None` through `#[serde(default)]`, and a present `null` is an error naming `field`.
+            fn refuse_null_field<'de, T, D>(
+                deserializer: D,
+                field: &'static str,
+            ) -> ::core::result::Result<::core::option::Option<T>, D::Error>
+            where
+                T: ::serde::Deserialize<'de>,
+                D: ::serde::Deserializer<'de>,
+            {
+                match <::core::option::Option<T> as ::serde::Deserialize>::deserialize(deserializer)? {
+                    ::core::option::Option::Some(value) => {
+                        ::core::result::Result::Ok(::core::option::Option::Some(value))
+                    }
+                    ::core::option::Option::None => {
+                        ::core::result::Result::Err(<D::Error as ::serde::de::Error>::custom(
+                            ::core::format_args!(
+                                "the field `{field}` must be absent or not null, but it is null"
+                            ),
+                        ))
+                    }
+                }
+            }
+        });
+        for (key, name) in &refusers {
+            let function = ident(name);
+            let field = LitStr::new(&key.1, Span::call_site());
+            let ty = field_type(catalog, &enums, key);
+            items.push(parse_quote! {
+                fn #function<'de, D: ::serde::Deserializer<'de>>(
+                    deserializer: D,
+                ) -> ::core::result::Result<::core::option::Option<#ty>, D::Error> {
+                    refuse_null_field(deserializer, #field)
+                }
+            });
+        }
     }
 
     let file = syn::File {
@@ -137,7 +184,7 @@ fn enum_item(name: &str, values: &[String]) -> Item {
     }
 }
 
-fn struct_item(o: &Object, enums: &Enums) -> Item {
+fn struct_item(o: &Object, enums: &Enums, refusers: &Refusers) -> Item {
     let name = ident(&naming::type_name(&o.name));
     let wire: Vec<String> = o.fields.iter().map(|f| f.name.clone()).collect();
     let mut rust_names = unique_names(&wire, naming::field_name);
@@ -154,7 +201,7 @@ fn struct_item(o: &Object, enums: &Enums) -> Item {
         .fields
         .iter()
         .zip(&rust_names)
-        .map(|(f, rust)| field_tokens(o, f, rust, enums));
+        .map(|(f, rust)| field_tokens(o, f, rust, enums, refusers));
     let extra_field = extra.map(|e| {
         quote! {
             /// Fields this type does not name, kept so they survive a round trip.
@@ -175,7 +222,13 @@ fn struct_item(o: &Object, enums: &Enums) -> Item {
     }
 }
 
-fn field_tokens(o: &Object, f: &Field, rust: &str, enums: &Enums) -> TokenStream {
+fn field_tokens(
+    o: &Object,
+    f: &Field,
+    rust: &str,
+    enums: &Enums,
+    refusers: &Refusers,
+) -> TokenStream {
     let name = ident(rust);
     let mut docs = f.description.clone().unwrap_or_default();
     match &f.value {
@@ -205,8 +258,17 @@ fn field_tokens(o: &Object, f: &Field, rust: &str, enums: &Enums) -> TokenStream
             pub #name: #ty,
         }
     } else {
-        let present =
-            keeps_present_null(f).then(|| quote! { deserialize_with = "deserialize_present", });
+        let reader = if keeps_present_null(f) {
+            Some("deserialize_present")
+        } else {
+            refusers
+                .get(&(o.name.clone(), f.name.clone()))
+                .map(String::as_str)
+        };
+        let present = reader.map(|name| {
+            let name = LitStr::new(name, Span::call_site());
+            quote! { deserialize_with = #name, }
+        });
 
         quote! {
             #(#docs)*
@@ -263,4 +325,49 @@ fn rust_type(o: &Object, f: &Field, v: &Value, enums: &Enums) -> TokenStream {
 /// unconstrained, so a present `null` is data and must survive a round trip.
 fn keeps_present_null(f: &Field) -> bool {
     !f.required && matches!(f.value, Value::Any)
+}
+
+/// An optional field that the schema does not allow to be `null`: every optional field but the one
+/// that holds any JSON value. It is read by its own function, which names the field in the error.
+fn refuses_null(f: &Field) -> bool {
+    !f.required && !keeps_present_null(f)
+}
+
+/// Those fields by object and wire name, each with the name of the function that reads it.
+type Refusers = BTreeMap<(String, String), String>;
+
+fn refusers(catalog: &Catalog) -> Refusers {
+    let keys: Vec<(String, String)> = catalog
+        .objects
+        .values()
+        .flat_map(|o| {
+            o.fields
+                .iter()
+                .filter(|f| refuses_null(f))
+                .map(|f| (o.name.clone(), f.name.clone()))
+        })
+        .collect();
+    let wanted: Vec<String> = keys
+        .iter()
+        .map(|(object, field)| {
+            format!(
+                "deserialize_{}_{}",
+                naming::field_name(&naming::type_name(object)),
+                naming::field_name(field).trim_start_matches("r#")
+            )
+        })
+        .collect();
+    let names = unique_names(&wanted, |name| name.to_string());
+    keys.into_iter().zip(names).collect()
+}
+
+/// The type of a field named by object and wire name.
+fn field_type(catalog: &Catalog, enums: &Enums, key: &(String, String)) -> TokenStream {
+    let o = &catalog.objects[&key.0];
+    let f = o
+        .fields
+        .iter()
+        .find(|f| f.name == key.1)
+        .expect("a refuser names a field of its object");
+    rust_type(o, f, &f.value, enums)
 }
