@@ -720,7 +720,7 @@ pub struct ReceiptHead {
         skip_serializing_if = "::core::option::Option::is_none"
     )]
     pub session: ::core::option::Option<::alloc::string::String>,
-    /// As received, after §5.3 redaction: a declared secret appears as the literal [redacted].
+    /// As received, after §5.3 redaction: a declared secret appears as the literal \[redacted\].
     pub argv: ::alloc::vec::Vec<::alloc::string::String>,
     /// After defaults, environment and path resolution. The gap between this and argv is where bugs live.
     pub resolved: ::serde_json::Map<::alloc::string::String, ::serde_json::Value>,
@@ -889,7 +889,7 @@ pub struct RunBootstrap {
     /// Always `0`.
     pub seq: i64,
     pub tool: ::alloc::string::String,
-    /// The program's own version, distinct from _schema.version on the same line (spec §3).
+    /// The program's own version, distinct from \_schema.version on the same line (spec §3).
     pub v: ::alloc::string::String,
     /// Content-addressed identity of the question: tool, version, normalised args, and the bytes of every declared input; never a declared secret (spec §2.2, §5.3). Optional in v0.2: supplied when the tool documents its derivation and the identity is known at this point; never a placeholder (spec §2.2).
     #[serde(

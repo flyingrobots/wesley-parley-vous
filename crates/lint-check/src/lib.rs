@@ -28,3 +28,9 @@ pub mod awkward_names;
 #[path = "../../wesley-parley-vous/tests/golden/optional_kinds.rs"]
 #[allow(clippy::struct_excessive_bools, clippy::doc_markdown)]
 pub mod optional_kinds;
+
+/// A message whose descriptions were escaped for rustdoc, which must not trip a pedantic lint.
+#[rustfmt::skip]
+#[path = "../../wesley-parley-vous/tests/golden/escaped_docs.rs"]
+#[allow(clippy::struct_excessive_bools, clippy::doc_markdown)]
+pub mod escaped_docs;

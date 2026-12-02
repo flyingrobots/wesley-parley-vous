@@ -16,6 +16,9 @@
 //!   `@parley_vous_enum` are Rust enums whose variants rename to the wire strings.
 //! - Each message has `SCHEMA_ID` and `SCHEMA_VERSION` constants.
 //!
+//! A description is text, not Markdown: its brackets, angle brackets, backticks and the like are
+//! escaped, so rustdoc shows it as written and finds no link or HTML in it.
+//!
 //! Standard and serde paths are fully qualified, so a Parley-vous type named like one cannot shadow
 //! it. They are `::core::` and `::alloc::` paths, never `::std::`, so the module builds in a
 //! `#![no_std]` crate with `alloc`. The crate that includes it, `std` or not, needs
@@ -210,7 +213,11 @@ fn struct_item(o: &Object, enums: &Enums, refusers: &Refusers) -> Item {
         }
     });
     let closed = (!o.open).then(|| quote! { #[serde(deny_unknown_fields)] });
-    let docs = o.description.as_deref().map(doc_attrs).unwrap_or_default();
+    let docs = o
+        .description
+        .as_deref()
+        .map(|d| doc_attrs(&escape_docs(d)))
+        .unwrap_or_default();
     parse_quote! {
         #(#docs)*
         #[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
@@ -230,14 +237,19 @@ fn field_tokens(
     refusers: &Refusers,
 ) -> TokenStream {
     let name = ident(rust);
-    let mut docs = f.description.clone().unwrap_or_default();
+    let mut docs = f
+        .description
+        .as_deref()
+        .map(escape_docs)
+        .unwrap_or_default();
     match &f.value {
-        Value::Const { value } => append(&mut docs, &format!("Always `{value}`.")),
+        Value::Const { value } => append(
+            &mut docs,
+            &format!("Always {}.", code_span(&value.to_string())),
+        ),
         Value::MessageRef { id, version, .. } => {
-            append(
-                &mut docs,
-                &format!("Always `{{\"id\": \"{id}\", \"version\": \"{version}\"}}`."),
-            );
+            let reference = format!("{{\"id\": \"{id}\", \"version\": \"{version}\"}}");
+            append(&mut docs, &format!("Always {}.", code_span(&reference)));
         }
         _ => {}
     }
@@ -325,6 +337,123 @@ fn rust_type(o: &Object, f: &Field, v: &Value, enums: &Enums) -> TokenStream {
 /// unconstrained, so a present `null` is data and must survive a round trip.
 fn keeps_present_null(f: &Field) -> bool {
     !f.required && matches!(f.value, Value::Any)
+}
+
+/// Escapes `text` so that rustdoc, which reads a doc comment as CommonMark, shows it as written:
+/// no link, no HTML, no code span, no emphasis, no entity, no heading, list, rule or code block,
+/// no doctest, and no bare URL (rustdoc warns about one, and `-D warnings` makes that an error).
+///
+/// Lines end at `\n`, `\r\n` or a lone `\r`, as CommonMark and the doc-comment printer have it.
+/// Indentation is dropped, since four spaces or a tab would make a line code and a doctest, and a
+/// tab inside a line becomes a space, which clippy asks of a doc comment.
+fn escape_docs(text: &str) -> String {
+    text.replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .split('\n')
+        .map(escape_line)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn escape_line(line: &str) -> String {
+    let chars: Vec<char> = line
+        .trim()
+        .chars()
+        .map(|c| if c == '\t' { ' ' } else { c })
+        .collect();
+    let word = |c: Option<&char>| c.is_some_and(|c| c.is_alphanumeric());
+    let mut out = String::with_capacity(line.len() + 8);
+    // The one character that would make the whole line a marker, if any.
+    let marker = line_marker(&chars);
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        // Rustdoc warns about a URL glued to a letter too, so there is no word check here.
+        if let Some(end) = bare_url_end(&chars, i) {
+            out.push('<');
+            out.extend(&chars[i..end]);
+            out.push('>');
+            i = end;
+            continue;
+        }
+        let escape = match c {
+            '\\' | '`' | '[' | ']' | '<' | '>' | '*' | '&' | '~' | '|' => true,
+            // An underscore inside a word is not emphasis.
+            '_' => !(i > 0 && word(chars.get(i - 1)) && word(chars.get(i + 1))),
+            _ => marker == Some(i),
+        };
+        if escape {
+            out.push('\\');
+        }
+        out.push(c);
+        i += 1;
+    }
+    out
+}
+
+/// Where a line starts a heading, a list, a rule or a setext underline, the index of the character
+/// to escape: a `#`; a `-` or `+` with nothing or a space after it; a line of `-` and spaces (a
+/// rule, a setext underline or an empty item); a line of `=` (a setext underline); a number and a
+/// `.` or `)` with nothing or a space after it.
+fn line_marker(chars: &[char]) -> Option<usize> {
+    let first = *chars.first()?;
+    let after = chars.get(1);
+    let ends = |c: Option<&char>| c.is_none() || c == Some(&' ');
+    match first {
+        '#' => Some(0),
+        '-' | '+' if ends(after) => Some(0),
+        '-' if chars.iter().all(|c| matches!(c, '-' | ' ')) => Some(0),
+        '=' if chars.iter().all(|c| *c == '=') => Some(0),
+        d if d.is_ascii_digit() => {
+            let digits = chars.iter().take_while(|c| c.is_ascii_digit()).count();
+            let marker = chars.get(digits);
+            (digits <= 9 && matches!(marker, Some('.' | ')')) && ends(chars.get(digits + 1)))
+                .then_some(digits)
+        }
+        _ => None,
+    }
+}
+
+/// The end of an `http://` or `https://` URL that starts at `start`, without the punctuation that
+/// closes the sentence around it, or `None` when none starts there. The URL is written as an
+/// autolink, `<https://...>`, which rustdoc does not call bare.
+fn bare_url_end(chars: &[char], start: usize) -> Option<usize> {
+    let rest: String = chars[start..].iter().take(8).collect();
+    let scheme = ["https://", "http://"]
+        .into_iter()
+        .find(|s| rest.starts_with(s))?;
+    let mut end = start + scheme.len();
+    while end < chars.len() && !chars[end].is_whitespace() && !matches!(chars[end], '<' | '>') {
+        end += 1;
+    }
+    while end > start + scheme.len() {
+        let last = chars[end - 1];
+        let opened = chars[start..end].contains(&'(');
+        if matches!(last, '.' | ',' | ';' | ':' | '!' | '?' | '\'' | '"' | ']')
+            || (last == ')' && !opened)
+        {
+            end -= 1;
+        } else {
+            break;
+        }
+    }
+    (end > start + scheme.len()).then_some(end)
+}
+
+/// `text` as a Markdown code span, with a fence longer than any run of backticks inside it.
+fn code_span(text: &str) -> String {
+    let longest = text
+        .split(|c| c != '`')
+        .map(str::len)
+        .max()
+        .unwrap_or_default();
+    let fence = "`".repeat(longest + 1);
+    let pad = if text.starts_with('`') || text.ends_with('`') {
+        " "
+    } else {
+        ""
+    };
+    format!("{fence}{pad}{text}{pad}{fence}")
 }
 
 /// An optional field that the schema does not allow to be `null`: every optional field but the one

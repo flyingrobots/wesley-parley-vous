@@ -1632,6 +1632,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "wesley-parley-vous-doc-check"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "wesley-parley-vous-lint-check"
 version = "0.0.0"
 dependencies = [
