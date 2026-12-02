@@ -6,7 +6,10 @@
 //!   field is `Option<T>`, absent when `None` and never serialised as `null`.
 //!   Read, an absent property is `None` and an explicit `null` is an error naming the field, unless
 //!   the schema allows `null` (an optional field holding any JSON value), where `null` is kept. The
-//!   module emits the helper that does it, and it builds under `no_std` with `alloc`.
+//!   module emits the helper that does it, `refuse_null_field`, and one reader per field, named
+//!   `deserialize_<type>_<field>`; the helper's name has no such prefix, so no type and field can
+//!   produce it. The helper uses only `core` and `serde` paths; whether the whole module builds
+//!   under `no_std` is a matter of the paths of its types, not of the helper.
 //! - An open object keeps the fields it does not name in a flattened `extra` map, so a reader or a
 //!   transforming writer never drops a tool's own fields; a closed object refuses unknown fields.
 //! - Every integer is `i64`; any JSON value is `serde_json::Value`; a GraphQL enum and an inline
@@ -82,7 +85,7 @@ pub fn render(catalog: &Catalog) -> Result<String, Error> {
         items.push(parse_quote! {
             /// Reads an optional field that the schema does not allow to be `null`: an absent field
             /// stays `None` through `#[serde(default)]`, and a present `null` is an error naming `field`.
-            fn deserialize_not_null<'de, T, D>(
+            fn refuse_null_field<'de, T, D>(
                 deserializer: D,
                 field: &'static str,
             ) -> ::core::result::Result<::core::option::Option<T>, D::Error>
@@ -97,8 +100,7 @@ pub fn render(catalog: &Catalog) -> Result<String, Error> {
                     ::core::option::Option::None => {
                         ::core::result::Result::Err(<D::Error as ::serde::de::Error>::custom(
                             ::core::format_args!(
-                                "the field `{}` must be absent or not null, but it is null",
-                                field
+                                "the field `{field}` must be absent or not null, but it is null"
                             ),
                         ))
                     }
@@ -113,7 +115,7 @@ pub fn render(catalog: &Catalog) -> Result<String, Error> {
                 fn #function<'de, D: ::serde::Deserializer<'de>>(
                     deserializer: D,
                 ) -> ::core::result::Result<::core::option::Option<#ty>, D::Error> {
-                    deserialize_not_null(deserializer, #field)
+                    refuse_null_field(deserializer, #field)
                 }
             });
         }

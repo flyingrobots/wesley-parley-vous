@@ -1249,7 +1249,7 @@ fn deserialize_present<'de, D: ::serde::Deserializer<'de>>(
 }
 /// Reads an optional field that the schema does not allow to be `null`: an absent field
 /// stays `None` through `#[serde(default)]`, and a present `null` is an error naming `field`.
-fn deserialize_not_null<'de, T, D>(
+fn refuse_null_field<'de, T, D>(
     deserializer: D,
     field: &'static str,
 ) -> ::core::result::Result<::core::option::Option<T>, D::Error>
@@ -1267,8 +1267,7 @@ where
             ::core::result::Result::Err(
                 <D::Error as ::serde::de::Error>::custom(
                     ::core::format_args!(
-                        "the field `{}` must be absent or not null, but it is null",
-                        field
+                        "the field `{field}` must be absent or not null, but it is null"
                     ),
                 ),
             )
@@ -1278,27 +1277,27 @@ where
 fn deserialize_error_remedy<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "remedy")
+    refuse_null_field(deserializer, "remedy")
 }
 fn deserialize_error_remedy_target<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "remedy_target")
+    refuse_null_field(deserializer, "remedy_target")
 }
 fn deserialize_error_retryable<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<bool>, D::Error> {
-    deserialize_not_null(deserializer, "retryable")
+    refuse_null_field(deserializer, "retryable")
 }
 fn deserialize_head_effects_idempotent<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<bool>, D::Error> {
-    deserialize_not_null(deserializer, "idempotent")
+    refuse_null_field(deserializer, "idempotent")
 }
 fn deserialize_head_effects_network<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<bool>, D::Error> {
-    deserialize_not_null(deserializer, "network")
+    refuse_null_field(deserializer, "network")
 }
 fn deserialize_head_effects_reads<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
@@ -1306,7 +1305,7 @@ fn deserialize_head_effects_reads<'de, D: ::serde::Deserializer<'de>>(
     ::core::option::Option<::std::vec::Vec<::std::string::String>>,
     D::Error,
 > {
-    deserialize_not_null(deserializer, "reads")
+    refuse_null_field(deserializer, "reads")
 }
 fn deserialize_head_effects_writes<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
@@ -1314,12 +1313,12 @@ fn deserialize_head_effects_writes<'de, D: ::serde::Deserializer<'de>>(
     ::core::option::Option<::std::vec::Vec<::std::string::String>>,
     D::Error,
 > {
-    deserialize_not_null(deserializer, "writes")
+    refuse_null_field(deserializer, "writes")
 }
 fn deserialize_head_redacted_argv<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::vec::Vec<i64>>, D::Error> {
-    deserialize_not_null(deserializer, "argv")
+    refuse_null_field(deserializer, "argv")
 }
 fn deserialize_head_redacted_env<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
@@ -1327,12 +1326,12 @@ fn deserialize_head_redacted_env<'de, D: ::serde::Deserializer<'de>>(
     ::core::option::Option<::std::vec::Vec<::std::string::String>>,
     D::Error,
 > {
-    deserialize_not_null(deserializer, "env")
+    refuse_null_field(deserializer, "env")
 }
 fn deserialize_head_redacted_inputs<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::vec::Vec<i64>>, D::Error> {
-    deserialize_not_null(deserializer, "inputs")
+    refuse_null_field(deserializer, "inputs")
 }
 fn deserialize_head_redacted_resolved<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
@@ -1340,7 +1339,7 @@ fn deserialize_head_redacted_resolved<'de, D: ::serde::Deserializer<'de>>(
     ::core::option::Option<::std::vec::Vec<::std::string::String>>,
     D::Error,
 > {
-    deserialize_not_null(deserializer, "resolved")
+    refuse_null_field(deserializer, "resolved")
 }
 fn deserialize_head_redacted_sources<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
@@ -1348,27 +1347,27 @@ fn deserialize_head_redacted_sources<'de, D: ::serde::Deserializer<'de>>(
     ::core::option::Option<::std::vec::Vec<::std::string::String>>,
     D::Error,
 > {
-    deserialize_not_null(deserializer, "sources")
+    refuse_null_field(deserializer, "sources")
 }
 fn deserialize_input_descriptor_error<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "error")
+    refuse_null_field(deserializer, "error")
 }
 fn deserialize_input_descriptor_role<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "role")
+    refuse_null_field(deserializer, "role")
 }
 fn deserialize_input_descriptor_sha256<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "sha256")
+    refuse_null_field(deserializer, "sha256")
 }
 fn deserialize_lens_fold<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<bool>, D::Error> {
-    deserialize_not_null(deserializer, "fold")
+    refuse_null_field(deserializer, "fold")
 }
 fn deserialize_lens_runs<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
@@ -1376,72 +1375,72 @@ fn deserialize_lens_runs<'de, D: ::serde::Deserializer<'de>>(
     ::core::option::Option<::std::vec::Vec<RunSection>>,
     D::Error,
 > {
-    deserialize_not_null(deserializer, "runs")
+    refuse_null_field(deserializer, "runs")
 }
 fn deserialize_lens_session<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "session")
+    refuse_null_field(deserializer, "session")
 }
 fn deserialize_lens_asker_cwd<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "cwd")
+    refuse_null_field(deserializer, "cwd")
 }
 fn deserialize_lens_asker_task<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "task")
+    refuse_null_field(deserializer, "task")
 }
 fn deserialize_lens_budget_bytes<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<i64>, D::Error> {
-    deserialize_not_null(deserializer, "bytes")
+    refuse_null_field(deserializer, "bytes")
 }
 fn deserialize_lens_budget_ms<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<i64>, D::Error> {
-    deserialize_not_null(deserializer, "ms")
+    refuse_null_field(deserializer, "ms")
 }
 fn deserialize_lens_loss_folded<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<i64>, D::Error> {
-    deserialize_not_null(deserializer, "folded")
+    refuse_null_field(deserializer, "folded")
 }
 fn deserialize_page_cursor<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "cursor")
+    refuse_null_field(deserializer, "cursor")
 }
 fn deserialize_query_asker_cwd<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "cwd")
+    refuse_null_field(deserializer, "cwd")
 }
 fn deserialize_query_asker_task<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "task")
+    refuse_null_field(deserializer, "task")
 }
 fn deserialize_query_budget_bytes<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<i64>, D::Error> {
-    deserialize_not_null(deserializer, "bytes")
+    refuse_null_field(deserializer, "bytes")
 }
 fn deserialize_query_budget_ms<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<i64>, D::Error> {
-    deserialize_not_null(deserializer, "ms")
+    refuse_null_field(deserializer, "ms")
 }
 fn deserialize_read_query_fold<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<bool>, D::Error> {
-    deserialize_not_null(deserializer, "fold")
+    refuse_null_field(deserializer, "fold")
 }
 fn deserialize_read_query_note<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "note")
+    refuse_null_field(deserializer, "note")
 }
 fn deserialize_read_query_records<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
@@ -1449,42 +1448,42 @@ fn deserialize_read_query_records<'de, D: ::serde::Deserializer<'de>>(
     ::core::option::Option<::std::vec::Vec<RecordId>>,
     D::Error,
 > {
-    deserialize_not_null(deserializer, "records")
+    refuse_null_field(deserializer, "records")
 }
 fn deserialize_read_query_session<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "session")
+    refuse_null_field(deserializer, "session")
 }
 fn deserialize_receipt_head_dry_run<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<bool>, D::Error> {
-    deserialize_not_null(deserializer, "dry_run")
+    refuse_null_field(deserializer, "dry_run")
 }
 fn deserialize_receipt_head_effects<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<HeadEffects>, D::Error> {
-    deserialize_not_null(deserializer, "effects")
+    refuse_null_field(deserializer, "effects")
 }
 fn deserialize_receipt_head_inv<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "inv")
+    refuse_null_field(deserializer, "inv")
 }
 fn deserialize_receipt_head_redacted<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<HeadRedacted>, D::Error> {
-    deserialize_not_null(deserializer, "redacted")
+    refuse_null_field(deserializer, "redacted")
 }
 fn deserialize_receipt_head_session<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "session")
+    refuse_null_field(deserializer, "session")
 }
 fn deserialize_receipt_inputs_inv<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "inv")
+    refuse_null_field(deserializer, "inv")
 }
 fn deserialize_receipt_step_detail<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
@@ -1494,37 +1493,37 @@ fn deserialize_receipt_step_detail<'de, D: ::serde::Deserializer<'de>>(
     >,
     D::Error,
 > {
-    deserialize_not_null(deserializer, "detail")
+    refuse_null_field(deserializer, "detail")
 }
 fn deserialize_record_ref_code<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "code")
+    refuse_null_field(deserializer, "code")
 }
 fn deserialize_record_ref_event<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "event")
+    refuse_null_field(deserializer, "event")
 }
 fn deserialize_record_ref_t<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<i64>, D::Error> {
-    deserialize_not_null(deserializer, "t")
+    refuse_null_field(deserializer, "t")
 }
 fn deserialize_run_bootstrap_dry_run<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<bool>, D::Error> {
-    deserialize_not_null(deserializer, "dry_run")
+    refuse_null_field(deserializer, "dry_run")
 }
 fn deserialize_run_bootstrap_inv<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "inv")
+    refuse_null_field(deserializer, "inv")
 }
 fn deserialize_run_bootstrap_session<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "session")
+    refuse_null_field(deserializer, "session")
 }
 fn deserialize_run_folded_stands_for<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
@@ -1532,7 +1531,7 @@ fn deserialize_run_folded_stands_for<'de, D: ::serde::Deserializer<'de>>(
     ::core::option::Option<::std::vec::Vec<::std::string::String>>,
     D::Error,
 > {
-    deserialize_not_null(deserializer, "stands_for")
+    refuse_null_field(deserializer, "stands_for")
 }
 fn deserialize_run_section_argv<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
@@ -1540,7 +1539,7 @@ fn deserialize_run_section_argv<'de, D: ::serde::Deserializer<'de>>(
     ::core::option::Option<::std::vec::Vec<::std::string::String>>,
     D::Error,
 > {
-    deserialize_not_null(deserializer, "argv")
+    refuse_null_field(deserializer, "argv")
 }
 fn deserialize_run_section_dropped<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
@@ -1548,32 +1547,32 @@ fn deserialize_run_section_dropped<'de, D: ::serde::Deserializer<'de>>(
     ::core::option::Option<::std::vec::Vec<DroppedField>>,
     D::Error,
 > {
-    deserialize_not_null(deserializer, "dropped")
+    refuse_null_field(deserializer, "dropped")
 }
 fn deserialize_run_section_folded<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<RunFolded>, D::Error> {
-    deserialize_not_null(deserializer, "folded")
+    refuse_null_field(deserializer, "folded")
 }
 fn deserialize_run_section_head<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "head")
+    refuse_null_field(deserializer, "head")
 }
 fn deserialize_run_section_inv<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "inv")
+    refuse_null_field(deserializer, "inv")
 }
 fn deserialize_run_section_outcome<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<RunOutcome>, D::Error> {
-    deserialize_not_null(deserializer, "outcome")
+    refuse_null_field(deserializer, "outcome")
 }
 fn deserialize_run_section_reason<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<RunReason>, D::Error> {
-    deserialize_not_null(deserializer, "reason")
+    refuse_null_field(deserializer, "reason")
 }
 fn deserialize_run_section_resolved<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
@@ -1583,35 +1582,35 @@ fn deserialize_run_section_resolved<'de, D: ::serde::Deserializer<'de>>(
     >,
     D::Error,
 > {
-    deserialize_not_null(deserializer, "resolved")
+    refuse_null_field(deserializer, "resolved")
 }
 fn deserialize_run_section_tool<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "tool")
+    refuse_null_field(deserializer, "tool")
 }
 fn deserialize_run_section_v<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "v")
+    refuse_null_field(deserializer, "v")
 }
 fn deserialize_startup_failed_remedy<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "remedy")
+    refuse_null_field(deserializer, "remedy")
 }
 fn deserialize_startup_failed_remedy_target<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "remedy_target")
+    refuse_null_field(deserializer, "remedy_target")
 }
 fn deserialize_warning_remedy<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "remedy")
+    refuse_null_field(deserializer, "remedy")
 }
 fn deserialize_warning_remedy_target<'de, D: ::serde::Deserializer<'de>>(
     deserializer: D,
 ) -> ::core::result::Result<::core::option::Option<::std::string::String>, D::Error> {
-    deserialize_not_null(deserializer, "remedy_target")
+    refuse_null_field(deserializer, "remedy_target")
 }

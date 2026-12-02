@@ -13,3 +13,9 @@
 #[path = "../../wesley-parley-vous/tests/golden/messages.rs"]
 #[allow(clippy::struct_excessive_bools, clippy::doc_markdown)]
 pub mod messages;
+
+/// A message `Not` with a field `null`, the pair that once made the reader take the helper's name.
+#[rustfmt::skip]
+#[path = "../../wesley-parley-vous/tests/golden/awkward_names.rs"]
+#[allow(clippy::struct_excessive_bools, clippy::doc_markdown)]
+pub mod awkward_names;
