@@ -8,6 +8,9 @@ use std::path::Path;
 use serde_json::{json, Map};
 use wesley_parley_vous::model::{Catalog, Object, Value as Model};
 
+// The module names `::alloc::` paths, so a crate that includes it declares `alloc`.
+extern crate alloc;
+
 #[rustfmt::skip]
 #[path = "golden/messages.rs"]
 #[allow(dead_code)]

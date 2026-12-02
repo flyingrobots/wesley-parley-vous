@@ -222,7 +222,10 @@ class CommandLine(unittest.TestCase):
 
     def test_notes_prints_the_section_of_the_version_asked_for(self) -> None:
         copy = Copy(self)
-        copy.edit("CHANGELOG.md", "## Unreleased\n", "## Unreleased\n\n## [0.2.0] - 2026-12-02\n\nOnly the second.\n")
+        # Before the first release, not after Unreleased: what Unreleased holds, now or later, is not part of it.
+        copy.edit(
+            "CHANGELOG.md", "## [0.1.0-alpha.1]", "## [0.2.0] - 2026-12-02\n\nOnly the second.\n\n## [0.1.0-alpha.1]"
+        )
         done = copy.run("notes", "0.2.0")
         self.assertEqual((done.returncode, done.stdout), (0, "Only the second.\n"))
         self.assertTrue(copy.run("notes", "0.1.0-alpha.1").stdout.startswith("The first release"))

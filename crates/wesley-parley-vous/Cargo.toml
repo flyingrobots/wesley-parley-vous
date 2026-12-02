@@ -10,8 +10,8 @@ repository = "https://github.com/flyingrobots/wesley-parley-vous"
 homepage = "https://github.com/flyingrobots/wesley-parley-vous#readme"
 keywords = ["graphql", "parley", "json-schema", "codegen", "wesley"]
 categories = ["compilers"]
-# This test runs the unpublished workspace member beside the crate, which a package does not hold.
-exclude = ["tests/rust_lints.rs"]
+# These tests run or check unpublished workspace members beside the crate, which a package does not hold.
+exclude = ["tests/rust_lints.rs", "tests/no_std.rs"]
 
 [lib]
 name = "wesley_parley_vous"
