@@ -17,6 +17,11 @@ const CASES: &[(&str, &str, &[&str])] = &[
         &["See <https://example.com/spec> for details."],
     ),
     (
+        "glued_url",
+        "prefixhttps://example.com/x",
+        &["prefix<https://example.com/x>"],
+    ),
+    (
         "url_in_parentheses",
         "(see https://example.com/a_b?x=1&y=2).",
         &["(see <https://example.com/a_b?x=1&y=2>)."],

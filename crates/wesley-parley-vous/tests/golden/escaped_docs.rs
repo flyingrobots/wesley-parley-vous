@@ -12,6 +12,9 @@ pub struct Described {
     /// See <https://example.com/spec> for details.
     #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
     pub url: ::core::option::Option<::std::string::String>,
+    /// prefixhttps://example.com/x
+    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    pub glued_url: ::core::option::Option<::std::string::String>,
     /// (see <https://example.com/a_b?x=1&y=2>).
     #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
     pub url_in_parentheses: ::core::option::Option<::std::string::String>,
