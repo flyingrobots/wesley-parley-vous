@@ -9,6 +9,76 @@ pub struct Described {
     /// Second paragraph: \*stars\* and snake_case and \_lone\_.
     #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
     pub note: ::core::option::Option<::std::string::String>,
+    /// See https://example.com/spec for details.
+    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    pub url: ::core::option::Option<::std::string::String>,
+    /// (see https://example.com/a_b?x=1\&y=2).
+    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    pub url_in_parentheses: ::core::option::Option<::std::string::String>,
+    /// A paragraph.
+    ///
+    ///     indented, not code
+    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    pub four_spaces: ::core::option::Option<::std::string::String>,
+    /// A paragraph.
+    ///
+    /// 	indented, not code
+    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    pub tab: ::core::option::Option<::std::string::String>,
+    ///   # x
+    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    pub indented_heading: ::core::option::Option<::std::string::String>,
+    /// A line.
+    ///
+    ///   - x
+    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    pub indented_bullet: ::core::option::Option<::std::string::String>,
+    /// A line.
+    ///
+    ///    1. x
+    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    pub indented_number: ::core::option::Option<::std::string::String>,
+    /// A line.
+    ///
+    ///  + x
+    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    pub indented_plus: ::core::option::Option<::std::string::String>,
+    /// Title
+    /// ---
+    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    pub setext_dashes: ::core::option::Option<::std::string::String>,
+    /// Title
+    /// ===
+    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    pub setext_equals: ::core::option::Option<::std::string::String>,
+    /// Intro
+    /// -
+    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    pub lone_dash: ::core::option::Option<::std::string::String>,
+    /// Intro
+    ///
+    /// -----
+    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    pub rule: ::core::option::Option<::std::string::String>,
+    /// Intro
+    ///
+    /// \- - -
+    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    pub spaced_rule: ::core::option::Option<::std::string::String>,
+    /// Intro
+    ///
+    /// -	x
+    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    pub dash_tab: ::core::option::Option<::std::string::String>,
+    /// Intro
+    ///
+    /// 1.
+    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    pub lone_number: ::core::option::Option<::std::string::String>,
+    /// Line
+    /// # h
+    #[serde(default, skip_serializing_if = "::core::option::Option::is_none")]
+    pub lone_carriage_return: ::core::option::Option<::std::string::String>,
     /// Always `{"id": "parley-vous.described", "version": "1.0.0"}`.
     #[serde(rename = "_schema")]
     pub schema: SchemaRef,
