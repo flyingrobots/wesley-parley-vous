@@ -10,6 +10,8 @@ repository = "https://github.com/flyingrobots/wesley-parley-vous"
 homepage = "https://github.com/flyingrobots/wesley-parley-vous#readme"
 keywords = ["graphql", "parley", "json-schema", "codegen", "wesley"]
 categories = ["compilers"]
+# This test documents the unpublished workspace member beside the crate, which a package does not hold.
+exclude = ["tests/rust_docs.rs"]
 
 [lib]
 name = "wesley_parley_vous"

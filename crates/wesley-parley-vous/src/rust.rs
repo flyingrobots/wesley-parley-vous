@@ -276,41 +276,105 @@ fn keeps_present_null(f: &Field) -> bool {
 }
 
 /// Escapes `text` so that rustdoc, which reads a doc comment as CommonMark, shows it as written:
-/// no link, no HTML, no code span, no emphasis, no entity and no heading or list.
+/// no link, no HTML, no code span, no emphasis, no entity, no heading, list, rule or code block,
+/// no doctest, and no bare URL (rustdoc warns about one, and `-D warnings` makes that an error).
+///
+/// Lines end at `\n`, `\r\n` or a lone `\r`, as CommonMark and the doc-comment printer have it.
+/// Indentation is dropped, since four spaces or a tab would make a line code and a doctest, and a
+/// tab inside a line becomes a space, which clippy asks of a doc comment.
 fn escape_docs(text: &str) -> String {
-    text.lines().map(escape_line).collect::<Vec<_>>().join("\n")
+    text.replace("\r\n", "\n")
+        .replace('\r', "\n")
+        .split('\n')
+        .map(escape_line)
+        .collect::<Vec<_>>()
+        .join("\n")
 }
 
 fn escape_line(line: &str) -> String {
-    let chars: Vec<char> = line.chars().collect();
-    let mut out = String::with_capacity(line.len() + 8);
+    let chars: Vec<char> = line
+        .trim()
+        .chars()
+        .map(|c| if c == '\t' { ' ' } else { c })
+        .collect();
     let word = |c: Option<&char>| c.is_some_and(|c| c.is_alphanumeric());
-    for (i, &c) in chars.iter().enumerate() {
+    let mut out = String::with_capacity(line.len() + 8);
+    // The one character that would make the whole line a marker, if any.
+    let marker = line_marker(&chars);
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if i == 0 || !word(chars.get(i - 1)) {
+            if let Some(end) = bare_url_end(&chars, i) {
+                out.push('<');
+                out.extend(&chars[i..end]);
+                out.push('>');
+                i = end;
+                continue;
+            }
+        }
         let escape = match c {
             '\\' | '`' | '[' | ']' | '<' | '>' | '*' | '&' | '~' | '|' => true,
             // An underscore inside a word is not emphasis.
             '_' => !(i > 0 && word(chars.get(i - 1)) && word(chars.get(i + 1))),
-            // A heading or a list marker at the start of a line.
-            '#' => chars[..i].iter().all(|c| *c == '#'),
-            '-' | '+' => i == 0 && chars.get(1) == Some(&' '),
-            _ => false,
+            _ => marker == Some(i),
         };
         if escape {
             out.push('\\');
         }
         out.push(c);
-        // An ordered list marker, `1.` or `1)`, at the start of a line.
-        if i > 0
-            && (c == '.' || c == ')')
-            && chars[..i].iter().all(char::is_ascii_digit)
-            && chars.get(i + 1) == Some(&' ')
-        {
-            out.pop();
-            out.push('\\');
-            out.push(c);
-        }
+        i += 1;
     }
     out
+}
+
+/// Where a line starts a heading, a list, a rule or a setext underline, the index of the character
+/// to escape: a `#`; a `-` or `+` with nothing or a space after it; a line of `-` and spaces (a
+/// rule, a setext underline or an empty item); a line of `=` (a setext underline); a number and a
+/// `.` or `)` with nothing or a space after it.
+fn line_marker(chars: &[char]) -> Option<usize> {
+    let first = *chars.first()?;
+    let after = chars.get(1);
+    let ends = |c: Option<&char>| c.is_none() || c == Some(&' ');
+    match first {
+        '#' => Some(0),
+        '-' | '+' if ends(after) => Some(0),
+        '-' if chars.iter().all(|c| matches!(c, '-' | ' ')) => Some(0),
+        '=' if chars.iter().all(|c| *c == '=') => Some(0),
+        d if d.is_ascii_digit() => {
+            let digits = chars.iter().take_while(|c| c.is_ascii_digit()).count();
+            let marker = chars.get(digits);
+            (digits <= 9 && matches!(marker, Some('.' | ')')) && ends(chars.get(digits + 1)))
+                .then_some(digits)
+        }
+        _ => None,
+    }
+}
+
+/// The end of an `http://` or `https://` URL that starts at `start`, without the punctuation that
+/// closes the sentence around it, or `None` when none starts there. The URL is written as an
+/// autolink, `<https://...>`, which rustdoc does not call bare.
+fn bare_url_end(chars: &[char], start: usize) -> Option<usize> {
+    let rest: String = chars[start..].iter().take(8).collect();
+    let scheme = ["https://", "http://"]
+        .into_iter()
+        .find(|s| rest.starts_with(s))?;
+    let mut end = start + scheme.len();
+    while end < chars.len() && !chars[end].is_whitespace() && !matches!(chars[end], '<' | '>') {
+        end += 1;
+    }
+    while end > start + scheme.len() {
+        let last = chars[end - 1];
+        let opened = chars[start..end].contains(&'(');
+        if matches!(last, '.' | ',' | ';' | ':' | '!' | '?' | '\'' | '"' | ']')
+            || (last == ')' && !opened)
+        {
+            end -= 1;
+        } else {
+            break;
+        }
+    }
+    (end > start + scheme.len()).then_some(end)
 }
 
 /// `text` as a Markdown code span, with a fence longer than any run of backticks inside it.
