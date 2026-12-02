@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## Unreleased
 
+### Fixed
+
+- The Rust module no longer accepts and drops an explicit `null` in an optional field whose schema forbids it (#19). Owner ruling of 2026-12-02 (flyingrobots/parley-vous#256): `null` makes a line invalid wherever the schema does not allow it. Such a field reads an absent property as `None` and refuses `null` with an error naming the field, through a helper the module emits itself (`deserialize_not_null`, `core` and `serde` paths only, so it builds under `no_std` with `alloc`) and one small reader per field. A field whose schema allows `null`, an optional field holding any JSON value, still reads `null` as a present value. This changes what the module accepts: a line with `"remedy": null` was read before and is refused now. The tests cover every such field of Parley-vous's SDL (59), and hold the list to the SDL.
+
 ## [0.1.0-alpha.1] - 2026-12-01
 
 The first release: the crate `wesley-parley-vous` 0.1.0-alpha.1 to crates.io and the Python distribution `wesley-parley-vous` 0.1.0a1 to PyPI, from one annotated tag, `v0.1.0-alpha.1`. [RELEASING.md](RELEASING.md) describes the procedure. Nothing was released under this name before, so the versions that earlier entries called 0.1.0 are this release.
