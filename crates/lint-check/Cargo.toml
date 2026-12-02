@@ -1,0 +1,12 @@
+[package]
+name = "wesley-parley-vous-lint-check"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Lints the generated Rust modules with clippy's pedantic group, as a strict consumer does; not published"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
