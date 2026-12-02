@@ -1632,6 +1632,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "wesley-parley-vous-no-std-check"
+version = "0.0.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "wesley-rust-syntax"
 version = "0.1.0-alpha.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"

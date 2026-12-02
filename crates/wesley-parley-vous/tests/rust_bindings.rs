@@ -4,6 +4,9 @@
 //! `_schema` identities are rewritten, to `parley-vous.*` at `1.0.0`. Each of those messages'
 //! schemas changed in nothing else in the rename (flyingrobots/parley-vous#210).
 
+// The module names `::alloc::` paths, so a `std` crate that includes it declares `alloc` too.
+extern crate alloc;
+
 // The golden is prettyplease's output, compared byte for byte by `tests/rust.rs`; rustfmt must
 // not reformat it.
 #[rustfmt::skip]

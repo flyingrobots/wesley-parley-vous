@@ -6,7 +6,12 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ### Changed
 
+- Breaking for a `std` consumer of the generated Rust module (#18): the module names `::alloc::string::String` and `::alloc::vec::Vec` where it named `::std::` paths, so a crate that includes it, `std` or `no_std`, must now declare `extern crate alloc;` at its root, and a `std` crate that did not fails to compile with "cannot find `alloc`". The module's header says so. `serde` and `serde_json` need their `alloc` feature in a `no_std` crate.
 - The fixtures are refreshed from Parley-vous at `d482a36`, the merge of flyingrobots/parley-vous#257: its SDL, which now declares `@parley_vous_maximum(value: Int64!)`, and its 17 schemas, which now carry `"maximum": 9007199254740991` on integer fields. The SDL lowers and renders here as it is, and the 17 generated schemas equal Parley-vous's as JSON values. Only the model golden changes (`maximum` on the integer fields); the Rust, TypeScript and Python goldens are byte for byte what they were. `PROVENANCE.md` names the commit and the digests. The e2e step "fixtures and goldens are current with Parley-vous's SDL" failed against the older fixtures.
+
+### Fixed
+
+- The generated Rust module builds in a `#![no_std]` crate with `alloc` and no `extern crate alloc as std;` alias (#18). Its other paths were `::core::` and `::serde` already. The new workspace member `crates/no-std-check` (not published) includes the golden file in a `#![no_std]` crate, and `tests/no_std.rs` of the main crate checks it with `cargo check --locked --offline` on its own, so its dependencies keep their `no_std` features. That test needs the workspace, so the crate's package leaves it out.
 
 ## [0.1.0-alpha.1] - 2026-12-01
 
