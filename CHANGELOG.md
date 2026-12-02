@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## Unreleased
 
+### Changed
+
+- The fixtures are refreshed from Parley-vous at `d482a36`, the merge of flyingrobots/parley-vous#257: its SDL, which now declares `@parley_vous_maximum(value: Int64!)`, and its 17 schemas, which now carry `"maximum": 9007199254740991` on integer fields. The SDL lowers and renders here as it is, and the 17 generated schemas equal Parley-vous's as JSON values. Only the model golden changes (`maximum` on the integer fields); the Rust, TypeScript and Python goldens are byte for byte what they were. `PROVENANCE.md` names the commit and the digests. The e2e step "fixtures and goldens are current with Parley-vous's SDL" failed against the older fixtures.
+
 ## [0.1.0-alpha.1] - 2026-12-01
 
 The first release: the crate `wesley-parley-vous` 0.1.0-alpha.1 to crates.io and the Python distribution `wesley-parley-vous` 0.1.0a1 to PyPI, from one annotated tag, `v0.1.0-alpha.1`. [RELEASING.md](RELEASING.md) describes the procedure. Nothing was released under this name before, so the versions that earlier entries called 0.1.0 are this release.
