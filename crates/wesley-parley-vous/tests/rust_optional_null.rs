@@ -5,7 +5,8 @@
 use std::collections::BTreeSet;
 use std::path::Path;
 
-use wesley_parley_vous::model::Value;
+use serde_json::{json, Map};
+use wesley_parley_vous::model::{Catalog, Object, Value as Model};
 
 #[rustfmt::skip]
 #[path = "golden/messages.rs"]
@@ -13,6 +14,43 @@ use wesley_parley_vous::model::Value;
 mod messages;
 
 use messages::*;
+
+fn catalog() -> Catalog {
+    let sdl = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/parley-vous/parley-vous.graphql"),
+    )
+    .expect("sdl");
+    let ir = wesley_core::lower_schema_sdl(&sdl).expect("lowers");
+    wesley_parley_vous::catalog(&ir).expect("valid")
+}
+
+/// The smallest line the types accept: every required field, none of the optional ones.
+fn minimal_object(catalog: &Catalog, object: &Object) -> Map<String, serde_json::Value> {
+    object
+        .fields
+        .iter()
+        .filter(|f| f.required)
+        .map(|f| (f.name.clone(), minimal(catalog, &f.value)))
+        .collect()
+}
+
+fn minimal(catalog: &Catalog, value: &Model) -> serde_json::Value {
+    match value {
+        Model::String(_) => json!("x"),
+        Model::Integer { .. } => json!(0),
+        Model::Boolean => json!(false),
+        Model::Any => json!(0),
+        Model::JsonObject { .. } => json!({}),
+        Model::Const { value } => value.clone(),
+        Model::StringEnum { values, .. } => json!(values[0]),
+        Model::MessageRef { id, version, .. } => json!({"id": id, "version": version}),
+        Model::Object { name, .. } => {
+            serde_json::Value::Object(minimal_object(catalog, &catalog.objects[name]))
+        }
+        Model::List { .. } => json!([]),
+    }
+}
 
 /// Every optional field of Parley-vous's SDL whose schema does not allow `null`, as a type and the
 /// field's wire name. `the_table_is_every_such_field_of_the_sdl` holds this list to the SDL.
@@ -23,17 +61,32 @@ macro_rules! non_nullable_optional_fields {
         }
 
         #[test]
-        fn an_explicit_null_is_refused_naming_the_field() {
+        fn an_explicit_null_is_refused_in_an_otherwise_valid_line() {
+            let catalog = catalog();
             $(
                 {
-                    let line = format!("{{\"{}\":null}}", $field);
-                    let err = serde_json::from_str::<$ty>(&line)
-                        .expect_err(&format!("{} accepted null for {}", stringify!($ty), $field))
+                    let object = catalog
+                        .objects
+                        .values()
+                        .find(|o| wesley_rust_syntax::naming::type_name(&o.name) == stringify!($ty))
+                        .expect("the type is in the SDL");
+                    let valid = serde_json::Value::Object(minimal_object(&catalog, object));
+                    // Control: without the field the line parses, so what follows is the null's doing.
+                    let read = serde_json::from_value::<$ty>(valid.clone());
+                    assert!(read.is_ok(), "{}: {read:?}", stringify!($ty));
+                    let mut with_null = valid;
+                    with_null[$field] = serde_json::Value::Null;
+                    let refused = serde_json::from_value::<$ty>(with_null);
+                    let err = refused
+                        .as_ref()
+                        .err()
+                        .unwrap_or_else(|| panic!("{} accepted null for {}", stringify!($ty), $field))
                         .to_string();
                     assert!(
-                        err.contains(&format!("`{}`", $field)) && err.contains("null"),
-                        "{}: {err}",
-                        stringify!($ty)
+                        err.contains(&format!("the field `{}` must be absent or not null", $field)),
+                        "{} {}: {err}",
+                        stringify!($ty),
+                        $field
                     );
                 }
             )*
@@ -119,7 +172,7 @@ fn the_table_is_every_such_field_of_the_sdl() {
         .flat_map(|o| {
             o.fields
                 .iter()
-                .filter(|f| !f.required && !matches!(f.value, Value::Any))
+                .filter(|f| !f.required && !matches!(f.value, Model::Any))
                 .map(|f| {
                     (
                         wesley_rust_syntax::naming::type_name(&o.name),
