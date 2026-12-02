@@ -304,14 +304,13 @@ fn escape_line(line: &str) -> String {
     let mut i = 0;
     while i < chars.len() {
         let c = chars[i];
-        if i == 0 || !word(chars.get(i - 1)) {
-            if let Some(end) = bare_url_end(&chars, i) {
-                out.push('<');
-                out.extend(&chars[i..end]);
-                out.push('>');
-                i = end;
-                continue;
-            }
+        // Rustdoc warns about a URL glued to a letter too, so there is no word check here.
+        if let Some(end) = bare_url_end(&chars, i) {
+            out.push('<');
+            out.extend(&chars[i..end]);
+            out.push('>');
+            i = end;
+            continue;
         }
         let escape = match c {
             '\\' | '`' | '[' | ']' | '<' | '>' | '*' | '&' | '~' | '|' => true,
