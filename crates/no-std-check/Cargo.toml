@@ -1,0 +1,12 @@
+[package]
+name = "wesley-parley-vous-no-std-check"
+version = "0.0.0"
+edition = "2021"
+rust-version = "1.85"
+description = "Compiles the generated Rust module in a no_std crate with alloc and no alias; not published"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+serde = { version = "1.0", default-features = false, features = ["derive", "alloc"] }
+serde_json = { version = "1.0", default-features = false, features = ["alloc"] }

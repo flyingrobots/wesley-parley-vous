@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## Unreleased
 
+### Fixed
+
+- The generated Rust module names `::alloc::string::String` and `::alloc::vec::Vec`, not `::std::` paths, so it builds in a `#![no_std]` crate with `alloc` and no `extern crate alloc as std;` alias (#18). The module's other paths were `::core::` and `::serde` already. A crate that includes it, `std` or `no_std`, needs `extern crate alloc;` at its root and `serde` and `serde_json` with their `alloc` feature; the module's header says so. Before this, a `std` crate needed nothing, so a consumer that did not declare `alloc` now fails to compile with "cannot find `alloc`". The new workspace member `crates/no-std-check` (not published) includes the golden file in a `#![no_std]` crate, and a test of the main crate checks it with `cargo check --locked --offline` on its own, so its dependencies keep their `no_std` features.
+
 ## [0.1.0-alpha.1] - 2026-12-01
 
 The first release: the crate `wesley-parley-vous` 0.1.0-alpha.1 to crates.io and the Python distribution `wesley-parley-vous` 0.1.0a1 to PyPI, from one annotated tag, `v0.1.0-alpha.1`. [RELEASING.md](RELEASING.md) describes the procedure. Nothing was released under this name before, so the versions that earlier entries called 0.1.0 are this release.
