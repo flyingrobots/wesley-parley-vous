@@ -19,3 +19,9 @@ pub mod messages;
 #[path = "../../wesley-parley-vous/tests/golden/awkward_names.rs"]
 #[allow(clippy::struct_excessive_bools, clippy::doc_markdown)]
 pub mod awkward_names;
+
+/// A message with one optional field of every kind.
+#[rustfmt::skip]
+#[path = "../../wesley-parley-vous/tests/golden/optional_kinds.rs"]
+#[allow(clippy::struct_excessive_bools, clippy::doc_markdown)]
+pub mod optional_kinds;
