@@ -44,6 +44,9 @@ RUN apt-get update && apt-get install -y --no-install-recommends jq && rm -rf /v
 RUN uv python install 3.9.25
 RUN cd /src/wesley && cargo fetch --locked
 RUN cd /src/wesley-parley-vous && cargo fetch --locked
+# The crate's suite runs clippy (tests/rust_lints.rs) on the toolchain the image pins, offline, so the
+# component is installed here, with the network, for that toolchain and no other.
+RUN rustup component add clippy
 RUN cd /work/parley-vous && bun install --frozen-lockfile
 RUN uv venv -q --python 3.9.25 /venv/py39 \
  && uv pip install -q --python /venv/py39/bin/python \
