@@ -25,20 +25,20 @@ wesley schema lower --schema spec/parley-vous.graphql --json | wesley-parley-vou
 
 **What the bundle is.** Packaging: a derived file, regenerated whenever any message changes. It has no version and no `$id` of its own and is not a released schema; the messages' versioned `$id`s are its only identities, and nothing in it is a `$ref` or a relative `$id`, so nothing needs a root as a base URI (tests check this, and that Rust's `jsonschema` and Ajv2020 resolve all 17 messages without one). Each message inside keeps its own `$id` and version, and those are what Parley-vous's release rules govern. Whether and where Parley-vous publishes the bundle is Parley-vous's decision (flyingrobots/parley-vous#215): it pins a published bundle to its schema snapshot in its release manifest. If a consumer ever needs a canonical root `$id`, it is versioned with that schema snapshot, never with this generator.
 
-**Parley-vous's real SDL (at `6922da5`), lowered by the published Wesley 0.3.0-alpha.4, reproduces all 17 of Parley-vous's hand-written message schemas as JSON values** (the test fails naming each difference as a JSON Pointer). That is the condition flyingrobots/parley#119 needs to make the SDL the source. With the TypeScript, Rust and Python bindings and the version check, every output Parley-vous's plan asks for (flyingrobots/parley#119 to #123) is generated here. The fixtures and where they come from are in `crates/wesley-parley-vous/tests/fixtures/parley-vous/PROVENANCE.md`.
+**Parley-vous's real SDL (at `d482a36`), lowered by the published Wesley 0.3.0-alpha.4, reproduces all 17 of Parley-vous's message schemas as JSON values** (the test fails naming each difference as a JSON Pointer). That is the condition flyingrobots/parley#119 needs to make the SDL the source. With the TypeScript, Rust and Python bindings and the version check, every output Parley-vous's plan asks for (flyingrobots/parley#119 to #123) is generated here. The fixtures and where they come from are in `crates/wesley-parley-vous/tests/fixtures/parley-vous/PROVENANCE.md`.
 
 ## Install
 
 This is a pre-release, so each install names its version exactly. The binary, from crates.io (it builds with the Rust toolchain, 1.85 or later):
 
 ```sh
-cargo install wesley-parley-vous --version =0.1.0-alpha.1 --locked
+cargo install wesley-parley-vous --version =0.1.0-alpha.2 --locked
 ```
 
 The Python renderer, from PyPI (Python 3.9 or later; it installs the published wesley-python `0.1.0a1`, which it requires exactly). It reads the model the binary prints, so it needs the binary as well:
 
 ```sh
-pip install wesley-parley-vous==0.1.0a1
+pip install wesley-parley-vous==0.1.0a2
 ```
 
 The IR the binary reads comes from Wesley (`cargo install wesley-cli --version =0.3.0-alpha.4 --locked` installs its `wesley` command): `wesley schema lower --schema spec/parley-vous.graphql --json`.

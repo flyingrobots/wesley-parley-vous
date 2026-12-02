@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## Unreleased
 
+## [0.1.0-alpha.2] - 2026-12-02
+
+The second pre-release: the crate `wesley-parley-vous` 0.1.0-alpha.2 to crates.io and the Python distribution `wesley-parley-vous` 0.1.0a2 to PyPI, from one annotated tag, `v0.1.0-alpha.2` ([RELEASING.md](RELEASING.md)). **It breaks a `std` consumer of the generated Rust module, which now needs `extern crate alloc;` at its crate root, and it refuses lines that the module read before: an explicit `null` where the schema forbids it.** The generated Rust module's other changes are escaped doc comments and a `no_std` build; the fixtures follow Parley-vous at `d482a36`.
+
 ### Changed
 
 - Breaking for a `std` consumer of the generated Rust module (#18): the module names `::alloc::string::String` and `::alloc::vec::Vec` where it named `::std::` paths, so a crate that includes it, `std` or `no_std`, must now declare `extern crate alloc;` at its root, and a `std` crate that did not fails to compile with "cannot find `alloc`". The module's header says so. `serde` and `serde_json` need their `alloc` feature in a `no_std` crate.
