@@ -1,0 +1,8 @@
+//! The generated Rust modules, included unchanged, so that rustdoc reads their doc comments
+//! (flyingrobots/wesley-parley-vous#20). `tests/rust_docs.rs` of `wesley-parley-vous` runs
+//! `cargo doc` on this crate with `RUSTDOCFLAGS=-D warnings`.
+
+/// The module for Parley-vous's SDL.
+#[rustfmt::skip]
+#[path = "../../wesley-parley-vous/tests/golden/messages.rs"]
+pub mod messages;

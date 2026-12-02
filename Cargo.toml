@@ -1,3 +1,3 @@
 [workspace]
-members = ["crates/wesley-parley-vous"]
+members = ["crates/wesley-parley-vous", "crates/doc-check"]
 resolver = "2"
