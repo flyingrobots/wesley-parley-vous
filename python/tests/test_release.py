@@ -172,63 +172,71 @@ class Copy:
         )
 
 
+CRATE_VERSION, PYTHON_VERSION = release.declared_versions(REPO)
+"""The versions the repository declares now: these tests hold to the files as they are, whatever release is next."""
+TAG = f"v{CRATE_VERSION}"
+OTHER = "9.9.9"
+
+
 class GateRefusals(unittest.TestCase):
     """What the gate relies on: a disagreement is refused by `check`, and the command line says so."""
 
     def test_a_module_version_that_disagrees_is_refused(self) -> None:
         copy = Copy(self)
-        copy.edit("python/src/wesley_parley_vous/__init__.py", '"0.1.0a1"', '"0.1.0a2"')
-        with self.assertRaisesRegex(ValueError, r"__init__\.py declares 0\.1\.0a2"):
-            release.check(copy.root, "v0.1.0-alpha.1")
+        copy.edit("python/src/wesley_parley_vous/__init__.py", f'"{PYTHON_VERSION}"', '"9.9.9"')
+        with self.assertRaisesRegex(ValueError, r"__init__\.py declares 9\.9\.9"):
+            release.check(copy.root, TAG)
 
     def test_a_pyproject_version_that_disagrees_is_refused(self) -> None:
         copy = Copy(self)
-        copy.edit("python/pyproject.toml", 'version = "0.1.0a1"', 'version = "0.1.0a2"')
-        with self.assertRaisesRegex(ValueError, r"pyproject\.toml declares 0\.1\.0a2"):
-            release.check(copy.root, "v0.1.0-alpha.1")
+        copy.edit("python/pyproject.toml", f'version = "{PYTHON_VERSION}"', 'version = "9.9.9"')
+        with self.assertRaisesRegex(ValueError, r"pyproject\.toml declares 9\.9\.9"):
+            release.check(copy.root, TAG)
 
     def test_a_cargo_version_that_disagrees_is_refused(self) -> None:
         copy = Copy(self)
-        copy.edit("crates/wesley-parley-vous/Cargo.toml", 'version = "0.1.0-alpha.1"', 'version = "0.1.0-alpha.2"')
+        copy.edit("crates/wesley-parley-vous/Cargo.toml", f'version = "{CRATE_VERSION}"', f'version = "{OTHER}"')
         with self.assertRaises(ValueError):
-            release.check(copy.root, "v0.1.0-alpha.1")
+            release.check(copy.root, TAG)
 
     def test_a_tag_for_another_version_is_refused(self) -> None:
-        with self.assertRaisesRegex(ValueError, "names 0.1.0-alpha.2"):
-            release.check(Copy(self).root, "v0.1.0-alpha.2")
+        with self.assertRaisesRegex(ValueError, f"names {OTHER}"):
+            release.check(Copy(self).root, f"v{OTHER}")
 
     def test_a_missing_changelog_section_is_refused_by_check(self) -> None:
         copy = Copy(self)
-        copy.edit("CHANGELOG.md", "## [0.1.0-alpha.1]", "## [0.1.0-alpha.9]")
-        with self.assertRaisesRegex(ValueError, "no '## \\[0.1.0-alpha.1\\]' section"):
-            release.check(copy.root, "v0.1.0-alpha.1")
+        copy.edit("CHANGELOG.md", f"## [{CRATE_VERSION}]", "## [9.9.8]")
+        with self.assertRaisesRegex(ValueError, f"no '## \\[{re.escape(CRATE_VERSION)}\\]' section"):
+            release.check(copy.root, TAG)
 
 
 class CommandLine(unittest.TestCase):
     """The workflow reads `check`'s exit status and standard output (`version=$(... check TAG)`)."""
 
     def test_check_prints_the_crate_version_and_exits_zero(self) -> None:
-        done = Copy(self).run("check", "v0.1.0-alpha.1")
-        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, "0.1.0-alpha.1\n", ""))
+        done = Copy(self).run("check", TAG)
+        self.assertEqual((done.returncode, done.stdout, done.stderr), (0, f"{CRATE_VERSION}\n", ""))
 
     def test_check_refuses_with_status_one_and_nothing_on_standard_output(self) -> None:
-        done = Copy(self).run("check", "v0.1.0-alpha.2")
+        done = Copy(self).run("check", f"v{OTHER}")
         self.assertEqual((done.returncode, done.stdout), (1, ""))
         self.assertIn("error:", done.stderr)
 
     def test_python_prints_the_pep_440_version(self) -> None:
-        done = Copy(self).run("python", "v0.1.0-alpha.1")
-        self.assertEqual((done.returncode, done.stdout), (0, "0.1.0a1\n"))
+        done = Copy(self).run("python", TAG)
+        self.assertEqual((done.returncode, done.stdout), (0, f"{PYTHON_VERSION}\n"))
 
     def test_notes_prints_the_section_of_the_version_asked_for(self) -> None:
         copy = Copy(self)
-        # Before the first release, not after Unreleased: what Unreleased holds, now or later, is not part of it.
+        # Before this release's section, not after Unreleased: what Unreleased holds is not part of it.
         copy.edit(
-            "CHANGELOG.md", "## [0.1.0-alpha.1]", "## [0.2.0] - 2026-12-02\n\nOnly the second.\n\n## [0.1.0-alpha.1]"
+            "CHANGELOG.md",
+            f"## [{CRATE_VERSION}]",
+            f"## [0.2.0] - 2026-12-02\n\nOnly the second.\n\n## [{CRATE_VERSION}]",
         )
         done = copy.run("notes", "0.2.0")
         self.assertEqual((done.returncode, done.stdout), (0, "Only the second.\n"))
-        self.assertTrue(copy.run("notes", "0.1.0-alpha.1").stdout.startswith("The first release"))
+        self.assertTrue(copy.run("notes", CRATE_VERSION).stdout.strip())
 
     def test_an_unknown_command_is_a_usage_error(self) -> None:
         self.assertEqual(Copy(self).run("publish", "x").returncode, 2)

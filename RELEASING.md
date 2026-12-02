@@ -18,7 +18,7 @@ gh api repos/flyingrobots/wesley-parley-vous/environments --jq '.environments[].
 
 ## Versions and tags
 
-The crate version is in `crates/wesley-parley-vous/Cargo.toml` (`0.1.0-alpha.1`); the Python package has the PEP 440 spelling of the same version in `python/pyproject.toml` and `python/src/wesley_parley_vous/__init__.py` (`0.1.0a1`); the tag is the crate version with a `v` (`v0.1.0-alpha.1`). `-alpha.N`, `-beta.N` and `-rc.N` map to `aN`, `bN` and `rcN`. `CHANGELOG.md` has a `## [<crate version>] - <date>` section. `scripts/release.py` does the mapping, and `python/tests/test_release.py` fails when any of them disagree. The date is a convention, not a check: the pull request that prepares a release sets it to the day it merges.
+The crate version is in `crates/wesley-parley-vous/Cargo.toml` (`0.1.0-alpha.2`); the Python package has the PEP 440 spelling of the same version in `python/pyproject.toml` and `python/src/wesley_parley_vous/__init__.py` (`0.1.0a2`); the tag is the crate version with a `v` (`v0.1.0-alpha.2`). `-alpha.N`, `-beta.N` and `-rc.N` map to `aN`, `bN` and `rcN`. `CHANGELOG.md` has a `## [<crate version>] - <date>` section. `scripts/release.py` does the mapping, and `python/tests/test_release.py` fails when any of them disagree. The date is a convention, not a check: the pull request that prepares a release sets it to the day it merges.
 
 A release also needs the generic Rust crates and `wesley-python` it requires, as exact published versions, to exist already.
 
@@ -30,8 +30,8 @@ Open a pull request that sets the versions and turns the changelog's `## Unrelea
 
 ```sh
 git switch main && git pull --ff-only
-git tag -a v0.1.0-alpha.1 -m "wesley-parley-vous 0.1.0-alpha.1"
-git push origin v0.1.0-alpha.1
+git tag -a v0.1.0-alpha.2 -m "wesley-parley-vous 0.1.0-alpha.2"
+git push origin v0.1.0-alpha.2
 ```
 
 A lightweight tag is refused. The workflow can also be started by hand (`workflow_dispatch`), but only on a tag.

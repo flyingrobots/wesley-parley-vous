@@ -148,7 +148,7 @@ fn versions_passes_parley_vous_sdl_as_released_and_fails_a_changed_release() {
 
 #[test]
 fn versions_finds_every_message_new_when_nothing_is_released() {
-    // Oracle: Parley-vous at 6922da5 has no schemas/released/ (PROVENANCE.md).
+    // Oracle: Parley-vous at d482a36, the fixtures' commit, has no schemas/released/ (PROVENANCE.md).
     let dir = support::fresh_dir("released-none");
     let o = run(
         &["versions", "--released", dir.to_str().expect("utf8")],
