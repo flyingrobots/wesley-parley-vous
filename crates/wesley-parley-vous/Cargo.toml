@@ -10,9 +10,9 @@ repository = "https://github.com/flyingrobots/wesley-parley-vous"
 homepage = "https://github.com/flyingrobots/wesley-parley-vous#readme"
 keywords = ["graphql", "parley", "json-schema", "codegen", "wesley"]
 categories = ["compilers"]
-# This test documents the unpublished workspace member beside the crate, which a package does not hold,
-# and the golden file is read by no other test.
-exclude = ["tests/rust_docs.rs", "tests/golden/escaped_docs.rs"]
+# These tests run or check unpublished workspace members beside the crate, which a package does not hold,
+# and the escaped-docs golden is read by no other test.
+exclude = ["tests/rust_docs.rs", "tests/golden/escaped_docs.rs", "tests/no_std.rs"]
 
 [lib]
 name = "wesley_parley_vous"

@@ -1,20 +1,20 @@
 # Parley-vous's 17 messages in Wesley SDL.
 #
-# NOT YET THE SOURCE. The hand-written JSON Schemas in schemas/ (schemas/<id>.schema.json)
-# are the source of truth until flyingrobots/parley#119 generates them from this file. Until then
-# scripts/sdl-agreement.test.ts holds this file to them: it lowers it with the pinned Wesley
-# (package.json config.wesley), derives each message's JSON Schema value from the IR and the
-# interim directives below, and fails on any difference. A change to a message changes both, in
-# the same commit (docs/workflows/change-a-message).
+# THE SOURCE of every message shape (spec section 4.4); the JSON Schemas in schemas/
+# (schemas/<id>.schema.json) are generated from it, by `bun run generate` in the hermetic image
+# spec/generate/Dockerfile with the generators package.json config pins, and are the contract
+# readers validate against. `bun test` fails when this file changes and the generated files do
+# not (generated/manifest.json), and CI generates again and compares. A change to a message is
+# made here, and then regenerated (docs/workflows/change-a-message).
 #
 # One file, because Wesley 0.3.0-alpha.4 keeps only the last of repeated --schema flags
 # (flyingrobots/wesley#846) and merges two definitions of one type silently (flyingrobots/wesley#845).
 #
-# Conventions, which the derivation enforces:
+# Conventions, which the generator (wesley-parley-vous) enforces:
 # - A field with `!` is required. A field without it is optional and carries @parley_vous_optional:
 #   absent when unset, never null.
 #   The one exception is a `JSON` field (@parley_vous_scalar(json: "any")): it renders no constraint at
-#   all, so an explicit null validates there, as it does in the hand-written schema.
+#   all, so an explicit null validates there, as it did in the schema this file replaced.
 # - A string or integer constraint on a list field constrains its items; @parley_vous_minItems and
 #   @parley_vous_maxItems constrain the list.
 # - Every object type is @parley_vous_open or @parley_vous_closed. Only SchemaRef is closed (spec §4.5).
@@ -25,7 +25,7 @@
 # Interim directives. Each stands for a construct Wesley 0.3.0-alpha.4 does not have, and is
 # retired when the issue named above it lands. docs/topics/message-sdl/README.md has the table.
 # Wesley keeps no directive definitions in its IR (flyingrobots/wesley#772), so these declarations
-# are read by the agreement test from this file's text, not from Wesley.
+# are checked against the docs table by scripts/message-sdl.test.ts, which reads this file's text.
 # ---------------------------------------------------------------------------------------------
 
 # A message type: its schema id, version and title. flyingrobots/wesley#856
@@ -55,7 +55,7 @@ directive @parley_vous_format(name: String!) on FIELD_DEFINITION
 # Integer constraints. flyingrobots/wesley#857
 directive @parley_vous_minimum(value: Int!) on FIELD_DEFINITION
 # flyingrobots/wesley#857
-directive @parley_vous_maximum(value: Int!) on FIELD_DEFINITION
+directive @parley_vous_maximum(value: Int64!) on FIELD_DEFINITION
 # One excluded value. flyingrobots/wesley#857
 directive @parley_vous_not_equal(int: Int!) on FIELD_DEFINITION
 # List constraints. flyingrobots/wesley#857
@@ -116,7 +116,7 @@ type ReceiptPaths @parley_vous_open {
 type RunBootstrap @parley_vous_message(id: "parley-vous.run.bootstrap", version: "1.0.0", title: "parley-vous run bootstrap") @parley_vous_open {
   event: String! @parley_vous_const(string: "run")
   "POSIX time in milliseconds (spec §1.3)."
-  t: Int64! @parley_vous_minimum(value: 0)
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "The bootstrap line is always the first line the run emits, so it is the only line with a pinned seq."
   seq: Int! @parley_vous_const(int: 0)
   tool: String! @parley_vous_minLength(value: 1)
@@ -148,13 +148,13 @@ type HeadEffects @parley_vous_open {
 
 type HeadRedacted @parley_vous_open @parley_vous_any_non_empty(fields: ["argv", "resolved", "inputs", "env", "sources"]) {
   "Indexes into argv."
-  argv: [Int!] @parley_vous_optional @parley_vous_minimum(value: 0)
+  argv: [Int!] @parley_vous_optional @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "JSON Pointers (RFC 6901) into resolved."
   resolved: [String!] @parley_vous_optional @parley_vous_format(name: "json-pointer") @parley_vous_minLength(value: 1)
   "Names of declared environment variables that were present."
   env: [String!] @parley_vous_optional @parley_vous_minLength(value: 1)
   "Indexes into inputs whose path carried a replaced value."
-  inputs: [Int!] @parley_vous_optional @parley_vous_minimum(value: 0)
+  inputs: [Int!] @parley_vous_optional @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "Logical names of declared credential sources that were present (spec §5.3)."
   sources: [String!] @parley_vous_optional @parley_vous_minLength(value: 1)
 }
@@ -163,9 +163,9 @@ type HeadRedacted @parley_vous_open @parley_vous_any_non_empty(fields: ["argv", 
 type ReceiptHead @parley_vous_message(id: "parley-vous.receipt.head", version: "1.0.0", title: "parley-vous receipt head") @parley_vous_open {
   event: String! @parley_vous_const(string: "receipt.head")
   "POSIX time in milliseconds (spec §1.3)."
-  t: Int64! @parley_vous_minimum(value: 0)
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "The run's single counter continues from the bootstrap line, which is seq 0 (spec §1.3)."
-  seq: Int! @parley_vous_minimum(value: 1)
+  seq: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
   "The execution this line belongs to (spec §2.1). ULID or equivalent: unique per execution and lexicographically sortable."
   run: String! @parley_vous_minLength(value: 1)
   "The program that wrote this receipt, so a receipt read alone says what produced it (spec §5)."
@@ -197,9 +197,9 @@ type ReceiptHead @parley_vous_message(id: "parley-vous.receipt.head", version: "
 type Error @parley_vous_message(id: "parley-vous.error", version: "1.0.0", title: "parley-vous error") @parley_vous_open {
   event: String! @parley_vous_const(string: "error")
   "POSIX time in milliseconds (spec §1.3)."
-  t: Int64! @parley_vous_minimum(value: 0)
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "The run's single counter; 0 is the bootstrap line (spec §1.3)."
-  seq: Int! @parley_vous_minimum(value: 1)
+  seq: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
   "The execution this line belongs to. Required on every line so a detached line can still be attributed (spec §1.3)."
   run: String! @parley_vous_minLength(value: 1)
   "Stable identifier: two or more dot-separated segments of lowercase letters, digits and underscores (spec §6). Never a prose message."
@@ -222,9 +222,9 @@ type Error @parley_vous_message(id: "parley-vous.error", version: "1.0.0", title
 type Warning @parley_vous_message(id: "parley-vous.warning", version: "1.0.0", title: "parley-vous warning") @parley_vous_open {
   event: String! @parley_vous_const(string: "warning")
   "POSIX time in milliseconds (spec §1.3)."
-  t: Int64! @parley_vous_minimum(value: 0)
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "The run's single counter; 0 is the bootstrap line (spec §1.3)."
-  seq: Int! @parley_vous_minimum(value: 1)
+  seq: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
   "The execution this line belongs to. Required on every line so a detached line can still be attributed (spec §1.3)."
   run: String! @parley_vous_minLength(value: 1)
   "Stable identifier: two or more dot-separated segments of lowercase letters, digits and underscores (spec §6). Never a prose message."
@@ -245,7 +245,7 @@ type Warning @parley_vous_message(id: "parley-vous.warning", version: "1.0.0", t
 "The single line a run emits, on stderr, when it cannot reach the bootstrap line; exit status 3 (spec §3.2)."
 type StartupFailed @parley_vous_message(id: "parley-vous.startup.failed", version: "1.0.0", title: "parley-vous startup failed") @parley_vous_open {
   event: String! @parley_vous_const(string: "startup.failed")
-  t: Int64! @parley_vous_minimum(value: 0)
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "The only line the run emits (spec §1.3, §3.2)."
   seq: Int! @parley_vous_const(int: 0)
   run: String! @parley_vous_minLength(value: 1)
@@ -267,9 +267,9 @@ type StartupFailed @parley_vous_message(id: "parley-vous.startup.failed", versio
 type End @parley_vous_message(id: "parley-vous.end", version: "1.0.0", title: "parley-vous end") @parley_vous_open {
   event: String! @parley_vous_const(string: "end")
   "POSIX time in milliseconds (spec §1.3)."
-  t: Int64! @parley_vous_minimum(value: 0)
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "The run's single counter (spec §1.3)."
-  seq: Int! @parley_vous_minimum(value: 1)
+  seq: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
   "The execution this line belongs to (spec §2.1)."
   run: String! @parley_vous_minLength(value: 1)
   "The exit status the process is about to exit with (spec §3.4); never 3, since a run that could not bootstrap has no end."
@@ -289,17 +289,17 @@ type End @parley_vous_message(id: "parley-vous.end", version: "1.0.0", title: "p
 type Sidecar @parley_vous_message(id: "parley-vous.sidecar", version: "1.0.0", title: "parley-vous sidecar") @parley_vous_open {
   event: String! @parley_vous_const(string: "sidecar")
   "POSIX time in milliseconds (spec §1.3)."
-  t: Int64! @parley_vous_minimum(value: 0)
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "The run's single counter (spec §1.3)."
-  seq: Int! @parley_vous_minimum(value: 1)
+  seq: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
   "The execution this line belongs to (spec §2.1)."
   run: String! @parley_vous_minLength(value: 1)
   "The seq of the record the sidecar holds."
-  source: Int! @parley_vous_minimum(value: 1)
+  source: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
   "Relative to the receipt's directory; never absolute, never escaping it."
   path: String! @parley_vous_minLength(value: 1) @parley_vous_pattern(regex: "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+$")
   "Length of the stored bytes."
-  bytes: Int64! @parley_vous_minimum(value: 0)
+  bytes: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "SHA-256 of the stored bytes; not the semantic digest of §7.1."
   sha256: String! @parley_vous_pattern(regex: "^[0-9a-f]{64}$")
   _schema: SchemaRef! @parley_vous_message_ref
@@ -309,13 +309,13 @@ type Sidecar @parley_vous_message(id: "parley-vous.sidecar", version: "1.0.0", t
 type Redaction @parley_vous_message(id: "parley-vous.redaction", version: "1.0.0", title: "parley-vous redaction") @parley_vous_open {
   event: String! @parley_vous_const(string: "redaction")
   "POSIX time in milliseconds (spec §1.3)."
-  t: Int64! @parley_vous_minimum(value: 0)
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "The run's single counter (spec §1.3)."
-  seq: Int! @parley_vous_minimum(value: 1)
+  seq: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
   "The execution this line belongs to (spec §2.1)."
   run: String! @parley_vous_minLength(value: 1)
   "The seq of the affected record: the head, a result, an error, a reasoning line, or the stored record a sidecar holds (its source)."
-  in: Int! @parley_vous_minimum(value: 1)
+  in: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
   "JSON Pointer (RFC 6901) within that record."
   at: String! @parley_vous_format(name: "json-pointer") @parley_vous_minLength(value: 1)
   _schema: SchemaRef! @parley_vous_message_ref
@@ -325,9 +325,9 @@ type Redaction @parley_vous_message(id: "parley-vous.redaction", version: "1.0.0
 type ReceiptStep @parley_vous_message(id: "parley-vous.receipt.step", version: "1.0.0", title: "parley-vous receipt step") @parley_vous_open {
   event: String! @parley_vous_const(string: "receipt.step")
   "POSIX time in milliseconds (spec §1.3)."
-  t: Int64! @parley_vous_minimum(value: 0)
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "The run's single counter (spec §1.3)."
-  seq: Int! @parley_vous_minimum(value: 1)
+  seq: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
   "The execution this line belongs to (spec §2.1)."
   run: String! @parley_vous_minLength(value: 1)
   decision: String! @parley_vous_minLength(value: 1)
@@ -340,9 +340,9 @@ type ReceiptStep @parley_vous_message(id: "parley-vous.receipt.step", version: "
 type ReceiptInputs @parley_vous_message(id: "parley-vous.receipt.inputs", version: "1.0.0", title: "parley-vous receipt inputs") @parley_vous_open {
   event: String! @parley_vous_const(string: "receipt.inputs")
   "POSIX time in milliseconds (spec §1.3)."
-  t: Int64! @parley_vous_minimum(value: 0)
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "The run's single counter (spec §1.3)."
-  seq: Int! @parley_vous_minimum(value: 1)
+  seq: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
   "The execution this line belongs to (spec §2.1)."
   run: String! @parley_vous_minLength(value: 1)
   "Every declared input as a descriptor: its path, its role when the tool distinguishes roles, and a content digest once read. A digest that arrives later is carried by receipt.inputs (spec §2.2). Credential files are never inputs (§2.2)."
@@ -360,9 +360,9 @@ type ReceiptInputs @parley_vous_message(id: "parley-vous.receipt.inputs", versio
 type CacheHit @parley_vous_message(id: "parley-vous.cache.hit", version: "1.0.0", title: "parley-vous cache hit") @parley_vous_open {
   event: String! @parley_vous_const(string: "cache.hit")
   "POSIX time in milliseconds (spec §1.3)."
-  t: Int64! @parley_vous_minimum(value: 0)
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "The run's single counter (spec §1.3)."
-  seq: Int! @parley_vous_minimum(value: 1)
+  seq: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
   "The execution this line belongs to (spec §2.1)."
   run: String! @parley_vous_minLength(value: 1)
   inv: String! @parley_vous_minLength(value: 1)
@@ -378,9 +378,9 @@ type Page @parley_vous_message(id: "parley-vous.page", version: "1.0.0", title: 
   @parley_vous_when(path: ["has_more"], equals: true, guarded: false, require: ["cursor"]) {
   event: String! @parley_vous_const(string: "page")
   "POSIX time in milliseconds (spec §1.3)."
-  t: Int64! @parley_vous_minimum(value: 0)
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "The run's single counter (spec §1.3)."
-  seq: Int! @parley_vous_minimum(value: 1)
+  seq: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
   "The execution this line belongs to (spec §2.1)."
   run: String! @parley_vous_minLength(value: 1)
   "Opaque to the caller."
@@ -419,9 +419,9 @@ type EmittedType @parley_vous_open {
 type Command @parley_vous_message(id: "parley-vous.command", version: "1.0.0", title: "parley-vous command") @parley_vous_open {
   event: String! @parley_vous_const(string: "command")
   "POSIX time in milliseconds (spec §1.3)."
-  t: Int64! @parley_vous_minimum(value: 0)
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "The run's single counter (spec §1.3)."
-  seq: Int! @parley_vous_minimum(value: 1)
+  seq: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
   "The execution this line belongs to (spec §2.1)."
   run: String! @parley_vous_minLength(value: 1)
   name: String! @parley_vous_minLength(value: 1)
@@ -439,9 +439,9 @@ type Command @parley_vous_message(id: "parley-vous.command", version: "1.0.0", t
 type MessageSchema @parley_vous_message(id: "parley-vous.schema", version: "1.0.0", title: "parley-vous schema") @parley_vous_open {
   event: String! @parley_vous_const(string: "schema")
   "POSIX time in milliseconds (spec §1.3)."
-  t: Int64! @parley_vous_minimum(value: 0)
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "The run's single counter (spec §1.3)."
-  seq: Int! @parley_vous_minimum(value: 1)
+  seq: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
   "The execution this line belongs to (spec §2.1)."
   run: String! @parley_vous_minLength(value: 1)
   id: String! @parley_vous_minLength(value: 1)
@@ -466,33 +466,33 @@ type QueryAsker @parley_vous_open {
 
 type QueryBudget @parley_vous_open {
   "The most records the answer may name. Required: a view with no bound collapses into \"return every record\"."
-  records: Int! @parley_vous_minimum(value: 1)
+  records: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
   "The most bytes the answer may occupy."
-  bytes: Int64 @parley_vous_optional @parley_vous_minimum(value: 1)
+  bytes: Int64 @parley_vous_optional @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
   "The most wall-clock milliseconds the read may spend."
-  ms: Int64 @parley_vous_optional @parley_vous_minimum(value: 1)
+  ms: Int64 @parley_vous_optional @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
 }
 
 type QueryWindow @parley_vous_open {
   "Inclusive lower bound of the window, POSIX time in milliseconds. 0 means \"from the start of the history\"."
-  from: Int64! @parley_vous_minimum(value: 0)
+  from: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "Inclusive upper bound of the window, POSIX time in milliseconds. Never below from."
-  to: Int64! @parley_vous_minimum(value: 0)
+  to: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
 }
 
 type RecordId @parley_vous_open {
   run: String! @parley_vous_minLength(value: 1)
   "0 for a bootstrap or startup-failure line (spec §1.3)."
-  seq: Int! @parley_vous_minimum(value: 0)
+  seq: Int! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
 }
 
 "A read against the history, recorded as an event: the asker it is for, the view it wants, the budget it will accept and the window it covers (spec §9, informative; the representation is decided in flyingrobots/parley#46 and read against the observer-geometry treatment in docs/topics/related-work/observer-geometry.md). The envelope's run is the read's own run; asker is who the read is for. A drill-down, which opens records a lens named, is the same message with records stating which."
 type ReadQuery @parley_vous_message(id: "parley-vous.query", version: "1.0.0", title: "parley-vous query") @parley_vous_open {
   event: String! @parley_vous_const(string: "query")
   "POSIX time in milliseconds (spec §1.3)."
-  t: Int64! @parley_vous_minimum(value: 0)
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "The run's single counter (spec §1.3)."
-  seq: Int! @parley_vous_minimum(value: 1)
+  seq: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
   "The execution this line belongs to: the read itself, not the runs being read (spec §2.1)."
   run: String! @parley_vous_minLength(value: 1)
   "Working period spanning runs. Supplied by the caller or inherited; never invented (spec §2.1)."
@@ -520,7 +520,7 @@ type ReadQuery @parley_vous_message(id: "parley-vous.query", version: "1.0.0", t
 
 type LensQueryRef @parley_vous_open {
   run: String! @parley_vous_minLength(value: 1)
-  seq: Int! @parley_vous_minimum(value: 1)
+  seq: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
 }
 
 type LensAsker @parley_vous_open {
@@ -530,23 +530,23 @@ type LensAsker @parley_vous_open {
 }
 
 type LensBudget @parley_vous_open {
-  records: Int! @parley_vous_minimum(value: 1)
-  bytes: Int64 @parley_vous_optional @parley_vous_minimum(value: 1)
-  ms: Int64 @parley_vous_optional @parley_vous_minimum(value: 1)
+  records: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
+  bytes: Int64 @parley_vous_optional @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
+  ms: Int64 @parley_vous_optional @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
 }
 
 type LensWindow @parley_vous_open {
-  from: Int64! @parley_vous_minimum(value: 0)
-  to: Int64! @parley_vous_minimum(value: 0)
+  from: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
+  to: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
 }
 
 type LensLoss @parley_vous_open {
   "What kind of statement the loss is. none: nothing in the window was left out, so the result and the window hold the same records and excluded must be 0. Not restricted to the identity view: a view orders a result and filters none of it (flyingrobots/parley#49), so any view whose result reached the end of its order lost nothing. count-only: the excluded count is all that is known, which is a weak proxy. A measured distortion bound needs a translator to measure it and is a later version of this schema."
   bound: String! @parley_vous_enum(values: ["none", "count-only"])
   "How many records in the window the view did not name, whatever left them out: the budget, or a fold (folded). A proxy and a weak one: one withheld record can matter more than fifty, so this count cannot bound what the view loses."
-  excluded: Int! @parley_vous_minimum(value: 0)
+  excluded: Int! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "How many of excluded were left out because their run was folded into another run of the same invocation and the same result, rather than by the budget (flyingrobots/parley#79): the records of every run the fold left out. A runs section's folded.records counts those its own run stands for, so the sections' folded.records sum to this number unless the budget left a run that stands for others out of records; that run has no section, so the sum is then smaller and this count is all the lens says of its fold. It depends on the window, the view and fold, never on the budget, so excluded minus folded is what the budget cut. At most excluded, which a schema cannot check; a reader can. Optional so that lines written under the earlier drafts still validate; parley-read always writes it, 0 included."
-  folded: Int @parley_vous_optional @parley_vous_minimum(value: 0)
+  folded: Int @parley_vous_optional @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
 }
 
 enum RunOutcome { failed undetermined succeeded }
@@ -555,9 +555,9 @@ enum DroppedField { resolved argv inv v tool }
 
 type RunFolded @parley_vous_open {
   "How many other runs this section stands for, this run excluded: the section reads as this run plus others like it, so it stands for others + 1 runs (flyingrobots/parley#100)."
-  others: Int! @parley_vous_minimum(value: 1)
+  others: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
   "How many records of those other runs, in the window, the fold left out of records, this run's own excluded; each is counted in loss.excluded and loss.folded."
-  records: Int! @parley_vous_minimum(value: 0)
+  records: Int! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "The run ids of the other runs this section stands for, this run excluded, most recent first by the rule that makes this run the most recent of them: the latest t among each run's records in the window, then the greater run id, a run with no dated record last (flyingrobots/parley#133). It names runs, not records: the others' seq numbers are not listed and need not be this run's, so their records are read under a window that holds them with fold false, or opened by (run, seq) once their seq is known. As many as others, which a schema cannot check; a reader can. Optional, as every field a minor version adds is (spec §4.5); parley-read always writes it, never shortens it, never drops it to fit the section's bound and does not count it against that bound. It is part of the line budget.bytes bounds: when the line cannot hold it whole, no record of this run is named and this section is absent, and loss.folded still counts the fold."
   stands_for: [String!] @parley_vous_optional @parley_vous_minItems(value: 1) @parley_vous_minLength(value: 1)
 }
@@ -591,11 +591,11 @@ type RunSection @parley_vous_open
 type RecordRef @parley_vous_open {
   run: String! @parley_vous_minLength(value: 1)
   "0 for a bootstrap or startup-failure line (spec §1.3)."
-  seq: Int! @parley_vous_minimum(value: 0)
+  seq: Int! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "The named record's event token as the loader read it, a tool's own token included verbatim (flyingrobots/parley#77). Absent when the record carries none; never filled in."
   event: String @parley_vous_optional @parley_vous_minLength(value: 1)
   "The named record's POSIX time in milliseconds (spec §1.3) as the loader read it. Absent when the record has no usable t; never a made-up one."
-  t: Int64 @parley_vous_optional @parley_vous_minimum(value: 0)
+  t: Int64 @parley_vous_optional @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "On an error or warning entry, the record's code (spec §6), so failures of one case read as one without opening them (flyingrobots/parley#83). Absent on any other record, and on a code that is not spec §6's shape; never filled in."
   code: String @parley_vous_optional @parley_vous_pattern(regex: "^[a-z0-9_]+(\\.[a-z0-9_]+)+$")
 }
@@ -605,9 +605,9 @@ type Lens @parley_vous_message(id: "parley-vous.lens", version: "1.0.0", title: 
   @parley_vous_when(path: ["loss", "bound"], equals: "none", guarded: true, set: {excluded: 0, folded: 0}) {
   event: String! @parley_vous_const(string: "lens")
   "POSIX time in milliseconds (spec §1.3)."
-  t: Int64! @parley_vous_minimum(value: 0)
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "The run's single counter (spec §1.3)."
-  seq: Int! @parley_vous_minimum(value: 1)
+  seq: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
   "The execution this line belongs to: the read itself, not the runs being read (spec §2.1)."
   run: String! @parley_vous_minLength(value: 1)
   "Working period spanning runs. Supplied by the caller or inherited; never invented (spec §2.1)."
@@ -641,9 +641,9 @@ type Lens @parley_vous_message(id: "parley-vous.lens", version: "1.0.0", title: 
 type HistoryTransform @parley_vous_message(id: "parley-vous.history.transform", version: "1.0.0", title: "parley-vous history transform") @parley_vous_open {
   event: String! @parley_vous_const(string: "history.transform")
   "POSIX time in milliseconds (spec §1.3)."
-  t: Int64! @parley_vous_minimum(value: 0)
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   "The run's single counter (spec §1.3). This line takes a seq of its own and reaches no other sink, so the receipt copy has no line at this seq."
-  seq: Int! @parley_vous_minimum(value: 1)
+  seq: Int! @parley_vous_minimum(value: 1) @parley_vous_maximum(value: 9007199254740991)
   "The execution whose copy on this stream is a projection (spec §2.1)."
   run: String! @parley_vous_minLength(value: 1)
   "What the transform is called: the name its configuration gave it, or the function's own name."
