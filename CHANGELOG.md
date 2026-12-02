@@ -4,9 +4,13 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## Unreleased
 
+### Changed
+
+- Breaking for a `std` consumer of the generated Rust module (#18): the module names `::alloc::string::String` and `::alloc::vec::Vec` where it named `::std::` paths, so a crate that includes it, `std` or `no_std`, must now declare `extern crate alloc;` at its root, and a `std` crate that did not fails to compile with "cannot find `alloc`". The module's header says so. `serde` and `serde_json` need their `alloc` feature in a `no_std` crate.
+
 ### Fixed
 
-- The generated Rust module names `::alloc::string::String` and `::alloc::vec::Vec`, not `::std::` paths, so it builds in a `#![no_std]` crate with `alloc` and no `extern crate alloc as std;` alias (#18). The module's other paths were `::core::` and `::serde` already. A crate that includes it, `std` or `no_std`, needs `extern crate alloc;` at its root and `serde` and `serde_json` with their `alloc` feature; the module's header says so. Before this, a `std` crate needed nothing, so a consumer that did not declare `alloc` now fails to compile with "cannot find `alloc`". The new workspace member `crates/no-std-check` (not published) includes the golden file in a `#![no_std]` crate, and a test of the main crate checks it with `cargo check --locked --offline` on its own, so its dependencies keep their `no_std` features.
+- The generated Rust module builds in a `#![no_std]` crate with `alloc` and no `extern crate alloc as std;` alias (#18). Its other paths were `::core::` and `::serde` already. The new workspace member `crates/no-std-check` (not published) includes the golden file in a `#![no_std]` crate, and `tests/no_std.rs` of the main crate checks it with `cargo check --locked --offline` on its own, so its dependencies keep their `no_std` features. That test needs the workspace, so the crate's package leaves it out.
 
 ## [0.1.0-alpha.1] - 2026-12-01
 
