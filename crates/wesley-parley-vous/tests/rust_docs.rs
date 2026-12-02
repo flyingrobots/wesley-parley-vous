@@ -45,6 +45,18 @@ fn a_description_is_escaped_so_it_reads_as_the_text_it_is() {
     }
 }
 
+/// The whole module is a golden file, which `rustdoc_accepts_the_generated_modules_without_a_warning`
+/// documents. Regenerate it with `WESLEY_UPDATE_GOLDEN=1`.
+#[test]
+fn the_described_module_matches_its_golden_file() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/escaped_docs.rs");
+    let printed = render();
+    if std::env::var_os("WESLEY_UPDATE_GOLDEN").is_some() {
+        std::fs::write(&path, &printed).expect("golden written");
+    }
+    assert_eq!(printed, std::fs::read_to_string(&path).expect("golden"));
+}
+
 #[test]
 fn the_renderers_own_notes_stay_code() {
     assert!(render().contains(r#"/// Always `"described"`."#));

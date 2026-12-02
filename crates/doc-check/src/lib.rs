@@ -6,3 +6,8 @@
 #[rustfmt::skip]
 #[path = "../../wesley-parley-vous/tests/golden/messages.rs"]
 pub mod messages;
+
+/// A module whose descriptions hold brackets, angle brackets and backticks.
+#[rustfmt::skip]
+#[path = "../../wesley-parley-vous/tests/golden/escaped_docs.rs"]
+pub mod escaped_docs;

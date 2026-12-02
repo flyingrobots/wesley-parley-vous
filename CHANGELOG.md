@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## Unreleased
 
+### Fixed
+
+- The Rust renderer escapes a description before it writes it as a doc comment (#20), so rustdoc shows the text as written: backslashes, backticks, square and angle brackets, `*`, `&`, `~` and `|` are escaped, `_` where it could open emphasis (not inside a word), and a `#`, `-`, `+` or `1.` that starts a line. Parley-vous's `receipt.head` description for `argv`, "the literal [redacted]", was a broken intra-doc link and is now `\[redacted\]`. The renderer's own notes (`Always ...`) stay code, and a value with a backtick in it gets a longer fence. A new golden module, `tests/golden/escaped_docs.rs`, holds a description with `[x]`, `<y>` and a backtick; the unpublished workspace member `crates/doc-check` includes both golden modules, and `tests/rust_docs.rs` runs `cargo doc` on it with `RUSTDOCFLAGS=-D warnings`. A description line that starts with four spaces still reads as an indented code block.
+
 ## [0.1.0-alpha.1] - 2026-12-01
 
 The first release: the crate `wesley-parley-vous` 0.1.0-alpha.1 to crates.io and the Python distribution `wesley-parley-vous` 0.1.0a1 to PyPI, from one annotated tag, `v0.1.0-alpha.1`. [RELEASING.md](RELEASING.md) describes the procedure. Nothing was released under this name before, so the versions that earlier entries called 0.1.0 are this release.

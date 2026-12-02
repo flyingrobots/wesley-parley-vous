@@ -10,6 +10,9 @@
 //!   `@parley_vous_enum` are Rust enums whose variants rename to the wire strings.
 //! - Each message has `SCHEMA_ID` and `SCHEMA_VERSION` constants.
 //!
+//! A description is text, not Markdown: its brackets, angle brackets, backticks and the like are
+//! escaped, so rustdoc shows it as written and finds no link or HTML in it.
+//!
 //! Standard and serde paths are fully qualified, so a Parley-vous type named like one cannot shadow
 //! it.
 
@@ -161,7 +164,11 @@ fn struct_item(o: &Object, enums: &Enums) -> Item {
         }
     });
     let closed = (!o.open).then(|| quote! { #[serde(deny_unknown_fields)] });
-    let docs = o.description.as_deref().map(doc_attrs).unwrap_or_default();
+    let docs = o
+        .description
+        .as_deref()
+        .map(|d| doc_attrs(&escape_docs(d)))
+        .unwrap_or_default();
     parse_quote! {
         #(#docs)*
         #[derive(Debug, Clone, PartialEq, ::serde::Serialize, ::serde::Deserialize)]
@@ -175,14 +182,19 @@ fn struct_item(o: &Object, enums: &Enums) -> Item {
 
 fn field_tokens(o: &Object, f: &Field, rust: &str, enums: &Enums) -> TokenStream {
     let name = ident(rust);
-    let mut docs = f.description.clone().unwrap_or_default();
+    let mut docs = f
+        .description
+        .as_deref()
+        .map(escape_docs)
+        .unwrap_or_default();
     match &f.value {
-        Value::Const { value } => append(&mut docs, &format!("Always `{value}`.")),
+        Value::Const { value } => append(
+            &mut docs,
+            &format!("Always {}.", code_span(&value.to_string())),
+        ),
         Value::MessageRef { id, version, .. } => {
-            append(
-                &mut docs,
-                &format!("Always `{{\"id\": \"{id}\", \"version\": \"{version}\"}}`."),
-            );
+            let reference = format!("{{\"id\": \"{id}\", \"version\": \"{version}\"}}");
+            append(&mut docs, &format!("Always {}.", code_span(&reference)));
         }
         _ => {}
     }
@@ -261,4 +273,58 @@ fn rust_type(o: &Object, f: &Field, v: &Value, enums: &Enums) -> TokenStream {
 /// unconstrained, so a present `null` is data and must survive a round trip.
 fn keeps_present_null(f: &Field) -> bool {
     !f.required && matches!(f.value, Value::Any)
+}
+
+/// Escapes `text` so that rustdoc, which reads a doc comment as CommonMark, shows it as written:
+/// no link, no HTML, no code span, no emphasis, no entity and no heading or list.
+fn escape_docs(text: &str) -> String {
+    text.lines().map(escape_line).collect::<Vec<_>>().join("\n")
+}
+
+fn escape_line(line: &str) -> String {
+    let chars: Vec<char> = line.chars().collect();
+    let mut out = String::with_capacity(line.len() + 8);
+    let word = |c: Option<&char>| c.is_some_and(|c| c.is_alphanumeric());
+    for (i, &c) in chars.iter().enumerate() {
+        let escape = match c {
+            '\\' | '`' | '[' | ']' | '<' | '>' | '*' | '&' | '~' | '|' => true,
+            // An underscore inside a word is not emphasis.
+            '_' => !(i > 0 && word(chars.get(i - 1)) && word(chars.get(i + 1))),
+            // A heading or a list marker at the start of a line.
+            '#' => chars[..i].iter().all(|c| *c == '#'),
+            '-' | '+' => i == 0 && chars.get(1) == Some(&' '),
+            _ => false,
+        };
+        if escape {
+            out.push('\\');
+        }
+        out.push(c);
+        // An ordered list marker, `1.` or `1)`, at the start of a line.
+        if i > 0
+            && (c == '.' || c == ')')
+            && chars[..i].iter().all(char::is_ascii_digit)
+            && chars.get(i + 1) == Some(&' ')
+        {
+            out.pop();
+            out.push('\\');
+            out.push(c);
+        }
+    }
+    out
+}
+
+/// `text` as a Markdown code span, with a fence longer than any run of backticks inside it.
+fn code_span(text: &str) -> String {
+    let longest = text
+        .split(|c| c != '`')
+        .map(str::len)
+        .max()
+        .unwrap_or_default();
+    let fence = "`".repeat(longest + 1);
+    let pad = if text.starts_with('`') || text.ends_with('`') {
+        " "
+    } else {
+        ""
+    };
+    format!("{fence}{pad}{text}{pad}{fence}")
 }
