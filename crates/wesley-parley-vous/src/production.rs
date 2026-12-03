@@ -22,7 +22,7 @@
 
 use serde_json::{json, Value as Json};
 
-use crate::model::{Field, Message, Object, Value, When};
+use crate::model::{Catalog, Field, Message, Object, StringConstraints, Value, When};
 
 /// The largest integer a JSON number holds exactly in JavaScript, which bounds `t` and `seq`.
 pub(crate) const SAFE_MAX: i64 = (1 << 53) - 1;
@@ -202,6 +202,9 @@ fn production_of(field: &Field, message: &Message) -> Result<Production, Unmodel
             Presence::Always,
             Domain::Fixed(value.clone()),
         ),
+        // An optional constant is the caller's to include; a rule's trigger can still read it,
+        // so its value is known when it is present.
+        Value::Const { value } => make(Supplier::Caller, presence, Domain::Fixed(value.clone())),
         _ => make(Supplier::Caller, presence, Domain::Declared),
     })
 }
@@ -210,7 +213,9 @@ fn production_of(field: &Field, message: &Message) -> Result<Production, Unmodel
 fn is_fillable(value: &Json) -> bool {
     match value {
         Json::String(_) | Json::Bool(_) => true,
-        Json::Number(n) => n.as_i64().is_some_and(|i| i.abs() <= SAFE_MAX),
+        Json::Number(n) => n
+            .as_i64()
+            .is_some_and(|i| i.unsigned_abs() <= SAFE_MAX.unsigned_abs()),
         _ => false,
     }
 }
@@ -227,7 +232,7 @@ pub(crate) enum Verdict {
 }
 
 /// Checks a tool message against its own schema.
-pub(crate) fn check(object: &Object, prods: &[Production]) -> Verdict {
+pub(crate) fn check(catalog: &Catalog, object: &Object, prods: &[Production]) -> Verdict {
     let get = |name: &str| prods.iter().find(|p| p.name == name);
     let bad = |s: String| Verdict::Incompatible(s);
 
@@ -243,6 +248,28 @@ pub(crate) fn check(object: &Object, prods: &[Production]) -> Verdict {
                 "the message is closed but does not declare {}, which the writer adds to every line, so `additionalProperties: false` would refuse every emitted line; declare them, or make the message open",
                 missing.join(", ")
             ));
+        }
+    }
+
+    // The pair the emit function or the writer supplies for a message reference is checked against
+    // the reference's own object type only when that type carries nothing but its two fields: a
+    // rule or a constraint inside it is outside the analysis.
+    for field in &object.fields {
+        let supplied = get(&field.name).is_some_and(|p| p.supplier != Supplier::Caller);
+        if let (true, Value::MessageRef { object: ty, .. }) = (supplied, &field.value) {
+            if let Some(inner) = catalog.objects.get(ty) {
+                let bare = inner.rules == crate::model::Rules::default()
+                    && inner.fields.iter().all(|f| match &f.value {
+                        Value::String(c) => *c == StringConstraints::default(),
+                        _ => false,
+                    });
+                if !bare {
+                    return Verdict::Unsupported(format!(
+                        "field `{}` is a message reference to `{ty}`, which the emit function or the writer supplies, and `{ty}` carries a rule or a constraint; the analysis covers a reference type of a bare `id` and `version` only",
+                        field.name
+                    ));
+                }
+            }
         }
     }
 
@@ -338,9 +365,12 @@ fn check_when(when: &When, prods: &[Production]) -> Verdict {
         };
     }
 
-    // Which branches can a call reach: the trigger holds, and it does not.
-    let holds = trigger.domain.can_be(&when.equals);
-    let fails = trigger.domain.can_differ_from(&when.equals);
+    // Which branches can a call reach: the trigger holds, and it does not. JSON Schema's `if` is
+    // true for a present value that equals, and for an absent property too when the rule is not
+    // guarded; a guarded rule's `if` is false for an absent property, which takes the `else`.
+    let can_be_absent = trigger.presence == Presence::Optional;
+    let holds = trigger.domain.can_be(&when.equals) || (can_be_absent && !when.guarded);
+    let fails = trigger.domain.can_differ_from(&when.equals) || (can_be_absent && when.guarded);
 
     if holds {
         for (name, value) in &when.set {
@@ -380,4 +410,19 @@ fn check_when(when: &When, prods: &[Production]) -> Verdict {
         }
     }
     Verdict::Compatible
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_smallest_integer_is_not_fillable_and_does_not_panic() {
+        assert!(!is_fillable(&json!(i64::MIN)));
+        assert!(!is_fillable(&json!(i64::MAX)));
+        assert!(!is_fillable(&json!(-SAFE_MAX - 1)));
+        assert!(is_fillable(&json!(-SAFE_MAX)));
+        assert!(is_fillable(&json!(SAFE_MAX)));
+        assert!(!is_fillable(&json!(u64::MAX)));
+    }
 }

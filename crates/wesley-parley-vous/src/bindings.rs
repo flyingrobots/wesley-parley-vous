@@ -225,7 +225,7 @@ impl Plan {
                 )));
             }
             // The emit function exists only for a tool message: the one place the analysis runs.
-            match production::check(object, &prods) {
+            match production::check(catalog, object, &prods) {
                 Verdict::Compatible => {}
                 Verdict::Incompatible(why) => {
                     return Err(Error::Render(format!(

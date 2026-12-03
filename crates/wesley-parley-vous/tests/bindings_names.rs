@@ -560,3 +560,51 @@ fn harmless_constraints_on_stamped_fields_are_compatible() {
         render(&sdl).unwrap_or_else(|e| panic!("{field}: {e}"));
     }
 }
+
+#[test]
+fn a_rule_inside_a_supplied_message_reference_type_is_unsupported() {
+    let ref_type = r#"type SchemaRef @parley_vous_closed @parley_vous_exclusive(fields: ["id", "version"]) { id: String! version: String! }"#;
+    let sdl = format!(
+        r#"{ref_type}
+type M @parley_vous_message(id: "x.m", version: "1.0.0", title: "x m") @parley_vous_open {{
+  event: String! @parley_vous_const(string: "result")
+  _schema: SchemaRef! @parley_vous_message_ref
+}}"#
+    );
+    let err = render(&sdl).expect_err("refused").to_string();
+    assert!(
+        err.contains("M")
+            && err.contains("unsupported")
+            && err.contains("`_schema`")
+            && err.contains("SchemaRef"),
+        "{err}"
+    );
+    // The same reference type on a protocol message is read, not emitted.
+    let sdl = r#"type SchemaRef @parley_vous_closed @parley_vous_exclusive(fields: ["id", "version"]) { id: String! version: String! }
+type P @parley_vous_message(id: "parley-vous.x", version: "1.0.0", title: "p") @parley_vous_open {
+  event: String! @parley_vous_const(string: "x")
+  _schema: SchemaRef! @parley_vous_message_ref
+}"#;
+    render(sdl).expect("a reader only");
+}
+
+#[test]
+fn an_unguarded_trigger_holds_when_an_optional_field_is_absent() {
+    // `enabled` is an optional constant `true`: present it equals `true`, absent the unguarded `if`
+    // holds too, so the rule always fires and `seq`, which the writer always stamps, is required.
+    let rule = |guarded: &str| {
+        gated(
+            &format!(
+                r#"@parley_vous_open @parley_vous_when(path: ["enabled"], equals: true, guarded: {guarded}, require: ["seq"], forbidOtherwise: true)"#
+            ),
+            "  enabled: Boolean @parley_vous_optional @parley_vous_const(bool: true)\n  seq: Int @parley_vous_optional",
+        )
+    };
+    render(&rule("false")).expect("both ways the rule fires");
+    // Guarded, an absent `enabled` takes the forbidding branch.
+    let err = render(&rule("true")).expect_err("refused").to_string();
+    assert!(
+        err.contains("`seq`") && err.contains("@parley_vous_when"),
+        "{err}"
+    );
+}
