@@ -13,7 +13,7 @@ export interface SchemaRef {
 export interface Done {
     event: "done";
     t: number;
-    seq: number | BigInt;
+    seq: number | bigint;
     run: string;
     _schema: {
         id: "list.done";
@@ -28,7 +28,7 @@ export interface Done {
 export interface ListResult {
     event: "result";
     t: number;
-    seq: number | BigInt;
+    seq: number | bigint;
     run: string;
     entries: Entry[];
     /** Why the listing is short, when it is. */
@@ -46,7 +46,7 @@ export interface ListResult {
 export interface Phase {
     event: Stage;
     t: number;
-    seq: number | BigInt;
+    seq: number | bigint;
     run: string;
     _schema: {
         id: "list.phase";
@@ -57,7 +57,7 @@ export interface Phase {
 export interface Warned {
     event: "warning";
     t: number;
-    seq: number | BigInt;
+    seq: number | bigint;
     run: string;
     code: string;
     _schema: {

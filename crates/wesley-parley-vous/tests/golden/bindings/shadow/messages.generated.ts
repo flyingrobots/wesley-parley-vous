@@ -7,9 +7,9 @@ export interface SchemaRef {
 export interface Omit {
     event: "result";
     t: number;
-    seq: number | BigInt;
+    seq: number | bigint;
     run: string;
-    count: number | BigInt;
+    count: number | bigint;
     _schema: {
         id: "shadow.omit";
         version: "1.0.0";
@@ -19,9 +19,9 @@ export interface Omit {
 export interface Pick {
     event: "result";
     t: number;
-    seq: number | BigInt;
+    seq: number | bigint;
     run: string;
-    count: number | BigInt;
+    count: number | bigint;
     _schema: {
         id: "shadow.pick";
         version: "1.0.0";
@@ -31,9 +31,9 @@ export interface Pick {
 export interface Required {
     event?: "a" | "b";
     t: number;
-    seq: number | BigInt;
+    seq: number | bigint;
     run: string;
-    count: number | BigInt;
+    count: number | bigint;
     _schema: {
         id: "shadow.required";
         version: "1.0.0";

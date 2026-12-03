@@ -11,10 +11,11 @@ export function handler(run: Run): void {
   emitBig(run, { amount: 3, wide: 3, small: 100 });
   const read = readBig({});
   if (read.ok) {
-    const amount: number | bigint = read.value.amount as number | bigint;
-    void amount;
+    // The primitive, so bigint arithmetic works on it.
+    const amount: number | bigint = read.value.amount;
+    if (typeof amount === "bigint") void (amount + 1n);
     // An unbounded `Int` can be a bigint too; a bounded one is a number.
-    const wide: number | bigint = read.value.wide as number | bigint;
+    const wide: number | bigint = read.value.wide;
     const small: number = read.value.small;
     void wide;
     void small;

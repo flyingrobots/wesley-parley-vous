@@ -788,28 +788,28 @@ fn a_one_value_enum_is_fixed_so_a_matching_set_is_compatible() {
 #[test]
 fn an_integer_field_the_reader_can_return_as_a_bigint_is_typed_to_say_so() {
     // `parley-vous/read` returns an integer beyond 2^53 - 1 as a `bigint`: an `Int64` whose bounds
-    // do not keep it inside that range is `number | BigInt` (the syntax library has no `bigint`
+    // do not keep it inside that range is `number | bigint` (the syntax library has no `bigint`
     // keyword; every bigint is assignable to the `BigInt` wrapper interface).
     let types = |field: &str| {
         let sdl = gated("@parley_vous_open", &format!("  {field}"));
         let ir = wesley_core::lower_schema_sdl(&sdl).expect("lowers");
         wesley_parley_vous::typescript::render(&catalog(&ir).expect("valid")).expect("renders")
     };
-    assert!(types("amount: Int64!").contains("amount: number | BigInt;"));
+    assert!(types("amount: Int64!").contains("amount: number | bigint;"));
     assert!(
-        types("amount: Int64! @parley_vous_minimum(value: 0)").contains("amount: number | BigInt;")
+        types("amount: Int64! @parley_vous_minimum(value: 0)").contains("amount: number | bigint;")
     );
     assert!(types("amount: Int64! @parley_vous_maximum(value: 100)")
-        .contains("amount: number | BigInt;"));
+        .contains("amount: number | bigint;"));
     assert!(
         types("amount: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)")
             .contains("amount: number;")
     );
     // The same rule for every integer kind: an unbounded `Int` can be read as a bigint too, and a
     // bounded one is a number.
-    assert!(types("amount: Int!").contains("amount: number | BigInt;"));
+    assert!(types("amount: Int!").contains("amount: number | bigint;"));
     assert!(
-        types("amount: Int! @parley_vous_minimum(value: 0)").contains("amount: number | BigInt;")
+        types("amount: Int! @parley_vous_minimum(value: 0)").contains("amount: number | bigint;")
     );
     assert!(
         types("amount: Int! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 100)")
@@ -818,18 +818,21 @@ fn an_integer_field_the_reader_can_return_as_a_bigint_is_typed_to_say_so() {
 }
 
 #[test]
-fn a_type_named_bigint_is_refused_because_integer_fields_use_the_global() {
+fn a_type_named_bigint_renders_beside_the_primitive_keyword() {
+    // `bigint` is a keyword, not a name: a type called `BigInt` shadows nothing the module uses.
     let sdl = format!(
-        r#"{HEAD}type BigInt @parley_vous_open {{ a: String! }}
+        r#"{HEAD}scalar Int64 @parley_vous_int64
+type BigInt @parley_vous_open {{ a: String! }}
 type M @parley_vous_message(id: "x.m", version: "1.0.0", title: "x m") @parley_vous_open {{
   event: String! @parley_vous_const(string: "result")
   inner: BigInt!
+  amount: Int64!
   _schema: SchemaRef! @parley_vous_message_ref
 }}"#
     );
     let ir = wesley_core::lower_schema_sdl(&sdl).expect("lowers");
-    let err = wesley_parley_vous::typescript::render(&catalog(&ir).expect("valid"))
-        .expect_err("refused")
-        .to_string();
-    assert!(err.contains("BigInt"), "{err}");
+    let ts =
+        wesley_parley_vous::typescript::render(&catalog(&ir).expect("valid")).expect("renders");
+    assert!(ts.contains("export interface BigInt {"), "{ts}");
+    assert!(ts.contains("amount: number | bigint;"), "{ts}");
 }

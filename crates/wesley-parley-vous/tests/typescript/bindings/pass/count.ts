@@ -8,8 +8,8 @@ export function handler(run: Run): number {
 
 export const emits = [countResultEmits];
 
-// `files` has no maximum, so the reader can return a bigint for it (`number | BigInt`).
-export function files(line: unknown): number | BigInt | undefined {
+// `files` has no maximum, so the reader can return a bigint for it (`number | bigint`).
+export function files(line: unknown): number | bigint | undefined {
   const read = readCountResult(line);
   if (read.ok) {
     const value: CountResult = read.value;

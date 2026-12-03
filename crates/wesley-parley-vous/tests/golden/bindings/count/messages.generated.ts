@@ -11,10 +11,10 @@ export interface SchemaRef {
 export interface CountResult {
     event: "result";
     t: number;
-    seq: number | BigInt;
+    seq: number | bigint;
     run: string;
     /** Regular files directly under the working directory. */
-    files: number | BigInt;
+    files: number | bigint;
     _schema: {
         id: "count.result";
         version: "1.0.0";

@@ -13,7 +13,7 @@
 
 use std::collections::BTreeMap;
 
-use wesley_typescript_syntax::{print_module, Declaration, Module, Property, TsType};
+use crate::ts_syntax::{print_module, Declaration, Module, Property, TsType};
 
 use crate::model::{Catalog, Object, Value};
 use crate::Error;
@@ -39,12 +39,6 @@ pub fn render(catalog: &Catalog) -> Result<String, Error> {
                 _ => None,
             }),
     );
-    if declared_names.contains(&"BigInt") {
-        return Err(Error::Render(
-            "a type named BigInt would shadow the global BigInt that a 64-bit integer field is typed with; rename the type"
-                .to_string(),
-        ));
-    }
     if declared_names.contains(&"Line") {
         return Err(Error::Render(
             "a type named Line collides with Line, the union of every message; rename the type"
@@ -154,8 +148,8 @@ fn interface(catalog: &Catalog, o: &Object, doc: Option<String>) -> Declaration 
 /// The type of an integer field, one rule for every integer kind. `parley-vous/read` returns an
 /// integer beyond 2^53 - 1 as a `bigint`, and the generated schema bounds neither `Int` nor `Int64`
 /// beyond what the SDL says, so a field whose bounds do not keep it within plus or minus that
-/// limit can hold one. The syntax library has no `bigint` keyword, so it is written `BigInt`, the
-/// wrapper interface every bigint is assignable to; a bounded field stays `number`.
+/// limit can hold one. A bounded field stays
+/// `number`.
 fn integer_type(constraints: &crate::model::IntegerConstraints) -> TsType {
     let safe = (1i64 << 53) - 1;
     let inside = constraints.minimum.is_some_and(|m| m >= -safe)
@@ -163,7 +157,7 @@ fn integer_type(constraints: &crate::model::IntegerConstraints) -> TsType {
     if inside {
         TsType::Number
     } else {
-        TsType::Union(vec![TsType::Number, TsType::Ref("BigInt".to_string())])
+        TsType::Union(vec![TsType::Number, TsType::BigInt])
     }
 }
 

@@ -37,8 +37,10 @@ console.log(
   JSON.stringify({
     parsedAmountType: parsed.ok ? typeof (parsed.value as { amount: unknown }).amount : "not ok",
     parsedWideType: parsed.ok ? typeof (parsed.value as { wide: unknown }).wide : "not ok",
-    bigWide: String(big.payload().wide),
-    bigAmount: String(big.payload().amount),
+    bigWideType: typeof big.payload().wide,
+    bigWideExact: big.payload().wide === 9007199254740993n,
+    bigAmountType: typeof big.payload().amount,
+    bigAmountExact: big.payload().amount === 9007199254740993n,
     enumEvent: enumEvent.payload().event,
     optionalEvent: optionalEvent.payload().event,
     offHasMarker: Object.hasOwn(off.payload(), "marker"),
