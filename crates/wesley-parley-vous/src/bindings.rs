@@ -345,7 +345,8 @@ fn check_writer_field(message: &str, field: &Field, tool_owned: bool) -> Result<
         return Ok(());
     }
     let wanted = match field.name.as_str() {
-        "t" | "seq" => "any non-negative integer up to 2^53 - 1",
+        "t" => "any integer from 0 through 2^53 - 1",
+        "seq" => "any integer from 1 through 2^53 - 1 on a tool line",
         "run" => "any non-empty string",
         _ => "the message reference (@parley_vous_message_ref)",
     };
