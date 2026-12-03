@@ -327,20 +327,67 @@ fn emit_function(plan: &Plan) -> ast::ModuleItem {
                     member(ident_expr("fields"), name)
                 };
                 body.push(const_stmt(&raw, None, read));
+                let is_function = binary(
+                    ast::BinaryOp::EqEqEq,
+                    ast::Expr::Unary(ast::UnaryExpr {
+                        span: DUMMY_SP,
+                        op: ast::UnaryOp::TypeOf,
+                        arg: Box::new(ident_expr(&raw)),
+                    }),
+                    str_expr("function"),
+                );
+                let absent = if name == "__proto__" {
+                    is_function
+                } else {
+                    // A value inherited from this realm's `Object.prototype` (put there by a host,
+                    // or a built-in) is never the caller's: it is absent when `fields` does not
+                    // own the name and `Object.prototype` holds this very value as a data
+                    // property. The descriptor is read, never an accessor invoked.
+                    let descriptor = format!("descriptor{index}");
+                    body.push(const_stmt(
+                        &descriptor,
+                        None,
+                        call(
+                            member(ident_expr("Object"), "getOwnPropertyDescriptor"),
+                            vec![member(ident_expr("Object"), "prototype"), str_expr(name)],
+                        ),
+                    ));
+                    let inherited = [
+                        ast::Expr::Unary(ast::UnaryExpr {
+                            span: DUMMY_SP,
+                            op: ast::UnaryOp::Bang,
+                            arg: Box::new(call(
+                                member(ident_expr("Object"), "hasOwn"),
+                                vec![ident_expr("fields"), str_expr(name)],
+                            )),
+                        }),
+                        binary(
+                            ast::BinaryOp::NotEqEq,
+                            ident_expr(&descriptor),
+                            ident_expr("undefined"),
+                        ),
+                        binary(
+                            ast::BinaryOp::In,
+                            str_expr("value"),
+                            ident_expr(&descriptor),
+                        ),
+                        binary(
+                            ast::BinaryOp::EqEqEq,
+                            member(ident_expr(&descriptor), "value"),
+                            ident_expr(&raw),
+                        ),
+                    ]
+                    .into_iter()
+                    .reduce(|all, next| binary(ast::BinaryOp::LogicalAnd, all, next))
+                    .unwrap_or_else(|| bool_expr(false));
+                    binary(ast::BinaryOp::LogicalOr, is_function, inherited)
+                };
                 body.push(const_stmt(
                     &local,
                     None,
                     ast::Expr::Cond(ast::CondExpr {
                         span: DUMMY_SP,
-                        test: Box::new(binary(
-                            ast::BinaryOp::EqEqEq,
-                            ast::Expr::Unary(ast::UnaryExpr {
-                                span: DUMMY_SP,
-                                op: ast::UnaryOp::TypeOf,
-                                arg: Box::new(ident_expr(&raw)),
-                            }),
-                            str_expr("function"),
-                        )),
+                        test: Box::new(absent),
                         cons: Box::new(ident_expr("undefined")),
                         alt: Box::new(ident_expr(&raw)),
                     }),
@@ -1017,7 +1064,7 @@ fn print(items: &[ast::ModuleItem], _types_module: &str) -> Result<String, Error
         Comment {
             kind: CommentKind::Line,
             span: DUMMY_SP,
-            text: Atom::from(" An emit function reads each field of its `fields` once, with a plain property access, so a getter on a prototype counts. A function value counts as absent: a JSON field is never a function, and every built-in Object.prototype has is one. `__proto__` is read only as an own property. A host that adds a non-function property to Object.prototype is outside this contract."),
+            text: Atom::from(" An emit function reads each field of its `fields` once, with a plain property access, so a getter on a prototype counts. A function value counts as absent: a JSON field is never a function, and every built-in Object.prototype has is one. `__proto__` is read only as an own property. A value inherited from this realm's Object.prototype is never read; another realm's polluted Object.prototype is outside this contract."),
         },
     );
     let mut items = items.to_vec();

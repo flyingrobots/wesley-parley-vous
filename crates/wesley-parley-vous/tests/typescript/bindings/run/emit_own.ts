@@ -2,7 +2,8 @@
 //
 // The contract: each field is read once, with a plain property access; a function value counts as
 // absent (a JSON field is never a function, and every built-in `Object.prototype` has is one,
-// whichever realm it is from), except `__proto__`, which is read only as an own property.
+// whichever realm it is from), except `__proto__`, which is read only as an own property. A value
+// inherited from this realm's Object.prototype is never read.
 import { runInNewContext } from "node:vm";
 import type { Run } from "parley-vous/write";
 import { emitCountResult } from "../count/bindings.generated";
@@ -85,12 +86,14 @@ emitCountResult(
   new Proxy({} as { files: number }, { get: (_target, key) => (key === "files" ? 9 : undefined) }),
 );
 
-// Out of the contract, and documented here: a host that puts a non-function property on
-// Object.prototype has it read, as a value the caller gave.
+// A value inherited from this realm's Object.prototype is never read, however it got there; one
+// the caller gave as an own property is, even when it is the same value.
 const hosted = capture();
+const hostedOwn = capture();
 (Object.prototype as Record<string, unknown>).note = "from the host";
 try {
   emitListResult(hosted.run, { entries: [] });
+  emitListResult(hostedOwn.run, { entries: [], note: "from the host" });
 } finally {
   delete (Object.prototype as Record<string, unknown>).note;
 }
@@ -110,6 +113,7 @@ console.log(
     foreignOddKeys: Object.getOwnPropertyNames(foreignOdd.payload()),
     foreignFiles: foreignFiles.payload().files,
     proxyFiles: proxied.payload().files,
-    hostedNote: hosted.payload().note,
+    hostedNote: own(hosted.payload(), "note"),
+    hostedOwnNote: hostedOwn.payload().note,
   }),
 );

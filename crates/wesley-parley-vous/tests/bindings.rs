@@ -398,6 +398,7 @@ fn an_emit_function_reads_each_declared_field_once_by_a_plain_access() {
     );
     assert_eq!(report["foreignFiles"], 2, "{report}");
     assert_eq!(report["proxyFiles"], 9, "{report}");
-    // Outside the contract, and so documented: a non-function a host put on Object.prototype is read.
-    assert_eq!(report["hostedNote"], "from the host", "{report}");
+    // A value inherited from this realm's Object.prototype is never read; an own one is.
+    assert_eq!(report["hostedNote"], false, "{report}");
+    assert_eq!(report["hostedOwnNote"], "from the host", "{report}");
 }

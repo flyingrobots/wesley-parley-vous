@@ -86,9 +86,10 @@ fn a_field_is_read_once_and_a_function_is_absent() {
     assert!(!ts.contains("givenField"), "{ts}");
     assert!(ts.contains("const raw1 = fields.constructor;"), "{ts}");
     assert!(
-        ts.contains("const field1 = typeof raw1 === \"function\" ? undefined : raw1;"),
+        ts.contains("const field1 = typeof raw1 === \"function\" ||"),
         "{ts}"
     );
     assert!(ts.contains("const raw2 = fields.files;"), "{ts}");
-    assert!(!ts.contains("Object.hasOwn"), "{ts}");
+    assert!(ts.contains("const descriptor1 = Object.getOwnPropertyDescriptor(Object.prototype, \"constructor\");"), "{ts}");
+    assert!(ts.contains("!Object.hasOwn(fields, \"constructor\") && descriptor1 !== undefined && \"value\" in descriptor1 && descriptor1.value === raw1"), "{ts}");
 }
