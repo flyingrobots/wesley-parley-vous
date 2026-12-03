@@ -400,14 +400,16 @@ fn fields_type(plan: &Plan) -> ast::TsType {
 }
 
 /// `givenField(fields, key)`: the value `key` has on `fields`, read once, when `fields` or a
-/// prototype of it that is not the root of the chain holds it as its own property, and `undefined`
-/// otherwise. The root is whichever realm's `Object.prototype` the chain ends in, so a value a host
-/// put there, or the `constructor` of another realm's object, is no value the caller gave.
+/// prototype of it up to, not including, a realm's `Object.prototype` holds it as its own property,
+/// and `undefined` otherwise. A realm's `Object.prototype` is identified by its own `constructor`,
+/// whose `prototype` is itself, so a value a host put there, or the `constructor` of another realm's
+/// object, is no value the caller gave.
 ///
 /// ```text
 /// function givenField(fields: object, key: string): unknown {
 ///     for (let o: object | null = fields; o !== null; o = Object.getPrototypeOf(o)) {
-///         if (o !== fields && Object.getPrototypeOf(o) === null) { break; }
+///         if (o !== fields && Object.getPrototypeOf(o) === null && Object.hasOwn(o, "constructor")
+///             && typeof o.constructor === "function" && o.constructor.prototype === o) { break; }
 ///         if (Object.hasOwn(o, key)) { return (fields as Record<string, unknown>)[key]; }
 ///     }
 ///     return undefined;
@@ -430,18 +432,44 @@ fn given_function() -> ast::ModuleItem {
         ..var_decl("o", Some(holder), ident_expr("fields"))
     };
     let test = binary(ast::BinaryOp::NotEqEq, o(), null());
-    // The root of a prototype chain is some realm's `Object.prototype` (or the end of a chain of
-    // null prototypes): never a holder of a field, whichever realm the object came from.
+    // A realm's `Object.prototype` is the object that has no prototype and has, as its own
+    // `constructor`, a function whose `prototype` it is. It is never a holder of a field,
+    // whichever realm the object came from; a custom prototype that merely has a null prototype is
+    // a holder like any other.
+    let constructor = || member(o(), "constructor");
+    let all = |tests: Vec<ast::Expr>| {
+        tests
+            .into_iter()
+            .reduce(|all, next| binary(ast::BinaryOp::LogicalAnd, all, next))
+            .expect("at least one test")
+    };
     let root = if_stmt(
-        binary(
-            ast::BinaryOp::LogicalAnd,
+        all(vec![
             binary(ast::BinaryOp::NotEqEq, o(), ident_expr("fields")),
             binary(
                 ast::BinaryOp::EqEqEq,
                 call(member(ident_expr("Object"), "getPrototypeOf"), vec![o()]),
                 null(),
             ),
-        ),
+            call(
+                member(ident_expr("Object"), "hasOwn"),
+                vec![o(), str_expr("constructor")],
+            ),
+            binary(
+                ast::BinaryOp::EqEqEq,
+                ast::Expr::Unary(ast::UnaryExpr {
+                    span: DUMMY_SP,
+                    op: ast::UnaryOp::TypeOf,
+                    arg: Box::new(constructor()),
+                }),
+                str_expr("function"),
+            ),
+            binary(
+                ast::BinaryOp::EqEqEq,
+                member(constructor(), "prototype"),
+                o(),
+            ),
+        ]),
         ast::Stmt::Break(ast::BreakStmt {
             span: DUMMY_SP,
             label: None,
@@ -1101,7 +1129,7 @@ fn print(items: &[ast::ModuleItem], _types_module: &str) -> Result<String, Error
         Comment {
             kind: CommentKind::Line,
             span: DUMMY_SP,
-            text: Atom::from(" An emit function reads each field of its `fields` as a property the object exposes: own, or inherited from a prototype that is not the root of the chain. A Proxy must answer getOwnPropertyDescriptor as it answers get."),
+            text: Atom::from(" An emit function reads each field of its `fields` as a property the object exposes: own, or inherited from a prototype below a realm's Object.prototype. A Proxy must answer getOwnPropertyDescriptor as it answers get."),
         },
     );
     let mut items = items.to_vec();

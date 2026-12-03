@@ -64,6 +64,12 @@ emitCountResult(foreignFiles.run, runInNewContext("({ files: 2 })") as { files: 
 const foreignOdd = capture();
 emitOdd(foreignOdd.run, runInNewContext("({})") as typeof none);
 
+// A prototype whose own prototype is null is not a realm root unless it is one's Object.prototype:
+// a custom one that defines a field is a holder like any other.
+const custom = Object.create(null, { files: { value: 4, enumerable: true } });
+const customChain = capture();
+emitCountResult(customChain.run, Object.create(custom) as { files: number });
+
 // A Proxy that answers getOwnPropertyDescriptor as it answers get is read like any object.
 const proxied = capture();
 emitCountResult(
@@ -87,6 +93,7 @@ console.log(
     hostedNote: own(hosted.payload(), "note"),
     oddHasConstructor: own(noConstructor.payload(), "constructor"),
     givenConstructor: withConstructor.payload().constructor,
+    customFiles: customChain.payload().files,
     foreignFiles: foreignFiles.payload().files,
     foreignConstructor: own(foreignOdd.payload(), "constructor"),
     proxyFiles: proxied.payload().files,
