@@ -234,7 +234,9 @@ fn a_constant_or_a_constraint_that_excludes_stamped_values_is_refused() {
     for (field, name) in [
         (r#"seq: Int! @parley_vous_const(int: 42)"#, "seq"),
         (r#"seq: Int! @parley_vous_maximum(value: 100)"#, "seq"),
-        (r#"seq: Int! @parley_vous_minimum(value: 1)"#, "seq"),
+        (r#"seq: Int! @parley_vous_minimum(value: 2)"#, "seq"),
+        (r#"seq: Int! @parley_vous_not_equal(int: 5)"#, "seq"),
+        (r#"seq: Int! @parley_vous_not_equal(int: 1)"#, "seq"),
         (r#"t: Int64! @parley_vous_maximum(value: 100)"#, "t"),
         (r#"run: String! @parley_vous_const(string: "fixed")"#, "run"),
         (r#"run: String! @parley_vous_minLength(value: 5)"#, "run"),
@@ -251,4 +253,14 @@ fn a_constant_or_a_constraint_that_excludes_stamped_values_is_refused() {
     // What the writer may stamp is all admitted: any non-negative safe integer, any non-empty string.
     let body = "  event: String! @parley_vous_const(string: \"result\")\n  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)\n  seq: Int! @parley_vous_minimum(value: 0)\n  run: String! @parley_vous_minLength(value: 1)";
     render(&tool_message(body)).expect("renders");
+    // An exclusion outside what the writer stamps admits every stamped value: a tool line's `seq`
+    // starts at 1 (the bootstrap is 0) and `t` at 0.
+    for field in [
+        "seq: Int! @parley_vous_not_equal(int: -1)",
+        "seq: Int! @parley_vous_minimum(value: 1)",
+        "t: Int64! @parley_vous_not_equal(int: -1)",
+    ] {
+        let body = format!("  event: String! @parley_vous_const(string: \"result\")\n  {field}");
+        render(&tool_message(&body)).unwrap_or_else(|e| panic!("{field}: {e}"));
+    }
 }

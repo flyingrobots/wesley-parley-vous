@@ -307,9 +307,10 @@ fn classify(field: &Field) -> Role {
 ///
 /// What is checked, and so guaranteed: the declared type is any JSON value, or the right kind
 /// (`t` and `seq` an integer, `run` a string), with no constant and no constraint that excludes a
-/// value the writer may stamp. For an integer that means a minimum of 0 or less, no maximum below
-/// the largest safe integer (`2^53 - 1`, which the vocabulary's `@parley_vous_maximum` carries for
-/// `t`) and no excluded value; for `run`, no format and a minimum length of 1 or less.
+/// value the writer may stamp. For an integer that means a minimum no higher than the first value
+/// stamped (`t` 0, `seq` 1 on a tool line), no maximum below the largest safe integer (`2^53 - 1`,
+/// which the vocabulary's `@parley_vous_maximum` carries for `t`) and no excluded value inside that
+/// range (an exclusion outside it, such as -1, admits every stamped value); for `run`, no format and a minimum length of 1 or less.
 /// What is not checked: that the writer's `run` identifiers or timestamps stay inside a
 /// constraint the check admits. `_schema` must be the message reference, which pins to the
 /// message's own identity. Protocol messages are not checked here: the writer emits their lines
@@ -320,9 +321,13 @@ fn check_writer_field(message: &str, field: &Field, tool_owned: bool) -> Result<
         "t" | "seq" if tool_owned => match &field.value {
             Value::Any => true,
             Value::Integer { constraints, .. } => {
-                constraints.minimum.is_none_or(|m| m <= 0)
+                // A tool line's `seq` starts at 1 (the bootstrap line is 0); `t` starts at 0.
+                let lowest = i64::from(field.name == "seq");
+                constraints.minimum.is_none_or(|m| m <= lowest)
                     && constraints.maximum.is_none_or(|m| m >= SAFE_MAX)
-                    && constraints.not_equal.is_none()
+                    && constraints
+                        .not_equal
+                        .is_none_or(|v| v < lowest || v > SAFE_MAX)
             }
             _ => false,
         },
