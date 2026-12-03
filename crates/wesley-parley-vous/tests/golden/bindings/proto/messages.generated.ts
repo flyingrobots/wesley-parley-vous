@@ -11,6 +11,7 @@ export interface Odd {
     run: string;
     __proto__?: string;
     constructor?: string;
+    toString?: string;
     _schema: {
         id: "odd.result";
         version: "1.0.0";

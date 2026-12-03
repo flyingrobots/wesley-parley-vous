@@ -1,4 +1,8 @@
 // Runs the emit functions against a stand-in for `Run` that keeps the payload it is given.
+//
+// The contract: each field is read once, with a plain property access; a function value counts as
+// absent (a JSON field is never a function, and every built-in `Object.prototype` has is one,
+// whichever realm it is from), except `__proto__`, which is read only as an own property.
 import { runInNewContext } from "node:vm";
 import type { Run } from "parley-vous/write";
 import { emitCountResult } from "../count/bindings.generated";
@@ -10,12 +14,14 @@ function capture(): { run: Run; payload: () => Record<string, unknown> } {
   const run = { result: (record: Record<string, unknown>) => ((seen = record), 0) } as unknown as Run;
   return { run, payload: () => seen };
 }
+const own = (o: object, k: string) => Object.hasOwn(o, k);
 
-// TypeScript reads `{}` as having an inherited `constructor: Function`, which an optional
-// `constructor?: string` refuses, so the fields-less value is cast.
-const none = {} as unknown as Parameters<typeof emitOdd>[1];
+// TypeScript reads `{}` as having inherited `constructor: Function` and `toString`, which an
+// optional `constructor?: string` refuses, so the fields-less value is cast.
+type OddFields = Parameters<typeof emitOdd>[1];
+const none = {} as unknown as OddFields;
 
-// An omitted optional field named __proto__ is not read from the prototype.
+// An omitted optional field named __proto__, constructor or toString is absent.
 const odd = capture();
 emitOdd(odd.run, none);
 
@@ -32,7 +38,7 @@ emitListResult(once.run, {
 
 // An own `__proto__` the caller gave is sent as an own property.
 const given = capture();
-emitOdd(given.run, Object.defineProperty({}, "__proto__", { value: "x", enumerable: true }) as typeof none);
+emitOdd(given.run, Object.defineProperty({}, "__proto__", { value: "x", enumerable: true }) as OddFields);
 
 // A getter on the prototype of a class instance is a value the caller gave.
 class Counter {
@@ -43,7 +49,44 @@ class Counter {
 const instance = capture();
 emitCountResult(instance.run, new Counter());
 
-// A value a host put on Object.prototype is no value the caller gave.
+// A custom prototype whose own prototype is null defines a field, with and without a `constructor`
+// of its own.
+const plain = Object.create(null, { files: { value: 4, enumerable: true } });
+const customPlain = capture();
+emitCountResult(customPlain.run, Object.create(plain) as { files: number });
+const withConstructor = Object.create(null, {
+  files: { value: 5, enumerable: true },
+  constructor: { value: function Custom() {}, enumerable: false },
+});
+const customConstructor = capture();
+emitCountResult(customConstructor.run, Object.create(withConstructor) as { files: number });
+
+// A prototype whose `constructor` getter throws does not affect reading `files`.
+const throwing = Object.create(
+  Object.defineProperty({ files: 6 }, "constructor", {
+    get() {
+      throw new Error("constructor was read");
+    },
+  }),
+);
+const throwingChain = capture();
+emitCountResult(throwingChain.run, throwing as { files: number });
+
+// An object of another realm inherits that realm's built-ins, which are functions and so absent.
+const foreignOdd = capture();
+emitOdd(foreignOdd.run, runInNewContext("({})") as OddFields);
+const foreignFiles = capture();
+emitCountResult(foreignFiles.run, runInNewContext("({ files: 2 })") as { files: number });
+
+// A Proxy with only a `get` trap works: a field is a plain read.
+const proxied = capture();
+emitCountResult(
+  proxied.run,
+  new Proxy({} as { files: number }, { get: (_target, key) => (key === "files" ? 9 : undefined) }),
+);
+
+// Out of the contract, and documented here: a host that puts a non-function property on
+// Object.prototype has it read, as a value the caller gave.
 const hosted = capture();
 (Object.prototype as Record<string, unknown>).note = "from the host";
 try {
@@ -52,36 +95,6 @@ try {
   delete (Object.prototype as Record<string, unknown>).note;
 }
 
-// `constructor` omitted is absent; given as an own property it is sent.
-const noConstructor = capture();
-emitOdd(noConstructor.run, none);
-const withConstructor = capture();
-emitOdd(withConstructor.run, { constructor: "c" });
-
-// An object of another realm inherits that realm's Object.prototype, which is not this one.
-const foreignFiles = capture();
-emitCountResult(foreignFiles.run, runInNewContext("({ files: 2 })") as { files: number });
-const foreignOdd = capture();
-emitOdd(foreignOdd.run, runInNewContext("({})") as typeof none);
-
-// A prototype whose own prototype is null is not a realm root unless it is one's Object.prototype:
-// a custom one that defines a field is a holder like any other.
-const custom = Object.create(null, { files: { value: 4, enumerable: true } });
-const customChain = capture();
-emitCountResult(customChain.run, Object.create(custom) as { files: number });
-
-// A Proxy that answers getOwnPropertyDescriptor as it answers get is read like any object.
-const proxied = capture();
-emitCountResult(
-  proxied.run,
-  new Proxy({} as { files: number }, {
-    get: (_target, key) => (key === "files" ? 9 : undefined),
-    getOwnPropertyDescriptor: (_target, key) =>
-      key === "files" ? { value: 9, enumerable: true, configurable: true } : undefined,
-  }),
-);
-
-const own = (o: object, k: string) => Object.hasOwn(o, k);
 console.log(
   JSON.stringify({
     oddKeys: Object.getOwnPropertyNames(odd.payload()),
@@ -90,13 +103,13 @@ console.log(
     reads,
     givenProtoOwn: own(given.payload(), "__proto__"),
     givenProto: Object.getOwnPropertyDescriptor(given.payload(), "__proto__")?.value,
-    hostedNote: own(hosted.payload(), "note"),
-    oddHasConstructor: own(noConstructor.payload(), "constructor"),
-    givenConstructor: withConstructor.payload().constructor,
-    customFiles: customChain.payload().files,
-    foreignFiles: foreignFiles.payload().files,
-    foreignConstructor: own(foreignOdd.payload(), "constructor"),
-    proxyFiles: proxied.payload().files,
     classFiles: instance.payload().files,
+    customPlain: customPlain.payload().files,
+    customConstructor: customConstructor.payload().files,
+    throwing: throwingChain.payload().files,
+    foreignOddKeys: Object.getOwnPropertyNames(foreignOdd.payload()),
+    foreignFiles: foreignFiles.payload().files,
+    proxyFiles: proxied.payload().files,
+    hostedNote: hosted.payload().note,
   }),
 );

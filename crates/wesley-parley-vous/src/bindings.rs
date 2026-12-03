@@ -35,9 +35,6 @@ use crate::Error;
 const PROTOCOL_PREFIX: &str = "parley-vous.";
 
 /// Fields every line carries and the writer fills, so no emit function takes them.
-/// The helper every emit function reads its fields through.
-const GIVEN: &str = "givenField";
-
 const WRITER_OWNED: [&str; 3] = ["t", "seq", "run"];
 
 /// Renders the module. `types_module` is the specifier the message types are imported from, the
@@ -87,10 +84,6 @@ pub fn render(catalog: &Catalog, types_module: &str) -> Result<String, Error> {
             ]),
         ]),
     ));
-
-    if plans.iter().any(|p| p.tool_owned && p.has_fields()) {
-        items.push(given_function());
-    }
 
     for (plan, message) in plans.iter().zip(&catalog.messages) {
         if plan.tool_owned {
@@ -315,14 +308,43 @@ fn emit_function(plan: &Plan) -> ast::ModuleItem {
             Part::Filled(name, value) => members.push(kv(name, value.clone())),
             Part::Given(name, optional) => {
                 let local = format!("field{index}");
-                // Through the helper: a value on the object or on a prototype below
-                // `Object.prototype` (a class's getter) is the caller's; one a host put on
-                // `Object.prototype` is not.
-                let read = call(
-                    ident_expr(GIVEN),
-                    vec![ident_expr("fields"), str_expr(name)],
-                );
-                body.push(const_stmt(&local, None, read));
+                // One plain read, so a getter (a class's, on a prototype) runs once and counts.
+                // A function is no JSON value, and every built-in `Object.prototype` has is one
+                // (`constructor`, `toString`, ... of any realm), so a function is absent. `__proto__`
+                // is the one built-in that is not a function: it is read only as an own property.
+                let raw = format!("raw{index}");
+                let read = if name == "__proto__" {
+                    ast::Expr::Cond(ast::CondExpr {
+                        span: DUMMY_SP,
+                        test: Box::new(call(
+                            member(ident_expr("Object"), "hasOwn"),
+                            vec![ident_expr("fields"), str_expr(name)],
+                        )),
+                        cons: Box::new(member(ident_expr("fields"), name)),
+                        alt: Box::new(ident_expr("undefined")),
+                    })
+                } else {
+                    member(ident_expr("fields"), name)
+                };
+                body.push(const_stmt(&raw, None, read));
+                body.push(const_stmt(
+                    &local,
+                    None,
+                    ast::Expr::Cond(ast::CondExpr {
+                        span: DUMMY_SP,
+                        test: Box::new(binary(
+                            ast::BinaryOp::EqEqEq,
+                            ast::Expr::Unary(ast::UnaryExpr {
+                                span: DUMMY_SP,
+                                op: ast::UnaryOp::TypeOf,
+                                arg: Box::new(ident_expr(&raw)),
+                            }),
+                            str_expr("function"),
+                        )),
+                        cons: Box::new(ident_expr("undefined")),
+                        alt: Box::new(ident_expr(&raw)),
+                    }),
+                ));
                 if *optional {
                     // An optional field is absent when unset, never `undefined` or null.
                     members.push(spread(ast::Expr::Cond(ast::CondExpr {
@@ -397,140 +419,6 @@ fn fields_type(plan: &Plan) -> ast::TsType {
             ],
         },
     ))
-}
-
-/// `givenField(fields, key)`: the value `key` has on `fields`, read once, when `fields` or a
-/// prototype of it up to, not including, a realm's `Object.prototype` holds it as its own property,
-/// and `undefined` otherwise. A realm's `Object.prototype` is identified by its own `constructor`,
-/// whose `prototype` is itself, so a value a host put there, or the `constructor` of another realm's
-/// object, is no value the caller gave.
-///
-/// ```text
-/// function givenField(fields: object, key: string): unknown {
-///     for (let o: object | null = fields; o !== null; o = Object.getPrototypeOf(o)) {
-///         if (o !== fields && Object.getPrototypeOf(o) === null && Object.hasOwn(o, "constructor")
-///             && typeof o.constructor === "function" && o.constructor.prototype === o) { break; }
-///         if (Object.hasOwn(o, key)) { return (fields as Record<string, unknown>)[key]; }
-///     }
-///     return undefined;
-/// }
-/// ```
-fn given_function() -> ast::ModuleItem {
-    let o = || ident_expr("o");
-    let null = || ast::Expr::Lit(ast::Lit::Null(ast::Null { span: DUMMY_SP }));
-    let holder = ast::TsType::TsUnionOrIntersectionType(
-        ast::TsUnionOrIntersectionType::TsUnionType(ast::TsUnionType {
-            span: DUMMY_SP,
-            types: vec![
-                Box::new(keyword_type(ast::TsKeywordTypeKind::TsObjectKeyword)),
-                Box::new(keyword_type(ast::TsKeywordTypeKind::TsNullKeyword)),
-            ],
-        }),
-    );
-    let init = ast::VarDecl {
-        kind: ast::VarDeclKind::Let,
-        ..var_decl("o", Some(holder), ident_expr("fields"))
-    };
-    let test = binary(ast::BinaryOp::NotEqEq, o(), null());
-    // A realm's `Object.prototype` is the object that has no prototype and has, as its own
-    // `constructor`, a function whose `prototype` it is. It is never a holder of a field,
-    // whichever realm the object came from; a custom prototype that merely has a null prototype is
-    // a holder like any other.
-    let constructor = || member(o(), "constructor");
-    let all = |tests: Vec<ast::Expr>| {
-        tests
-            .into_iter()
-            .reduce(|all, next| binary(ast::BinaryOp::LogicalAnd, all, next))
-            .expect("at least one test")
-    };
-    let root = if_stmt(
-        all(vec![
-            binary(ast::BinaryOp::NotEqEq, o(), ident_expr("fields")),
-            binary(
-                ast::BinaryOp::EqEqEq,
-                call(member(ident_expr("Object"), "getPrototypeOf"), vec![o()]),
-                null(),
-            ),
-            call(
-                member(ident_expr("Object"), "hasOwn"),
-                vec![o(), str_expr("constructor")],
-            ),
-            binary(
-                ast::BinaryOp::EqEqEq,
-                ast::Expr::Unary(ast::UnaryExpr {
-                    span: DUMMY_SP,
-                    op: ast::UnaryOp::TypeOf,
-                    arg: Box::new(constructor()),
-                }),
-                str_expr("function"),
-            ),
-            binary(
-                ast::BinaryOp::EqEqEq,
-                member(constructor(), "prototype"),
-                o(),
-            ),
-        ]),
-        ast::Stmt::Break(ast::BreakStmt {
-            span: DUMMY_SP,
-            label: None,
-        }),
-    );
-    let update = ast::Expr::Assign(ast::AssignExpr {
-        span: DUMMY_SP,
-        op: ast::AssignOp::Assign,
-        left: ast::AssignTarget::Simple(ast::SimpleAssignTarget::Ident(ast::BindingIdent {
-            id: ident("o"),
-            type_ann: None,
-        })),
-        right: Box::new(call(
-            member(ident_expr("Object"), "getPrototypeOf"),
-            vec![o()],
-        )),
-    });
-    let hit = if_stmt(
-        call(
-            member(ident_expr("Object"), "hasOwn"),
-            vec![o(), ident_expr("key")],
-        ),
-        ast::Stmt::Block(ast::BlockStmt {
-            span: DUMMY_SP,
-            ctxt: SyntaxContext::empty(),
-            stmts: vec![return_stmt(ast::Expr::Member(ast::MemberExpr {
-                span: DUMMY_SP,
-                obj: Box::new(ast::Expr::Paren(ast::ParenExpr {
-                    span: DUMMY_SP,
-                    expr: Box::new(as_expr(ident_expr("fields"), record_of_unknown())),
-                })),
-                prop: ast::MemberProp::Computed(ast::ComputedPropName {
-                    span: DUMMY_SP,
-                    expr: Box::new(ident_expr("key")),
-                }),
-            }))],
-        }),
-    );
-    let walk = ast::Stmt::For(ast::ForStmt {
-        span: DUMMY_SP,
-        init: Some(ast::VarDeclOrExpr::VarDecl(Box::new(init))),
-        test: Some(Box::new(test)),
-        update: Some(Box::new(update)),
-        body: Box::new(ast::Stmt::Block(ast::BlockStmt {
-            span: DUMMY_SP,
-            ctxt: SyntaxContext::empty(),
-            stmts: vec![root, hit],
-        })),
-    });
-    export_function(
-        GIVEN,
-        vec![
-            param(
-                "fields",
-                keyword_type(ast::TsKeywordTypeKind::TsObjectKeyword),
-            ),
-            param("key", keyword_type(ast::TsKeywordTypeKind::TsStringKeyword)),
-        ],
-        keyword_type(ast::TsKeywordTypeKind::TsUnknownKeyword),
-        vec![walk, return_stmt(ident_expr("undefined"))],
-    )
 }
 
 fn read_function(plan: &Plan, message: &Message) -> Result<ast::ModuleItem, Error> {
@@ -1129,7 +1017,7 @@ fn print(items: &[ast::ModuleItem], _types_module: &str) -> Result<String, Error
         Comment {
             kind: CommentKind::Line,
             span: DUMMY_SP,
-            text: Atom::from(" An emit function reads each field of its `fields` as a property the object exposes: own, or inherited from a prototype below a realm's Object.prototype. A Proxy must answer getOwnPropertyDescriptor as it answers get."),
+            text: Atom::from(" An emit function reads each field of its `fields` once, with a plain property access, so a getter on a prototype counts. A function value counts as absent: a JSON field is never a function, and every built-in Object.prototype has is one. `__proto__` is read only as an own property. A host that adds a non-function property to Object.prototype is outside this contract."),
         },
     );
     let mut items = items.to_vec();

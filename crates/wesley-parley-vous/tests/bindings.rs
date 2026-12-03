@@ -369,7 +369,7 @@ fn the_evaluated_schema_has_the_json_documents_own_properties_and_the_enum_event
 }
 
 #[test]
-fn an_emit_function_reads_each_declared_field_once_and_only_as_an_own_property() {
+fn an_emit_function_reads_each_declared_field_once_by_a_plain_access() {
     let Some(checkout) = checkout() else { return };
     let work = workspace();
     write_runtime_config(&checkout, &work);
@@ -387,13 +387,17 @@ fn an_emit_function_reads_each_declared_field_once_and_only_as_an_own_property()
     assert_eq!(report["reads"], 1, "{report}");
     assert_eq!(report["givenProtoOwn"], true, "{report}");
     assert_eq!(report["givenProto"], "x", "{report}");
-    assert_eq!(report["hostedNote"], false, "{report}");
-    assert_eq!(report["oddHasConstructor"], false, "{report}");
-    assert_eq!(report["givenConstructor"], "c", "{report}");
-    assert_eq!(report["customFiles"], 4, "{report}");
-    assert_eq!(report["foreignFiles"], 2, "{report}");
-    assert_eq!(report["foreignConstructor"], false, "{report}");
-    assert_eq!(report["proxyFiles"], 9, "{report}");
-    // A prototype getter of a required field is a value the caller gave.
     assert_eq!(report["classFiles"], 7, "{report}");
+    assert_eq!(report["customPlain"], 4, "{report}");
+    assert_eq!(report["customConstructor"], 5, "{report}");
+    assert_eq!(report["throwing"], 6, "{report}");
+    assert_eq!(
+        report["foreignOddKeys"],
+        serde_json::json!(["event"]),
+        "{report}"
+    );
+    assert_eq!(report["foreignFiles"], 2, "{report}");
+    assert_eq!(report["proxyFiles"], 9, "{report}");
+    // Outside the contract, and so documented: a non-function a host put on Object.prototype is read.
+    assert_eq!(report["hostedNote"], "from the host", "{report}");
 }

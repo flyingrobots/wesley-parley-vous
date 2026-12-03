@@ -14,5 +14,6 @@ type Odd @parley_vous_message(id: "odd.result", version: "1.0.0", title: "odd re
   run: String! @parley_vous_minLength(value: 1)
   __proto__: String @parley_vous_optional
   constructor: String @parley_vous_optional
+  toString: String @parley_vous_optional
   _schema: SchemaRef! @parley_vous_message_ref
 }

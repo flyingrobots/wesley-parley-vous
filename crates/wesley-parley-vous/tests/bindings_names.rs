@@ -73,7 +73,7 @@ fn an_event_enum_with_no_values_is_an_error_naming_the_message_not_a_panic() {
 }
 
 #[test]
-fn every_field_is_read_through_the_one_helper() {
+fn a_field_is_read_once_and_a_function_is_absent() {
     let sdl = format!(
         r#"{HEAD}type Names @parley_vous_message(id: "x.names", version: "1.0.0", title: "x names") @parley_vous_open {{
   event: String! @parley_vous_const(string: "result")
@@ -83,14 +83,12 @@ fn every_field_is_read_through_the_one_helper() {
 }}"#
     );
     let ts = render(&sdl).expect("renders");
+    assert!(!ts.contains("givenField"), "{ts}");
+    assert!(ts.contains("const raw1 = fields.constructor;"), "{ts}");
     assert!(
-        ts.contains("function givenField(fields: object, key: string): unknown {"),
+        ts.contains("const field1 = typeof raw1 === \"function\" ? undefined : raw1;"),
         "{ts}"
     );
-    assert!(
-        ts.contains("= givenField(fields, \"constructor\");"),
-        "{ts}"
-    );
-    assert!(ts.contains("= givenField(fields, \"files\");"), "{ts}");
-    assert!(!ts.contains("= fields."), "{ts}");
+    assert!(ts.contains("const raw2 = fields.files;"), "{ts}");
+    assert!(!ts.contains("Object.hasOwn"), "{ts}");
 }
