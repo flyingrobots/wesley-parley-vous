@@ -1,0 +1,152 @@
+{"name":"parley-vous-sha256: 64 lowercase hex","format":"parley-vous-sha256","value":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","valid":true}
+{"name":"parley-vous-sha256: all zeros","format":"parley-vous-sha256","value":"0000000000000000000000000000000000000000000000000000000000000000","valid":true}
+{"name":"parley-vous-sha256: the digest of the empty input","format":"parley-vous-sha256","value":"e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855","valid":true}
+{"name":"parley-vous-sha256: empty","format":"parley-vous-sha256","value":"","valid":false}
+{"name":"parley-vous-sha256: 63 characters","format":"parley-vous-sha256","value":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcde","valid":false}
+{"name":"parley-vous-sha256: 65 characters","format":"parley-vous-sha256","value":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdefa","valid":false}
+{"name":"parley-vous-sha256: uppercase hex","format":"parley-vous-sha256","value":"0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF","valid":false}
+{"name":"parley-vous-sha256: one uppercase digit","format":"parley-vous-sha256","value":"A123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","valid":false}
+{"name":"parley-vous-sha256: non-hex letter","format":"parley-vous-sha256","value":"g123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","valid":false}
+{"name":"parley-vous-sha256: prefixed with sha256:","format":"parley-vous-sha256","value":"sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","valid":false}
+{"name":"parley-vous-sha256: trailing newline","format":"parley-vous-sha256","value":"0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef\n","valid":false}
+{"name":"parley-vous-sha256: leading space","format":"parley-vous-sha256","value":" 123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","valid":false}
+{"name":"parley-vous-sha256: non-ASCII digit (Arabic-Indic zero)","format":"parley-vous-sha256","value":"٠123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","valid":false}
+{"name":"parley-vous-sha256: 64 code points, one of them non-ASCII","format":"parley-vous-sha256","value":"é123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef","valid":false}
+{"name":"parley-vous-code: holds a.b","format":"parley-vous-code","value":"a.b","valid":true}
+{"name":"parley-vous-code: holds error.not_found","format":"parley-vous-code","value":"error.not_found","valid":true}
+{"name":"parley-vous-code: holds a1.b2.c3","format":"parley-vous-code","value":"a1.b2.c3","valid":true}
+{"name":"parley-vous-code: holds _._","format":"parley-vous-code","value":"_._","valid":true}
+{"name":"parley-vous-code: holds 0.0","format":"parley-vous-code","value":"0.0","valid":true}
+{"name":"parley-vous-code: holds a.b.c.d.e","format":"parley-vous-code","value":"a.b.c.d.e","valid":true}
+{"name":"parley-vous-code: empty","format":"parley-vous-code","value":"","valid":false}
+{"name":"parley-vous-code: one segment","format":"parley-vous-code","value":"error","valid":false}
+{"name":"parley-vous-code: leading dot","format":"parley-vous-code","value":".a","valid":false}
+{"name":"parley-vous-code: trailing dot","format":"parley-vous-code","value":"a.","valid":false}
+{"name":"parley-vous-code: empty middle segment","format":"parley-vous-code","value":"a..b","valid":false}
+{"name":"parley-vous-code: only a dot","format":"parley-vous-code","value":".","valid":false}
+{"name":"parley-vous-code: uppercase","format":"parley-vous-code","value":"Error.not_found","valid":false}
+{"name":"parley-vous-code: hyphen","format":"parley-vous-code","value":"a-b.c","valid":false}
+{"name":"parley-vous-code: space","format":"parley-vous-code","value":"a. b","valid":false}
+{"name":"parley-vous-code: non-ASCII","format":"parley-vous-code","value":"é.b","valid":false}
+{"name":"parley-vous-code: non-ASCII digit","format":"parley-vous-code","value":"a.١","valid":false}
+{"name":"parley-vous-code: trailing newline","format":"parley-vous-code","value":"a.b\n","valid":false}
+{"name":"parley-vous-code: slash","format":"parley-vous-code","value":"a/b.c","valid":false}
+{"name":"parley-vous-code: colon","format":"parley-vous-code","value":"a:b.c","valid":false}
+{"name":"parley-vous-startup-code: holds startup.failed","format":"parley-vous-startup-code","value":"startup.failed","valid":true}
+{"name":"parley-vous-startup-code: holds startup.a.b","format":"parley-vous-startup-code","value":"startup.a.b","valid":true}
+{"name":"parley-vous-startup-code: holds startup.0","format":"parley-vous-startup-code","value":"startup.0","valid":true}
+{"name":"parley-vous-startup-code: holds startup._","format":"parley-vous-startup-code","value":"startup._","valid":true}
+{"name":"parley-vous-startup-code: empty","format":"parley-vous-startup-code","value":"","valid":false}
+{"name":"parley-vous-startup-code: one segment","format":"parley-vous-startup-code","value":"startup","valid":false}
+{"name":"parley-vous-startup-code: trailing dot","format":"parley-vous-startup-code","value":"startup.","valid":false}
+{"name":"parley-vous-startup-code: other first segment","format":"parley-vous-startup-code","value":"error.failed","valid":false}
+{"name":"parley-vous-startup-code: prefix only","format":"parley-vous-startup-code","value":"startups.failed","valid":false}
+{"name":"parley-vous-startup-code: uppercase","format":"parley-vous-startup-code","value":"Startup.failed","valid":false}
+{"name":"parley-vous-startup-code: empty segment","format":"parley-vous-startup-code","value":"startup..a","valid":false}
+{"name":"parley-vous-startup-code: leading dot","format":"parley-vous-startup-code","value":".startup.a","valid":false}
+{"name":"parley-vous-startup-code: a code, not a startup code","format":"parley-vous-startup-code","value":"a.startup","valid":false}
+{"name":"parley-vous-startup-code: non-ASCII","format":"parley-vous-startup-code","value":"startup.é","valid":false}
+{"name":"parley-vous-semver: holds 0.0.0","format":"parley-vous-semver","value":"0.0.0","valid":true}
+{"name":"parley-vous-semver: holds 1.2.3","format":"parley-vous-semver","value":"1.2.3","valid":true}
+{"name":"parley-vous-semver: holds 10.20.30","format":"parley-vous-semver","value":"10.20.30","valid":true}
+{"name":"parley-vous-semver: holds 0.3.0","format":"parley-vous-semver","value":"0.3.0","valid":true}
+{"name":"parley-vous-semver: holds 1.0.100","format":"parley-vous-semver","value":"1.0.100","valid":true}
+{"name":"parley-vous-semver: holds 123456789012345678901234567890.0.0","format":"parley-vous-semver","value":"123456789012345678901234567890.0.0","valid":true}
+{"name":"parley-vous-semver: empty","format":"parley-vous-semver","value":"","valid":false}
+{"name":"parley-vous-semver: two segments","format":"parley-vous-semver","value":"1.2","valid":false}
+{"name":"parley-vous-semver: four segments","format":"parley-vous-semver","value":"1.2.3.4","valid":false}
+{"name":"parley-vous-semver: leading zero in major","format":"parley-vous-semver","value":"01.2.3","valid":false}
+{"name":"parley-vous-semver: leading zero in minor","format":"parley-vous-semver","value":"1.02.3","valid":false}
+{"name":"parley-vous-semver: leading zero in patch","format":"parley-vous-semver","value":"1.2.03","valid":false}
+{"name":"parley-vous-semver: double zero","format":"parley-vous-semver","value":"00.0.0","valid":false}
+{"name":"parley-vous-semver: prerelease","format":"parley-vous-semver","value":"1.2.3-rc.1","valid":false}
+{"name":"parley-vous-semver: build metadata","format":"parley-vous-semver","value":"1.2.3+b","valid":false}
+{"name":"parley-vous-semver: leading v","format":"parley-vous-semver","value":"v1.2.3","valid":false}
+{"name":"parley-vous-semver: sign","format":"parley-vous-semver","value":"+1.2.3","valid":false}
+{"name":"parley-vous-semver: negative","format":"parley-vous-semver","value":"-1.2.3","valid":false}
+{"name":"parley-vous-semver: empty segment","format":"parley-vous-semver","value":"1..3","valid":false}
+{"name":"parley-vous-semver: leading dot","format":"parley-vous-semver","value":".1.2.3","valid":false}
+{"name":"parley-vous-semver: trailing dot","format":"parley-vous-semver","value":"1.2.3.","valid":false}
+{"name":"parley-vous-semver: letter","format":"parley-vous-semver","value":"1.2.x","valid":false}
+{"name":"parley-vous-semver: space","format":"parley-vous-semver","value":"1.2. 3","valid":false}
+{"name":"parley-vous-semver: trailing newline","format":"parley-vous-semver","value":"1.2.3\n","valid":false}
+{"name":"parley-vous-semver: non-ASCII digit","format":"parley-vous-semver","value":"1.2.٣","valid":false}
+{"name":"parley-vous-semver: fullwidth digit","format":"parley-vous-semver","value":"1.2.３","valid":false}
+{"name":"parley-vous-absolute-path: holds '/'","format":"parley-vous-absolute-path","value":"/","valid":true}
+{"name":"parley-vous-absolute-path: holds '/a'","format":"parley-vous-absolute-path","value":"/a","valid":true}
+{"name":"parley-vous-absolute-path: holds '/a/b'","format":"parley-vous-absolute-path","value":"/a/b","valid":true}
+{"name":"parley-vous-absolute-path: holds '//'","format":"parley-vous-absolute-path","value":"//","valid":true}
+{"name":"parley-vous-absolute-path: holds '/a/'","format":"parley-vous-absolute-path","value":"/a/","valid":true}
+{"name":"parley-vous-absolute-path: holds '/..'","format":"parley-vous-absolute-path","value":"/..","valid":true}
+{"name":"parley-vous-absolute-path: holds '/é'","format":"parley-vous-absolute-path","value":"/é","valid":true}
+{"name":"parley-vous-absolute-path: holds '/ a'","format":"parley-vous-absolute-path","value":"/ a","valid":true}
+{"name":"parley-vous-absolute-path: empty","format":"parley-vous-absolute-path","value":"","valid":false}
+{"name":"parley-vous-absolute-path: relative","format":"parley-vous-absolute-path","value":"a/b","valid":false}
+{"name":"parley-vous-absolute-path: dot","format":"parley-vous-absolute-path","value":"./a","valid":false}
+{"name":"parley-vous-absolute-path: dot dot","format":"parley-vous-absolute-path","value":"../a","valid":false}
+{"name":"parley-vous-absolute-path: leading space","format":"parley-vous-absolute-path","value":" /a","valid":false}
+{"name":"parley-vous-absolute-path: tilde","format":"parley-vous-absolute-path","value":"~/a","valid":false}
+{"name":"parley-vous-absolute-path: backslash","format":"parley-vous-absolute-path","value":"\\a","valid":false}
+{"name":"parley-vous-absolute-path: drive letter","format":"parley-vous-absolute-path","value":"C:\\a","valid":false}
+{"name":"parley-vous-absolute-path: file URL","format":"parley-vous-absolute-path","value":"file:///a","valid":false}
+{"name":"parley-vous-absolute-path: non-ASCII first","format":"parley-vous-absolute-path","value":"é/a","valid":false}
+{"name":"parley-vous-relative-path: holds 'a'","format":"parley-vous-relative-path","value":"a","valid":true}
+{"name":"parley-vous-relative-path: holds 'a/b'","format":"parley-vous-relative-path","value":"a/b","valid":true}
+{"name":"parley-vous-relative-path: holds '01JD3KQ8Z6V9X2M4N7P1R3T5W8/7.json'","format":"parley-vous-relative-path","value":"01JD3KQ8Z6V9X2M4N7P1R3T5W8/7.json","valid":true}
+{"name":"parley-vous-relative-path: holds 'a/.hidden'","format":"parley-vous-relative-path","value":"a/.hidden","valid":true}
+{"name":"parley-vous-relative-path: holds 'a/..b'","format":"parley-vous-relative-path","value":"a/..b","valid":true}
+{"name":"parley-vous-relative-path: holds 'a/b..'","format":"parley-vous-relative-path","value":"a/b..","valid":true}
+{"name":"parley-vous-relative-path: holds '...'","format":"parley-vous-relative-path","value":"...","valid":true}
+{"name":"parley-vous-relative-path: holds 'a b/c'","format":"parley-vous-relative-path","value":"a b/c","valid":true}
+{"name":"parley-vous-relative-path: holds 'é/è.json'","format":"parley-vous-relative-path","value":"é/è.json","valid":true}
+{"name":"parley-vous-relative-path: holds '日本/a'","format":"parley-vous-relative-path","value":"日本/a","valid":true}
+{"name":"parley-vous-relative-path: holds 'a\\\\b'","format":"parley-vous-relative-path","value":"a\\b","valid":true}
+{"name":"parley-vous-relative-path: holds 'a/b/c/d/e.json'","format":"parley-vous-relative-path","value":"a/b/c/d/e.json","valid":true}
+{"name":"parley-vous-relative-path: empty","format":"parley-vous-relative-path","value":"","valid":false}
+{"name":"parley-vous-relative-path: absolute","format":"parley-vous-relative-path","value":"/a","valid":false}
+{"name":"parley-vous-relative-path: only a slash","format":"parley-vous-relative-path","value":"/","valid":false}
+{"name":"parley-vous-relative-path: dot","format":"parley-vous-relative-path","value":".","valid":false}
+{"name":"parley-vous-relative-path: dot dot","format":"parley-vous-relative-path","value":"..","valid":false}
+{"name":"parley-vous-relative-path: leading dot dot","format":"parley-vous-relative-path","value":"../a","valid":false}
+{"name":"parley-vous-relative-path: dot dot in the middle","format":"parley-vous-relative-path","value":"a/../b","valid":false}
+{"name":"parley-vous-relative-path: trailing dot dot","format":"parley-vous-relative-path","value":"a/..","valid":false}
+{"name":"parley-vous-relative-path: leading dot segment","format":"parley-vous-relative-path","value":"./a","valid":false}
+{"name":"parley-vous-relative-path: dot segment in the middle","format":"parley-vous-relative-path","value":"a/./b","valid":false}
+{"name":"parley-vous-relative-path: trailing dot segment","format":"parley-vous-relative-path","value":"a/.","valid":false}
+{"name":"parley-vous-relative-path: empty segment","format":"parley-vous-relative-path","value":"a//b","valid":false}
+{"name":"parley-vous-relative-path: trailing slash","format":"parley-vous-relative-path","value":"a/","valid":false}
+{"name":"parley-vous-relative-path: two slashes first","format":"parley-vous-relative-path","value":"//a","valid":false}
+{"name":"parley-vous-relative-path: newline in a segment","format":"parley-vous-relative-path","value":"a\nb","valid":false}
+{"name":"parley-vous-relative-path: trailing newline","format":"parley-vous-relative-path","value":"a/b\n","valid":false}
+{"name":"parley-vous-relative-path: carriage return","format":"parley-vous-relative-path","value":"a\rb","valid":false}
+{"name":"parley-vous-relative-path: NUL","format":"parley-vous-relative-path","value":"a\u0000b","valid":false}
+{"name":"parley-vous-relative-path: tab","format":"parley-vous-relative-path","value":"a\tb","valid":false}
+{"name":"parley-vous-relative-path: unit separator","format":"parley-vous-relative-path","value":"a\u001fb","valid":false}
+{"name":"json-pointer: holds ''","format":"json-pointer","value":"","valid":true}
+{"name":"json-pointer: holds '/'","format":"json-pointer","value":"/","valid":true}
+{"name":"json-pointer: holds '/a'","format":"json-pointer","value":"/a","valid":true}
+{"name":"json-pointer: holds '/a/b'","format":"json-pointer","value":"/a/b","valid":true}
+{"name":"json-pointer: holds '//'","format":"json-pointer","value":"//","valid":true}
+{"name":"json-pointer: holds '/a/'","format":"json-pointer","value":"/a/","valid":true}
+{"name":"json-pointer: holds '/~0'","format":"json-pointer","value":"/~0","valid":true}
+{"name":"json-pointer: holds '/~1'","format":"json-pointer","value":"/~1","valid":true}
+{"name":"json-pointer: holds '/a~0b/c~1d'","format":"json-pointer","value":"/a~0b/c~1d","valid":true}
+{"name":"json-pointer: holds '/~01'","format":"json-pointer","value":"/~01","valid":true}
+{"name":"json-pointer: holds '/~10'","format":"json-pointer","value":"/~10","valid":true}
+{"name":"json-pointer: holds '/0'","format":"json-pointer","value":"/0","valid":true}
+{"name":"json-pointer: holds '/é'","format":"json-pointer","value":"/é","valid":true}
+{"name":"json-pointer: holds '/ '","format":"json-pointer","value":"/ ","valid":true}
+{"name":"json-pointer: holds '/%41'","format":"json-pointer","value":"/%41","valid":true}
+{"name":"json-pointer: holds '/a/b/c/d'","format":"json-pointer","value":"/a/b/c/d","valid":true}
+{"name":"json-pointer: no leading slash","format":"json-pointer","value":"a","valid":false}
+{"name":"json-pointer: no leading slash, nested","format":"json-pointer","value":"a/b","valid":false}
+{"name":"json-pointer: fragment form","format":"json-pointer","value":"#/a","valid":false}
+{"name":"json-pointer: lone tilde","format":"json-pointer","value":"/~","valid":false}
+{"name":"json-pointer: tilde at the end","format":"json-pointer","value":"/a~","valid":false}
+{"name":"json-pointer: tilde then 2","format":"json-pointer","value":"/~2","valid":false}
+{"name":"json-pointer: tilde then letter","format":"json-pointer","value":"/~a","valid":false}
+{"name":"json-pointer: tilde then slash","format":"json-pointer","value":"/~/a","valid":false}
+{"name":"json-pointer: tilde in a later token","format":"json-pointer","value":"/a/~","valid":false}
+{"name":"json-pointer: leading space","format":"json-pointer","value":" /a","valid":false}
+{"name":"json-pointer: dot","format":"json-pointer","value":".","valid":false}
+{"name":"json-pointer: relative pointer","format":"json-pointer","value":"0/a","valid":false}

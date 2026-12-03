@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## Unreleased
 
+### Added
+
+- A test that the format names the generator accepts (`vocab::FORMAT_NAMES`) equal the `format` names in Parley-vous's `conformance/formats/cases.jsonl` (#31), so a format added or removed in Parley-vous, or in the generator alone, fails and names each name only one side has. `tests/format_names.rs` compares them with a copy pinned in `tests/fixtures/parley-vous/conformance/formats/` (`PROVENANCE.md` has the commit and digest) and, when `PARLEY_VOUS_DIR` names a Parley-vous checkout, with its file (`PARLEY_VOUS_REQUIRE_CHECKOUT=1` makes a missing checkout a failure). The e2e check sets both for the Parley-vous commit it builds.
+
 ### Fixed
 
 - A format name outside Parley-vous's seven is refused on every object, including one no message reaches; it was checked only when a field was lowered into the catalog (#29). The README's bundle walkthrough now says to register the seven formats, or create Ajv with `validateFormats: false`, before `addSchema` and `getSchema`, since default `Ajv2020` refuses to compile a message that names an unregistered format. The test of rule literals on a formatted field now uses literals outside the format, for `equals` and for `set`, and checks that each reaches its place in the schema.
