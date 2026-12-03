@@ -10,7 +10,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "usage:\n  wesley-parley-vous json-schema --out <dir> [--bundle <file>] [--ir <file>]\n                                                            write <id>.schema.json for every message, and\n                                                            with --bundle one 2020-12 document embedding them all\n  wesley-parley-vous typescript --out <file> [--ir <file>]   write the message types as one TypeScript module\n  wesley-parley-vous rust --out <file> [--ir <file>]         write the message types as one Rust module\n  wesley-parley-vous versions --released <dir> [--ir <file>] check every message version against the released snapshots\n  wesley-parley-vous model [--ir <file>]                     print the interpreted model as JSON\n\nThe IR is Wesley's (`wesley schema lower --json`), read from --ir or stdin.";
+const USAGE: &str = "usage:\n  wesley-parley-vous json-schema --out <dir> [--bundle <file>] [--ir <file>]\n                                                            write <id>.schema.json for every message, and\n                                                            with --bundle one 2020-12 document embedding them all\n  wesley-parley-vous typescript --out <file> [--ir <file>]   write the message types as one TypeScript module\n  wesley-parley-vous bindings --out <file> --types <module> [--ir <file>]\n                                                            write each tool message's emits entry, emit function and\n                                                            reader, importing the types from <module> (the typescript output)\n  wesley-parley-vous rust --out <file> [--ir <file>]         write the message types as one Rust module\n  wesley-parley-vous versions --released <dir> [--ir <file>] check every message version against the released snapshots\n  wesley-parley-vous model [--ir <file>]                     print the interpreted model as JSON\n\nThe IR is Wesley's (`wesley schema lower --json`), read from --ir or stdin.";
 
 /// Where `path` leads: the path itself when it exists (following every symbolic link, the last
 /// included), otherwise its longest existing ancestor resolved and the rest appended, `..` and `.`
@@ -81,6 +81,10 @@ enum Command {
     TypeScript {
         out: PathBuf,
     },
+    Bindings {
+        out: PathBuf,
+        types: String,
+    },
     Rust {
         out: PathBuf,
     },
@@ -92,7 +96,7 @@ enum Command {
 
 fn parse(mut args: impl Iterator<Item = String>) -> Result<(Command, Option<PathBuf>), String> {
     let command = args.next();
-    let (mut out, mut ir, mut released, mut bundle) = (None, None, None, None);
+    let (mut out, mut ir, mut released, mut bundle, mut types) = (None, None, None, None, None);
     while let Some(flag) = args.next() {
         let mut value = || args.next().ok_or_else(|| format!("{flag} needs a value"));
         match flag.as_str() {
@@ -100,6 +104,7 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<(Command, Option<Path
             "--ir" => ir = Some(PathBuf::from(value()?)),
             "--released" => released = Some(PathBuf::from(value()?)),
             "--bundle" => bundle = Some(PathBuf::from(value()?)),
+            "--types" => types = Some(value()?),
             other => return Err(format!("unknown option {other}")),
         }
     }
@@ -110,6 +115,10 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<(Command, Option<Path
         },
         Some("typescript") => Command::TypeScript {
             out: out.ok_or("--out is required")?,
+        },
+        Some("bindings") => Command::Bindings {
+            out: out.ok_or("--out is required")?,
+            types: types.take().ok_or("--types is required")?,
         },
         Some("rust") => Command::Rust {
             out: out.ok_or("--out is required")?,
@@ -122,6 +131,9 @@ fn parse(mut args: impl Iterator<Item = String>) -> Result<(Command, Option<Path
         Some("--help" | "-h") | None => return Err(String::new()),
         Some(other) => return Err(format!("unknown command {other}")),
     };
+    if types.is_some() {
+        return Err("--types belongs to bindings".into());
+    }
     if bundle.is_some() {
         return Err("--bundle belongs to json-schema".into());
     }
@@ -165,6 +177,11 @@ fn run(command: &Command, ir: Option<&PathBuf>) -> Result<(), String> {
         Command::TypeScript { out } => {
             let module =
                 wesley_parley_vous::typescript::render(&catalog).map_err(|e| e.to_string())?;
+            std::fs::write(out, module).map_err(|e| format!("{}: {e}", out.display()))?;
+        }
+        Command::Bindings { out, types } => {
+            let module =
+                wesley_parley_vous::bindings::render(&catalog, types).map_err(|e| e.to_string())?;
             std::fs::write(out, module).map_err(|e| format!("{}: {e}", out.display()))?;
         }
         Command::Rust { out } => {

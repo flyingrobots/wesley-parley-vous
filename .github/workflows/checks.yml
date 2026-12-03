@@ -23,9 +23,28 @@ jobs:
         with:
           node-version: 22
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+      # The bindings tests (crates/wesley-parley-vous/tests/bindings.rs) type-check the generated
+      # TypeScript against, and run it through, Parley-vous's public parley-vous/write and
+      # parley-vous/read at this commit; the test fails if the checkout is at another one.
+      - name: Check out Parley-vous at the commit the bindings are pinned to
+        uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+        with:
+          repository: flyingrobots/parley-vous
+          ref: e5813c23e1cc8263f7f99fac75576b79b330772a
+          path: parley-vous
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
+      - name: Install Parley-vous's dependencies
+        working-directory: parley-vous
+        run: bun install --frozen-lockfile
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --all-targets --locked
+        env:
+          PARLEY_VOUS_DIR: ${{ github.workspace }}/parley-vous
+          PARLEY_VOUS_REQUIRE_CHECKOUT: "1"
       - run: scripts/check-package.sh
 
   python:

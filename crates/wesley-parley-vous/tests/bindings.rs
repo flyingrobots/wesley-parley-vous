@@ -1,0 +1,319 @@
+//! The TypeScript bindings of a tool's messages (flyingrobots/wesley-parley-vous#1): the `emits`
+//! entry, a typed emit function and a typed reader for each message, generated against the public
+//! surface of Parley-vous's `parley-vous/write` and `parley-vous/read`.
+//!
+//! The type checks and the run need a Parley-vous checkout at the commit `PARLEY_VOUS_COMMIT`
+//! names, in `PARLEY_VOUS_DIR`, with its dependencies installed (`bun install`). Without it they
+//! skip, unless `PARLEY_VOUS_REQUIRE_CHECKOUT` is set, which the `checks` workflow does. The release
+//! gate and the end-to-end image set neither, and skip them.
+
+#[allow(dead_code)] // not every test file uses every helper
+mod support;
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use wesley_parley_vous::{bindings, catalog, typescript};
+
+/// The Parley-vous commit whose public API the checks run against.
+const PARLEY_VOUS_COMMIT: &str = "e5813c23e1cc8263f7f99fac75576b79b330772a";
+
+fn manifest() -> &'static Path {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+}
+
+fn catalog_of(fixture: &str) -> wesley_parley_vous::model::Catalog {
+    let sdl =
+        std::fs::read_to_string(manifest().join("tests/fixtures/tool").join(fixture)).expect("sdl");
+    let ir = wesley_core::lower_schema_sdl(&sdl).expect("lowers");
+    catalog(&ir).expect("valid")
+}
+
+fn bindings_of(fixture: &str) -> String {
+    bindings::render(&catalog_of(fixture), "./messages.generated").expect("renders")
+}
+
+fn types_of(fixture: &str) -> String {
+    typescript::render(&catalog_of(fixture)).expect("renders")
+}
+
+fn golden(dir: &str, name: &str, printed: &str) {
+    let path = manifest()
+        .join("tests/golden/bindings")
+        .join(dir)
+        .join(name);
+    if std::env::var_os("WESLEY_UPDATE_GOLDEN").is_some() {
+        std::fs::write(&path, printed).expect("golden written");
+    }
+    assert_eq!(
+        printed,
+        std::fs::read_to_string(&path).expect("golden"),
+        "{}",
+        path.display()
+    );
+}
+
+#[test]
+fn the_modules_match_their_goldens() {
+    for (fixture, dir) in [("count.graphql", "count"), ("wide.graphql", "wide")] {
+        golden(dir, "messages.generated.ts", &types_of(fixture));
+        golden(dir, "bindings.generated.ts", &bindings_of(fixture));
+    }
+}
+
+#[test]
+fn rendering_is_deterministic() {
+    assert_eq!(bindings_of("wide.graphql"), bindings_of("wide.graphql"));
+}
+
+#[test]
+fn the_count_module_has_the_three_things_for_the_message() {
+    let ts = bindings_of("count.graphql");
+    for needle in [
+        "import type { EmittedType, Run } from \"parley-vous/write\";",
+        "import { schemaRef, type SchemaRef } from \"parley-vous/read\";",
+        "import type { CountResult } from \"./messages.generated\";",
+        "export const countResultSchema: Record<string, unknown> = {",
+        "export const countResultEmits: EmittedType = {",
+        "export function emitCountResult(run: Run, fields: CountResultFields): number {",
+        "return run.result({",
+        "export function readCountResult(line: unknown): Read<CountResult> {",
+    ] {
+        assert!(ts.contains(needle), "missing {needle:?} in\n{ts}");
+    }
+}
+
+#[test]
+fn a_protocol_message_has_a_reader_and_no_emit_function() {
+    let ts = bindings_of("wide.graphql");
+    assert!(ts.contains("export function readWarned("), "{ts}");
+    assert!(!ts.contains("emitWarned"), "{ts}");
+    assert!(!ts.contains("warnedEmits"), "{ts}");
+    assert!(
+        ts.contains("export function emitDone(run: Run): number {"),
+        "{ts}"
+    );
+}
+
+#[test]
+fn a_specifier_with_a_quote_is_quoted_by_the_printer() {
+    let ts = bindings::render(&catalog_of("count.graphql"), "./a\"b").expect("renders");
+    assert!(ts.contains("from './a\"b';"), "{ts}");
+}
+
+#[test]
+fn two_names_that_collide_are_refused() {
+    let sdl = r#"
+type SchemaRef @parley_vous_closed { id: String! version: String! }
+type Read @parley_vous_message(id: "x.read", version: "1.0.0", title: "x read") @parley_vous_open {
+  event: String! @parley_vous_const(string: "result")
+  _schema: SchemaRef! @parley_vous_message_ref
+}
+"#;
+    let ir = wesley_core::lower_schema_sdl(sdl).expect("lowers");
+    let err = bindings::render(&catalog(&ir).expect("valid"), "./m").expect_err("refused");
+    assert!(err.to_string().contains("Read"), "{err}");
+}
+
+// ---- the real package ----------------------------------------------------------------------
+
+/// The one TypeScript every run uses.
+const TYPESCRIPT: &str = "typescript@5.9.3";
+
+static NPX: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// The checkout, or `None` off CI when none is named.
+fn checkout() -> Option<PathBuf> {
+    match std::env::var_os("PARLEY_VOUS_DIR") {
+        Some(dir) => {
+            let dir = PathBuf::from(dir);
+            let head = Command::new("git")
+                .args(["-C"])
+                .arg(&dir)
+                .args(["rev-parse", "HEAD"])
+                .output()
+                .expect("git runs");
+            let head = String::from_utf8_lossy(&head.stdout).trim().to_owned();
+            assert_eq!(
+                head, PARLEY_VOUS_COMMIT,
+                "PARLEY_VOUS_DIR is at {head}, not at the pinned commit {PARLEY_VOUS_COMMIT}"
+            );
+            assert!(
+                dir.join("node_modules").is_dir(),
+                "run `bun install` in {}",
+                dir.display()
+            );
+            Some(dir)
+        }
+        None => {
+            assert!(
+                std::env::var_os("PARLEY_VOUS_REQUIRE_CHECKOUT").is_none(),
+                "PARLEY_VOUS_REQUIRE_CHECKOUT is set, so the bindings must be checked against Parley-vous at {PARLEY_VOUS_COMMIT}: set PARLEY_VOUS_DIR"
+            );
+            eprintln!("skipping: PARLEY_VOUS_DIR names no Parley-vous checkout");
+            None
+        }
+    }
+}
+
+/// A directory that mirrors the goldens (`count/`, `wide/`), the type tests (`pass/`, `fail/`)
+/// and the scripts of the run (in `count/`), with a tsconfig that resolves `parley-vous/write` and
+/// `parley-vous/read` to the checkout's public entries.
+fn workspace() -> support::TempTree {
+    let work = support::fresh_dir("bindings");
+    let tests = manifest().join("tests/typescript/bindings");
+    for (dir, from) in [("count", "count"), ("wide", "wide")] {
+        std::fs::create_dir_all(work.join(dir)).expect("dir");
+        for name in ["messages.generated.ts", "bindings.generated.ts"] {
+            std::fs::copy(
+                manifest()
+                    .join("tests/golden/bindings")
+                    .join(from)
+                    .join(name),
+                work.join(dir).join(name),
+            )
+            .expect("copy golden");
+        }
+    }
+    for (sub, into) in [("pass", "pass"), ("fail", "fail"), ("run", "count")] {
+        std::fs::create_dir_all(work.join(into)).expect("dir");
+        for entry in std::fs::read_dir(tests.join(sub)).expect("dir") {
+            let path = entry.expect("entry").path();
+            std::fs::copy(&path, work.join(into).join(path.file_name().expect("name")))
+                .expect("copy");
+        }
+    }
+    work
+}
+
+/// Type-checks `files` of `work` under `--strict` against the checkout's public entries.
+fn tsc(checkout: &Path, work: &Path, files: &[&str]) -> std::process::Output {
+    let _one_at_a_time = NPX
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    let package = checkout.join("packages/parley-vous/src");
+    let config = serde_json::json!({
+        "compilerOptions": {
+            "target": "ES2022", "module": "ESNext", "moduleResolution": "bundler",
+            "allowImportingTsExtensions": true, "noEmit": true, "strict": true,
+            "noUncheckedIndexedAccess": true, "skipLibCheck": true,
+            "typeRoots": [checkout.join("node_modules/@types"), checkout.join("node_modules")],
+            "types": ["bun-types"],
+            "baseUrl": ".",
+            "paths": {
+                "parley-vous/write": [package.join("write/index.ts")],
+                "parley-vous/read": [package.join("read/index.ts")]
+            }
+        },
+        "files": files,
+    });
+    std::fs::write(work.join("tsconfig.json"), config.to_string()).expect("tsconfig");
+    Command::new("npx")
+        .current_dir(work)
+        .args(["--yes", "-p", TYPESCRIPT, "tsc", "-p", "tsconfig.json"])
+        .output()
+        .expect("tsc runs")
+}
+
+#[test]
+fn the_goldens_and_their_valid_uses_type_check_under_strict() {
+    let Some(checkout) = checkout() else { return };
+    let work = workspace();
+    let o = tsc(
+        &checkout,
+        &work,
+        &[
+            "count/messages.generated.ts",
+            "count/bindings.generated.ts",
+            "count/run_count.ts",
+            "count/accept.ts",
+            "wide/messages.generated.ts",
+            "wide/bindings.generated.ts",
+            "pass/count.ts",
+            "pass/wide.ts",
+        ],
+    );
+    assert!(
+        o.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&o.stdout),
+        String::from_utf8_lossy(&o.stderr)
+    );
+}
+
+#[test]
+fn each_invalid_use_is_a_type_error() {
+    let Some(checkout) = checkout() else { return };
+    let work = workspace();
+    for (fixture, code) in [
+        ("missing_required.ts", "TS2345"),
+        ("wrong_type.ts", "TS2322"),
+        ("envelope_given.ts", "TS2353"),
+        ("no_emit_for_protocol.ts", "TS2305"),
+    ] {
+        let file = format!("fail/{fixture}");
+        let o = tsc(&checkout, &work, &[&file]);
+        let out = String::from_utf8_lossy(&o.stdout);
+        assert!(
+            !o.status.success() && out.contains(code),
+            "{fixture}: expected {code}, got:\n{out}"
+        );
+        // Only the fixture's own error: the generated modules are clean.
+        assert!(
+            !out.contains("generated.ts("),
+            "{fixture}: an error inside a generated module:\n{out}"
+        );
+    }
+}
+
+#[test]
+fn a_line_the_emit_function_writes_is_accepted_by_parley_vous() {
+    let Some(checkout) = checkout() else { return };
+    let work = workspace();
+    let config = serde_json::json!({
+        "compilerOptions": {
+            "baseUrl": ".",
+            "paths": {
+                "parley-vous/write": [checkout.join("packages/parley-vous/src/write/index.ts")],
+                "parley-vous/read": [checkout.join("packages/parley-vous/src/read/index.ts")]
+            }
+        }
+    });
+    std::fs::write(work.join("tsconfig.json"), config.to_string()).expect("tsconfig");
+    let state = support::fresh_dir("bindings-state");
+    let cwd = support::fresh_dir("bindings-cwd");
+    std::fs::write(cwd.join("a.txt"), "a").expect("file");
+    std::fs::write(cwd.join("b.txt"), "b").expect("file");
+    let ran = Command::new("bun")
+        .arg(work.join("count/run_count.ts"))
+        .current_dir(&*cwd)
+        .env("XDG_STATE_HOME", &*state)
+        .output()
+        .expect("bun runs");
+    assert!(
+        ran.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&ran.stdout),
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    let stdout = work.join("stdout.jsonl");
+    std::fs::write(&stdout, &ran.stdout).expect("stdout");
+    let accepted = Command::new("bun")
+        .arg(work.join("count/accept.ts"))
+        .arg(&stdout)
+        .current_dir(&*work)
+        .env("PARLEY_VOUS_DIR", &checkout)
+        .output()
+        .expect("bun runs");
+    let report = String::from_utf8_lossy(&accepted.stdout);
+    assert!(
+        accepted.status.success(),
+        "{report}{}",
+        String::from_utf8_lossy(&accepted.stderr)
+    );
+    assert!(
+        report.contains("\"line\":{\"event\":\"result\""),
+        "{report}"
+    );
+    assert!(report.contains("\"files\":2"), "{report}");
+}

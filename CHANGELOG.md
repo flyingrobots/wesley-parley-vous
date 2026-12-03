@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## Unreleased
 
+### Added
+
+- Typed TypeScript bindings for a tool's messages (flyingrobots/wesley-parley-vous#1): `bindings::render` and `wesley-parley-vous bindings --out FILE --types MODULE`. For each tool-owned message, the schema constant and the `emits` entry for `defineTool`, and a typed emit function that fills `event` and calls `run.result` with the message's identity; for every message, a typed reader that checks the `_schema` pair and the `event` and returns the typed value or a typed refusal (it does not validate the body). Written against the public `parley-vous/write` and `parley-vous/read` only, built as an swc syntax tree and printed by swc. Goldens for the `count` tool and a wider fixture, checked by `tsc --strict`; type tests for a missing field, a wrong type and an envelope field; and a test that runs the generated `count` module through the real `parley-vous/write` and has Parley-vous's doctor, `checkRecord` and the reader accept the line, at the Parley-vous commit `e5813c2` (the `checks` workflow checks it out; locally `PARLEY_VOUS_DIR`). Rust and Python bindings are follow-ups. New direct dependencies, the swc crates `wesley-typescript-syntax` already pins: `swc_atoms`, `swc_common`, `swc_ecma_ast`, `swc_ecma_codegen`.
+
 ## [0.1.0-alpha.2] - 2026-12-02
 
 The second pre-release: the crate `wesley-parley-vous` 0.1.0-alpha.2 to crates.io and the Python distribution `wesley-parley-vous` 0.1.0a2 to PyPI, from one annotated tag, `v0.1.0-alpha.2` ([RELEASING.md](RELEASING.md)). **It breaks a `std` consumer of the generated Rust module, which now needs `extern crate alloc;` at its crate root, and it refuses lines that the module read before: an explicit `null` where the schema forbids it.** The generated Rust module's other changes are escaped doc comments and a `no_std` build; the fixtures follow Parley-vous at `d482a36`.

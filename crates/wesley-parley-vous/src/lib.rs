@@ -7,6 +7,7 @@
 
 #![deny(missing_docs)]
 
+pub mod bindings;
 mod exact;
 pub mod json_schema;
 pub mod model;

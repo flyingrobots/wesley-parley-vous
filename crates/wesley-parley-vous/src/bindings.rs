@@ -1,0 +1,858 @@
+//! A tool's message bindings in TypeScript (flyingrobots/wesley-parley-vous#1), rendered from the
+//! [`model`](crate::model) as an swc syntax tree and printed by swc's code generator.
+//!
+//! They are written against the public surface of Parley-vous's `parley-vous/write` and
+//! `parley-vous/read`, never its internals, so they survive the package becoming a thin API over
+//! the Rust core. For each message (types come from the module [`typescript::render`] writes):
+//!
+//! - a tool-owned message (its id is outside `parley-vous.`) gets `<name>Schema`, its JSON Schema as
+//!   an object, and `<name>Emits`, the `EmittedType` for `defineTool`'s `emits`, so the id, the
+//!   version and the schema are written once, in the SDL;
+//! - a tool-owned message gets `emit<Name>(run, fields)`: the fields are the message's own, without
+//!   the envelope the writer fills (`t`, `seq`, `run`, `_schema`) and the constants the function
+//!   fills (`event`), and it calls `run.result` with the message's identity;
+//! - every message gets `read<Name>(line)`: the `_schema` pair and the `event` are checked, and the
+//!   result is the typed message or a typed refusal. The body of the line is not validated: the
+//!   reader says which message a line claims to be, not that it is a valid one.
+//!
+//! [`typescript::render`]: crate::typescript::render
+
+use std::collections::BTreeSet;
+
+use swc_atoms::{Atom, Wtf8Atom};
+use swc_common::comments::{Comment, CommentKind, Comments, SingleThreadedComments};
+use swc_common::sync::Lrc;
+use swc_common::{BytePos, SourceMap, Span, SyntaxContext, DUMMY_SP};
+use swc_ecma_ast as ast;
+use swc_ecma_codegen::text_writer::JsWriter;
+use swc_ecma_codegen::{Config, Emitter};
+
+use crate::json_schema;
+use crate::model::{Catalog, Field, Message, Value};
+use crate::Error;
+
+/// A message id with this prefix is the protocol's: the writer owns its lines.
+const PROTOCOL_PREFIX: &str = "parley-vous.";
+
+/// Fields every line carries and the writer fills, so no emit function takes them.
+const WRITER_OWNED: [&str; 3] = ["t", "seq", "run"];
+
+/// Renders the module. `types_module` is the specifier the message types are imported from, the
+/// module [`typescript::render`](crate::typescript::render) wrote.
+///
+/// # Errors
+///
+/// [`Error::Render`] when two generated names collide, a name is not a TypeScript identifier, or a
+/// schema holds a number TypeScript cannot hold exactly.
+pub fn render(catalog: &Catalog, types_module: &str) -> Result<String, Error> {
+    let plans = catalog
+        .messages
+        .iter()
+        .map(|m| Plan::new(catalog, m))
+        .collect::<Result<Vec<_>, _>>()?;
+    if plans.is_empty() {
+        return Ok(String::new());
+    }
+    check_names(&plans)?;
+    let any_emit = plans.iter().any(|p| p.tool_owned);
+
+    let mut items = Vec::new();
+    items.push(import(
+        "parley-vous/read",
+        false,
+        &[("schemaRef", false), ("SchemaRef", true)],
+    ));
+    if any_emit {
+        items.push(import(
+            "parley-vous/write",
+            true,
+            &[("EmittedType", false), ("Run", false)],
+        ));
+    }
+    let types: Vec<(&str, bool)> = plans.iter().map(|p| (p.name.as_str(), false)).collect();
+    items.push(import(types_module, true, &types));
+
+    items.push(export_type("ReadRefusal", None, refusal_type()));
+    items.push(export_type(
+        "Read",
+        Some("T"),
+        union(vec![
+            object_type(&[("ok", lit_bool(true)), ("value", type_ref("T", vec![]))]),
+            object_type(&[
+                ("ok", lit_bool(false)),
+                ("refusal", type_ref("ReadRefusal", vec![])),
+            ]),
+        ]),
+    ));
+
+    for (plan, message) in plans.iter().zip(&catalog.messages) {
+        if plan.tool_owned {
+            let document = json_schema::documents(catalog)
+                .into_iter()
+                .find(|d| d.id == plan.id)
+                .ok_or_else(|| Error::Render(format!("no schema for {}", plan.id)))?;
+            items.push(export_const(
+                &plan.schema_const,
+                Some(record_of_unknown()),
+                json_expr(&document.value)?,
+            ));
+            items.push(export_const(
+                &plan.emits_const,
+                Some(type_ref("EmittedType", vec![])),
+                object_expr(vec![
+                    kv("id", str_expr(&plan.id)),
+                    kv("version", str_expr(&plan.version)),
+                    kv("schema", ident_expr(&plan.schema_const)),
+                ]),
+            ));
+            if plan.has_fields() {
+                items.push(export_type(
+                    &plan.fields_type,
+                    None,
+                    type_ref(
+                        "Omit",
+                        vec![
+                            type_ref(&plan.name, vec![]),
+                            union(plan.omitted.iter().map(|k| lit_str(k)).collect()),
+                        ],
+                    ),
+                ));
+            }
+            items.push(emit_function(plan));
+        }
+        items.push(read_function(plan, message));
+    }
+
+    print(&items, types_module)
+}
+
+/// What the generator needs to know about one message.
+struct Plan {
+    name: String,
+    id: String,
+    version: String,
+    tool_owned: bool,
+    /// The `event` constant, when the message pins one.
+    event: Option<String>,
+    /// Constants the emit function fills, in field order.
+    filled: Vec<(String, ast::Expr)>,
+    /// The keys the emit function's fields leave out, in field order.
+    omitted: Vec<String>,
+    /// Whether any field is left for the author to give.
+    remaining: usize,
+    schema_const: String,
+    emits_const: String,
+    fields_type: String,
+    emit_fn: String,
+    read_fn: String,
+}
+
+impl Plan {
+    fn new(catalog: &Catalog, message: &Message) -> Result<Self, Error> {
+        let object = &catalog.objects[&message.object];
+        let mut event = None;
+        let mut filled = Vec::new();
+        let mut omitted = Vec::new();
+        let mut remaining = 0;
+        for field in &object.fields {
+            match classify(field) {
+                Role::Event(value) => {
+                    event = Some(value.clone());
+                    filled.push((field.name.clone(), str_expr(&value)));
+                    omitted.push(field.name.clone());
+                }
+                Role::Filled(expr) => {
+                    filled.push((field.name.clone(), expr));
+                    omitted.push(field.name.clone());
+                }
+                Role::WriterOwned => omitted.push(field.name.clone()),
+                Role::Given => remaining += 1,
+            }
+        }
+        let name = &message.object;
+        let lower = lower_first(name);
+        Ok(Self {
+            name: name.clone(),
+            id: message.id.clone(),
+            version: message.version.clone(),
+            tool_owned: !message.id.starts_with(PROTOCOL_PREFIX),
+            event,
+            filled,
+            omitted,
+            remaining,
+            schema_const: format!("{lower}Schema"),
+            emits_const: format!("{lower}Emits"),
+            fields_type: format!("{name}Fields"),
+            emit_fn: format!("emit{name}"),
+            read_fn: format!("read{name}"),
+        })
+    }
+
+    fn has_fields(&self) -> bool {
+        self.remaining > 0
+    }
+}
+
+enum Role {
+    /// The `event` constant.
+    Event(String),
+    /// Another constant the function fills.
+    Filled(ast::Expr),
+    /// `t`, `seq`, `run` and `_schema`: the writer's.
+    WriterOwned,
+    /// The author's.
+    Given,
+}
+
+fn classify(field: &Field) -> Role {
+    if matches!(field.value, Value::MessageRef { .. })
+        || WRITER_OWNED.contains(&field.name.as_str())
+    {
+        return Role::WriterOwned;
+    }
+    match &field.value {
+        Value::Const { value } => match value {
+            serde_json::Value::String(s) if field.name == "event" => Role::Event(s.clone()),
+            serde_json::Value::String(s) => Role::Filled(str_expr(s)),
+            serde_json::Value::Bool(b) => Role::Filled(bool_expr(*b)),
+            serde_json::Value::Number(n) => n
+                .as_i64()
+                .map_or(Role::Given, |i| Role::Filled(num_expr(i as f64))),
+            _ => Role::Given,
+        },
+        _ => Role::Given,
+    }
+}
+
+fn lower_first(name: &str) -> String {
+    let mut chars = name.chars();
+    chars.next().map_or_else(String::new, |c| {
+        c.to_lowercase().chain(chars).collect::<String>()
+    })
+}
+
+/// Every name the module declares or imports is unique, so no message shadows another's or the
+/// module's own.
+fn check_names(plans: &[Plan]) -> Result<(), Error> {
+    let mut seen: BTreeSet<&str> = [
+        "ReadRefusal",
+        "Read",
+        "schemaRef",
+        "SchemaRef",
+        "EmittedType",
+        "Run",
+        "Omit",
+        "Record",
+    ]
+    .into_iter()
+    .collect();
+    for plan in plans {
+        let mut names = vec![plan.name.as_str(), plan.read_fn.as_str()];
+        if plan.tool_owned {
+            names.extend([
+                plan.schema_const.as_str(),
+                plan.emits_const.as_str(),
+                plan.emit_fn.as_str(),
+            ]);
+            if plan.has_fields() {
+                names.push(plan.fields_type.as_str());
+            }
+        }
+        for name in names {
+            if !seen.insert(name) {
+                return Err(Error::Render(format!(
+                    "the name {name} is generated twice, or is one the bindings module uses; rename the message type {}",
+                    plan.name
+                )));
+            }
+        }
+    }
+    Ok(())
+}
+
+// ---- the declarations ---------------------------------------------------------------------
+
+fn emit_function(plan: &Plan) -> ast::ModuleItem {
+    let mut params = vec![param("run", type_ref("Run", vec![]))];
+    let mut members = Vec::new();
+    if plan.has_fields() {
+        params.push(param("fields", type_ref(&plan.fields_type, vec![])));
+        members.push(spread(ident_expr("fields")));
+    }
+    for (name, value) in &plan.filled {
+        members.push(kv(name, value.clone()));
+    }
+    let call = call(
+        member(ident_expr("run"), "result"),
+        vec![
+            ast::Expr::Object(ast::ObjectLit {
+                span: DUMMY_SP,
+                props: members,
+            }),
+            ident_expr(&plan.emits_const),
+        ],
+    );
+    export_function(
+        &plan.emit_fn,
+        params,
+        keyword_type(ast::TsKeywordTypeKind::TsNumberKeyword),
+        vec![return_stmt(call)],
+    )
+}
+
+fn read_function(plan: &Plan, message: &Message) -> ast::ModuleItem {
+    let refuse = |fields: Vec<ast::PropOrSpread>| {
+        ast::Stmt::Block(ast::BlockStmt {
+            span: DUMMY_SP,
+            ctxt: SyntaxContext::empty(),
+            stmts: vec![return_stmt(object_expr(vec![
+                kv("ok", bool_expr(false)),
+                kv("refusal", object_expr(fields)),
+            ]))],
+        })
+    };
+    let record = ident_expr("record");
+    let mut body = vec![
+        // if (typeof line !== "object" || line === null || Array.isArray(line)) { ... }
+        if_stmt(
+            or(
+                or(
+                    binary(
+                        ast::BinaryOp::NotEqEq,
+                        ast::Expr::Unary(ast::UnaryExpr {
+                            span: DUMMY_SP,
+                            op: ast::UnaryOp::TypeOf,
+                            arg: Box::new(ident_expr("line")),
+                        }),
+                        str_expr("object"),
+                    ),
+                    binary(
+                        ast::BinaryOp::EqEqEq,
+                        ident_expr("line"),
+                        ast::Expr::Lit(ast::Lit::Null(ast::Null { span: DUMMY_SP })),
+                    ),
+                ),
+                call(
+                    member(ident_expr("Array"), "isArray"),
+                    vec![ident_expr("line")],
+                ),
+            ),
+            refuse(vec![kv("refused", str_expr("not_an_object"))]),
+        ),
+        const_stmt(
+            "record",
+            None,
+            as_expr(ident_expr("line"), record_of_unknown()),
+        ),
+        const_stmt(
+            "found",
+            None,
+            call(ident_expr("schemaRef"), vec![record.clone()]),
+        ),
+        if_stmt(
+            binary(
+                ast::BinaryOp::EqEqEq,
+                ident_expr("found"),
+                ast::Expr::Lit(ast::Lit::Null(ast::Null { span: DUMMY_SP })),
+            ),
+            refuse(vec![kv("refused", str_expr("no_schema_ref"))]),
+        ),
+        const_stmt(
+            "expected",
+            Some(type_ref("SchemaRef", vec![])),
+            object_expr(vec![
+                kv("id", str_expr(&message.id)),
+                kv("version", str_expr(&message.version)),
+            ]),
+        ),
+    ];
+    for (property, refused) in [("id", "other_message"), ("version", "other_version")] {
+        body.push(if_stmt(
+            binary(
+                ast::BinaryOp::NotEqEq,
+                member(ident_expr("found"), property),
+                member(ident_expr("expected"), property),
+            ),
+            refuse(vec![
+                kv("refused", str_expr(refused)),
+                kv("expected", ident_expr("expected")),
+                kv("found", ident_expr("found")),
+            ]),
+        ));
+    }
+    if let Some(event) = &plan.event {
+        body.push(if_stmt(
+            binary(
+                ast::BinaryOp::NotEqEq,
+                member(record, "event"),
+                str_expr(event),
+            ),
+            refuse(vec![
+                kv("refused", str_expr("wrong_event")),
+                kv("expected", str_expr(event)),
+                kv("found", member(ident_expr("record"), "event")),
+            ]),
+        ));
+    }
+    body.push(return_stmt(object_expr(vec![
+        kv("ok", bool_expr(true)),
+        kv(
+            "value",
+            as_expr(ident_expr("line"), type_ref(&plan.name, vec![])),
+        ),
+    ])));
+    export_function(
+        &plan.read_fn,
+        vec![param(
+            "line",
+            keyword_type(ast::TsKeywordTypeKind::TsUnknownKeyword),
+        )],
+        type_ref("Read", vec![type_ref(&plan.name, vec![])]),
+        body,
+    )
+}
+
+fn refusal_type() -> ast::TsType {
+    let schema_ref = || type_ref("SchemaRef", vec![]);
+    let refused = |name: &str| ("refused", lit_str(name));
+    union(vec![
+        object_type(&[refused("not_an_object")]),
+        object_type(&[refused("no_schema_ref")]),
+        object_type(&[
+            refused("other_message"),
+            ("expected", schema_ref()),
+            ("found", schema_ref()),
+        ]),
+        object_type(&[
+            refused("other_version"),
+            ("expected", schema_ref()),
+            ("found", schema_ref()),
+        ]),
+        object_type(&[
+            refused("wrong_event"),
+            (
+                "expected",
+                keyword_type(ast::TsKeywordTypeKind::TsStringKeyword),
+            ),
+            (
+                "found",
+                keyword_type(ast::TsKeywordTypeKind::TsUnknownKeyword),
+            ),
+        ]),
+    ])
+}
+
+// ---- JSON as an expression ----------------------------------------------------------------
+
+fn json_expr(value: &serde_json::Value) -> Result<ast::Expr, Error> {
+    Ok(match value {
+        serde_json::Value::Null => ast::Expr::Lit(ast::Lit::Null(ast::Null { span: DUMMY_SP })),
+        serde_json::Value::Bool(b) => bool_expr(*b),
+        serde_json::Value::String(s) => str_expr(s),
+        serde_json::Value::Number(n) => {
+            // A JavaScript number holds an integer exactly up to 2^53 - 1; a larger one would be
+            // written as another value, so it is refused.
+            if let Some(i) = n.as_i64() {
+                if i.unsigned_abs() > (1 << 53) - 1 {
+                    return Err(Error::Render(format!(
+                        "the schema holds {i}, which a TypeScript number cannot hold exactly"
+                    )));
+                }
+                #[allow(clippy::cast_precision_loss)]
+                num_expr(i as f64)
+            } else if n.is_u64() {
+                return Err(Error::Render(format!(
+                    "the schema holds {n}, which a TypeScript number cannot hold exactly"
+                )));
+            } else {
+                num_expr(
+                    n.as_f64()
+                        .ok_or_else(|| Error::Render(format!("number {n}")))?,
+                )
+            }
+        }
+        serde_json::Value::Array(items) => ast::Expr::Array(ast::ArrayLit {
+            span: DUMMY_SP,
+            elems: items
+                .iter()
+                .map(|v| {
+                    Ok(Some(ast::ExprOrSpread {
+                        spread: None,
+                        expr: Box::new(json_expr(v)?),
+                    }))
+                })
+                .collect::<Result<_, Error>>()?,
+        }),
+        serde_json::Value::Object(map) => ast::Expr::Object(ast::ObjectLit {
+            span: DUMMY_SP,
+            props: map
+                .iter()
+                .map(|(k, v)| Ok(kv(k, json_expr(v)?)))
+                .collect::<Result<_, Error>>()?,
+        }),
+    })
+}
+
+// ---- syntax-tree helpers ------------------------------------------------------------------
+
+fn ident(name: &str) -> ast::Ident {
+    ast::Ident::new_no_ctxt(Atom::from(name), DUMMY_SP)
+}
+
+fn ident_expr(name: &str) -> ast::Expr {
+    ast::Expr::Ident(ident(name))
+}
+
+fn str_lit(value: &str) -> ast::Str {
+    ast::Str {
+        span: DUMMY_SP,
+        value: Wtf8Atom::from(value),
+        raw: None,
+    }
+}
+
+fn str_expr(value: &str) -> ast::Expr {
+    ast::Expr::Lit(ast::Lit::Str(str_lit(value)))
+}
+
+fn bool_expr(value: bool) -> ast::Expr {
+    ast::Expr::Lit(ast::Lit::Bool(ast::Bool {
+        span: DUMMY_SP,
+        value,
+    }))
+}
+
+fn num_expr(value: f64) -> ast::Expr {
+    ast::Expr::Lit(ast::Lit::Num(ast::Number {
+        span: DUMMY_SP,
+        value,
+        raw: None,
+    }))
+}
+
+fn member(object: ast::Expr, property: &str) -> ast::Expr {
+    ast::Expr::Member(ast::MemberExpr {
+        span: DUMMY_SP,
+        obj: Box::new(object),
+        prop: ast::MemberProp::Ident(ast::IdentName::new(Atom::from(property), DUMMY_SP)),
+    })
+}
+
+fn call(callee: ast::Expr, args: Vec<ast::Expr>) -> ast::Expr {
+    ast::Expr::Call(ast::CallExpr {
+        span: DUMMY_SP,
+        ctxt: SyntaxContext::empty(),
+        callee: ast::Callee::Expr(Box::new(callee)),
+        args: args
+            .into_iter()
+            .map(|a| ast::ExprOrSpread {
+                spread: None,
+                expr: Box::new(a),
+            })
+            .collect(),
+        type_args: None,
+    })
+}
+
+fn binary(op: ast::BinaryOp, left: ast::Expr, right: ast::Expr) -> ast::Expr {
+    ast::Expr::Bin(ast::BinExpr {
+        span: DUMMY_SP,
+        op,
+        left: Box::new(left),
+        right: Box::new(right),
+    })
+}
+
+fn or(left: ast::Expr, right: ast::Expr) -> ast::Expr {
+    binary(ast::BinaryOp::LogicalOr, left, right)
+}
+
+fn as_expr(expr: ast::Expr, ty: ast::TsType) -> ast::Expr {
+    ast::Expr::TsAs(ast::TsAsExpr {
+        span: DUMMY_SP,
+        expr: Box::new(expr),
+        type_ann: Box::new(ty),
+    })
+}
+
+fn prop_name(name: &str) -> ast::PropName {
+    if wesley_typescript_syntax::is_identifier_name(name) {
+        ast::PropName::Ident(ast::IdentName::new(Atom::from(name), DUMMY_SP))
+    } else {
+        ast::PropName::Str(str_lit(name))
+    }
+}
+
+fn kv(key: &str, value: ast::Expr) -> ast::PropOrSpread {
+    ast::PropOrSpread::Prop(Box::new(ast::Prop::KeyValue(ast::KeyValueProp {
+        key: prop_name(key),
+        value: Box::new(value),
+    })))
+}
+
+fn spread(expr: ast::Expr) -> ast::PropOrSpread {
+    ast::PropOrSpread::Spread(ast::SpreadElement {
+        dot3_token: DUMMY_SP,
+        expr: Box::new(expr),
+    })
+}
+
+fn object_expr(props: Vec<ast::PropOrSpread>) -> ast::Expr {
+    ast::Expr::Object(ast::ObjectLit {
+        span: DUMMY_SP,
+        props,
+    })
+}
+
+fn keyword_type(kind: ast::TsKeywordTypeKind) -> ast::TsType {
+    ast::TsType::TsKeywordType(ast::TsKeywordType {
+        span: DUMMY_SP,
+        kind,
+    })
+}
+
+fn type_ref(name: &str, params: Vec<ast::TsType>) -> ast::TsType {
+    ast::TsType::TsTypeRef(ast::TsTypeRef {
+        span: DUMMY_SP,
+        type_name: ast::TsEntityName::Ident(ident(name)),
+        type_params: if params.is_empty() {
+            None
+        } else {
+            Some(Box::new(ast::TsTypeParamInstantiation {
+                span: DUMMY_SP,
+                params: params.into_iter().map(Box::new).collect(),
+            }))
+        },
+    })
+}
+
+fn record_of_unknown() -> ast::TsType {
+    type_ref(
+        "Record",
+        vec![
+            keyword_type(ast::TsKeywordTypeKind::TsStringKeyword),
+            keyword_type(ast::TsKeywordTypeKind::TsUnknownKeyword),
+        ],
+    )
+}
+
+fn lit_str(value: &str) -> ast::TsType {
+    ast::TsType::TsLitType(ast::TsLitType {
+        span: DUMMY_SP,
+        lit: ast::TsLit::Str(str_lit(value)),
+    })
+}
+
+fn lit_bool(value: bool) -> ast::TsType {
+    ast::TsType::TsLitType(ast::TsLitType {
+        span: DUMMY_SP,
+        lit: ast::TsLit::Bool(ast::Bool {
+            span: DUMMY_SP,
+            value,
+        }),
+    })
+}
+
+fn union(types: Vec<ast::TsType>) -> ast::TsType {
+    ast::TsType::TsUnionOrIntersectionType(ast::TsUnionOrIntersectionType::TsUnionType(
+        ast::TsUnionType {
+            span: DUMMY_SP,
+            types: types.into_iter().map(Box::new).collect(),
+        },
+    ))
+}
+
+fn type_ann(ty: ast::TsType) -> Box<ast::TsTypeAnn> {
+    Box::new(ast::TsTypeAnn {
+        span: DUMMY_SP,
+        type_ann: Box::new(ty),
+    })
+}
+
+/// An inline object type whose properties are read-only.
+fn object_type(properties: &[(&str, ast::TsType)]) -> ast::TsType {
+    ast::TsType::TsTypeLit(ast::TsTypeLit {
+        span: DUMMY_SP,
+        members: properties
+            .iter()
+            .map(|(name, ty)| {
+                ast::TsTypeElement::TsPropertySignature(ast::TsPropertySignature {
+                    span: DUMMY_SP,
+                    readonly: true,
+                    key: Box::new(ident_expr(name)),
+                    computed: false,
+                    optional: false,
+                    type_ann: Some(type_ann(ty.clone())),
+                })
+            })
+            .collect(),
+    })
+}
+
+fn param(name: &str, ty: ast::TsType) -> ast::Param {
+    ast::Param {
+        span: DUMMY_SP,
+        decorators: Vec::new(),
+        pat: ast::Pat::Ident(ast::BindingIdent {
+            id: ident(name),
+            type_ann: Some(type_ann(ty)),
+        }),
+    }
+}
+
+fn return_stmt(expr: ast::Expr) -> ast::Stmt {
+    ast::Stmt::Return(ast::ReturnStmt {
+        span: DUMMY_SP,
+        arg: Some(Box::new(expr)),
+    })
+}
+
+fn if_stmt(test: ast::Expr, consequent: ast::Stmt) -> ast::Stmt {
+    ast::Stmt::If(ast::IfStmt {
+        span: DUMMY_SP,
+        test: Box::new(test),
+        cons: Box::new(consequent),
+        alt: None,
+    })
+}
+
+fn var_decl(name: &str, ty: Option<ast::TsType>, init: ast::Expr) -> ast::VarDecl {
+    ast::VarDecl {
+        span: DUMMY_SP,
+        ctxt: SyntaxContext::empty(),
+        kind: ast::VarDeclKind::Const,
+        declare: false,
+        decls: vec![ast::VarDeclarator {
+            span: DUMMY_SP,
+            name: ast::Pat::Ident(ast::BindingIdent {
+                id: ident(name),
+                type_ann: ty.map(type_ann),
+            }),
+            init: Some(Box::new(init)),
+            definite: false,
+        }],
+    }
+}
+
+fn const_stmt(name: &str, ty: Option<ast::TsType>, init: ast::Expr) -> ast::Stmt {
+    ast::Stmt::Decl(ast::Decl::Var(Box::new(var_decl(name, ty, init))))
+}
+
+fn export(decl: ast::Decl) -> ast::ModuleItem {
+    ast::ModuleItem::ModuleDecl(ast::ModuleDecl::ExportDecl(ast::ExportDecl {
+        span: DUMMY_SP,
+        decl,
+    }))
+}
+
+fn export_const(name: &str, ty: Option<ast::TsType>, init: ast::Expr) -> ast::ModuleItem {
+    export(ast::Decl::Var(Box::new(var_decl(name, ty, init))))
+}
+
+fn export_type(name: &str, parameter: Option<&str>, ty: ast::TsType) -> ast::ModuleItem {
+    export(ast::Decl::TsTypeAlias(Box::new(ast::TsTypeAliasDecl {
+        span: DUMMY_SP,
+        declare: false,
+        id: ident(name),
+        type_params: parameter.map(|p| {
+            Box::new(ast::TsTypeParamDecl {
+                span: DUMMY_SP,
+                params: vec![ast::TsTypeParam {
+                    span: DUMMY_SP,
+                    name: ident(p),
+                    is_in: false,
+                    is_out: false,
+                    is_const: false,
+                    constraint: None,
+                    default: None,
+                }],
+            })
+        }),
+        type_ann: Box::new(ty),
+    })))
+}
+
+fn export_function(
+    name: &str,
+    params: Vec<ast::Param>,
+    returns: ast::TsType,
+    body: Vec<ast::Stmt>,
+) -> ast::ModuleItem {
+    export(ast::Decl::Fn(ast::FnDecl {
+        ident: ident(name),
+        declare: false,
+        function: Box::new(ast::Function {
+            params,
+            decorators: Vec::new(),
+            span: DUMMY_SP,
+            ctxt: SyntaxContext::empty(),
+            body: Some(ast::FunctionBody {
+                span: DUMMY_SP,
+                stmts: body,
+            }),
+            this_param: None,
+            is_generator: false,
+            is_async: false,
+            type_params: None,
+            return_type: Some(type_ann(returns)),
+        }),
+    }))
+}
+
+fn import(source: &str, type_only: bool, names: &[(&str, bool)]) -> ast::ModuleItem {
+    ast::ModuleItem::ModuleDecl(ast::ModuleDecl::Import(ast::ImportDecl {
+        span: DUMMY_SP,
+        specifiers: names
+            .iter()
+            .map(|(name, only_type)| {
+                ast::ImportSpecifier::Named(ast::ImportNamedSpecifier {
+                    span: DUMMY_SP,
+                    local: ident(name),
+                    imported: None,
+                    is_type_only: *only_type,
+                })
+            })
+            .collect(),
+        src: Box::new(str_lit(source)),
+        type_only,
+        with: None,
+        phase: ast::ImportPhase::Evaluation,
+    }))
+}
+
+/// Prints the module, with a header comment on its first item, through swc's code generator.
+fn print(items: &[ast::ModuleItem], _types_module: &str) -> Result<String, Error> {
+    let comments = SingleThreadedComments::default();
+    let header = BytePos(1);
+    comments.add_leading(
+        header,
+        Comment {
+            kind: CommentKind::Line,
+            span: DUMMY_SP,
+            text: Atom::from(" The bindings of a tool's messages, generated by wesley-parley-vous from the tool's SDL. Do not edit."),
+        },
+    );
+    let mut items = items.to_vec();
+    if let Some(ast::ModuleItem::ModuleDecl(ast::ModuleDecl::Import(first))) = items.first_mut() {
+        first.span = Span::new(header, header);
+    }
+    let module = ast::Module {
+        span: DUMMY_SP,
+        body: items,
+        shebang: None,
+    };
+    let cm: Lrc<SourceMap> = Lrc::default();
+    let mut buf = Vec::new();
+    {
+        let mut emitter = Emitter {
+            cfg: Config::default(),
+            cm: cm.clone(),
+            comments: Some(&comments),
+            wr: JsWriter::new(cm, "\n", &mut buf, None),
+        };
+        emitter
+            .emit_module(&module)
+            .map_err(|e| Error::Render(e.to_string()))?;
+    }
+    String::from_utf8(buf).map_err(|e| Error::Render(e.to_string()))
+}
