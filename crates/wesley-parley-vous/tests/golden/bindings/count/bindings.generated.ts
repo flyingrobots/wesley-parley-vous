@@ -2,7 +2,7 @@
 // An emit function reads each field of its `fields` through givenField: the first property of that name on the object or a prototype of it, up to and not including this realm's Object.prototype, read once (a getter runs once, with the object as receiver). Nothing on this realm's Object.prototype is read or invoked. A function value is absent, and `__proto__` is read only as an own property. A Proxy must expose its fields through getOwnPropertyDescriptor. Another realm's polluted Object.prototype is outside this contract.
 import { schemaRef, type SchemaRef } from "parley-vous/read";
 import type { EmittedType, Run } from "parley-vous/write";
-import type { CountResult } from "./messages.generated";
+import type { CountResult as Message0 } from "./messages.generated";
 export type ReadRefusal = {
     readonly refused: "not_an_object";
 } | {
@@ -97,7 +97,7 @@ export const countResultEmits: EmittedType = {
     version: "1.0.0",
     schema: countResultSchema
 };
-export type CountResultFields = Omit<CountResult, "event" | "t" | "seq" | "run" | "_schema"> & {
+export type CountResultFields = Omit<Message0, "event" | "t" | "seq" | "run" | "_schema"> & {
     readonly t?: never;
     readonly seq?: never;
     readonly run?: never;
@@ -111,7 +111,7 @@ export function emitCountResult(run: Run, fields: CountResultFields): number {
         files: field1
     }, countResultEmits);
 }
-export function readCountResult(line: unknown): Read<CountResult> {
+export function readCountResult(line: unknown): Read<Message0> {
     if (typeof line !== "object" || line === null || Array.isArray(line)) {
         return {
             ok: false,
@@ -168,6 +168,6 @@ export function readCountResult(line: unknown): Read<CountResult> {
     }
     return {
         ok: true,
-        value: line as CountResult
+        value: line as Message0
     };
 }

@@ -2,7 +2,7 @@
 // An emit function reads each field of its `fields` through givenField: the first property of that name on the object or a prototype of it, up to and not including this realm's Object.prototype, read once (a getter runs once, with the object as receiver). Nothing on this realm's Object.prototype is read or invoked. A function value is absent, and `__proto__` is read only as an own property. A Proxy must expose its fields through getOwnPropertyDescriptor. Another realm's polluted Object.prototype is outside this contract.
 import { schemaRef, type SchemaRef } from "parley-vous/read";
 import type { EmittedType, Run } from "parley-vous/write";
-import type { Marked, OptionalEnumEvent, OptionalEvent } from "./messages.generated";
+import type { Marked as Message0, OptionalEnumEvent as Message1, OptionalEvent as Message2 } from "./messages.generated";
 export type ReadRefusal = {
     readonly refused: "not_an_object";
 } | {
@@ -149,7 +149,7 @@ export const markedEmits: EmittedType = {
     version: "1.0.0",
     schema: markedSchema
 };
-export type MarkedFields = Omit<Marked, "event" | "t" | "seq" | "run" | "identity" | "_schema"> & {
+export type MarkedFields = Omit<Message0, "event" | "t" | "seq" | "run" | "identity" | "_schema"> & {
     readonly t?: never;
     readonly seq?: never;
     readonly run?: never;
@@ -172,7 +172,7 @@ export function emitMarked(run: Run, fields: MarkedFields): number {
         }
     }, markedEmits);
 }
-export function readMarked(line: unknown): Read<Marked> {
+export function readMarked(line: unknown): Read<Message0> {
     if (typeof line !== "object" || line === null || Array.isArray(line)) {
         return {
             ok: false,
@@ -229,7 +229,7 @@ export function readMarked(line: unknown): Read<Marked> {
     }
     return {
         ok: true,
-        value: line as Marked
+        value: line as Message0
     };
 }
 export const optionalEnumEventSchema: Record<string, unknown> = {
@@ -286,19 +286,19 @@ export const optionalEnumEventEmits: EmittedType = {
     version: "1.0.0",
     schema: optionalEnumEventSchema
 };
-export type OptionalEnumEventFields = Omit<OptionalEnumEvent, "t" | "seq" | "run" | "_schema"> & {
+export type OptionalEnumEventFields = Omit<Message1, "t" | "seq" | "run" | "_schema"> & {
     readonly t?: never;
     readonly seq?: never;
     readonly run?: never;
     readonly _schema?: never;
-} & Required<Pick<OptionalEnumEvent, "event">>;
+} & Required<Pick<Message1, "event">>;
 export function emitOptionalEnumEvent(run: Run, fields: OptionalEnumEventFields): number {
     const field0 = givenField(fields, "event");
     return run.result({
         event: field0
     }, optionalEnumEventEmits);
 }
-export function readOptionalEnumEvent(line: unknown): Read<OptionalEnumEvent> {
+export function readOptionalEnumEvent(line: unknown): Read<Message1> {
     if (typeof line !== "object" || line === null || Array.isArray(line)) {
         return {
             ok: false,
@@ -356,7 +356,7 @@ export function readOptionalEnumEvent(line: unknown): Read<OptionalEnumEvent> {
     }
     return {
         ok: true,
-        value: line as OptionalEnumEvent
+        value: line as Message1
     };
 }
 export const optionalEventSchema: Record<string, unknown> = {
@@ -415,7 +415,7 @@ export function emitOptionalEvent(run: Run): number {
         event: "result"
     }, optionalEventEmits);
 }
-export function readOptionalEvent(line: unknown): Read<OptionalEvent> {
+export function readOptionalEvent(line: unknown): Read<Message2> {
     if (typeof line !== "object" || line === null || Array.isArray(line)) {
         return {
             ok: false,
@@ -472,6 +472,6 @@ export function readOptionalEvent(line: unknown): Read<OptionalEvent> {
     }
     return {
         ok: true,
-        value: line as OptionalEvent
+        value: line as Message2
     };
 }

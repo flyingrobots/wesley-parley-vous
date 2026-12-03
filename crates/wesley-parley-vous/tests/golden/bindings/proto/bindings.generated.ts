@@ -2,7 +2,7 @@
 // An emit function reads each field of its `fields` through givenField: the first property of that name on the object or a prototype of it, up to and not including this realm's Object.prototype, read once (a getter runs once, with the object as receiver). Nothing on this realm's Object.prototype is read or invoked. A function value is absent, and `__proto__` is read only as an own property. A Proxy must expose its fields through getOwnPropertyDescriptor. Another realm's polluted Object.prototype is outside this contract.
 import { schemaRef, type SchemaRef } from "parley-vous/read";
 import type { EmittedType, Run } from "parley-vous/write";
-import type { Odd, OnlyProto } from "./messages.generated";
+import type { Odd as Message0, OnlyProto as Message1 } from "./messages.generated";
 export type ReadRefusal = {
     readonly refused: "not_an_object";
 } | {
@@ -99,7 +99,7 @@ export const oddEmits: EmittedType = {
     version: "1.0.0",
     schema: oddSchema
 };
-export type OddFields = Omit<Odd, "event" | "t" | "seq" | "run" | "_schema"> & {
+export type OddFields = Omit<Message0, "event" | "t" | "seq" | "run" | "_schema"> & {
     readonly t?: never;
     readonly seq?: never;
     readonly run?: never;
@@ -123,7 +123,7 @@ export function emitOdd(run: Run, fields: OddFields): number {
         }
     }, oddEmits);
 }
-export function readOdd(line: unknown): Read<Odd> {
+export function readOdd(line: unknown): Read<Message0> {
     if (typeof line !== "object" || line === null || Array.isArray(line)) {
         return {
             ok: false,
@@ -180,7 +180,7 @@ export function readOdd(line: unknown): Read<Odd> {
     }
     return {
         ok: true,
-        value: line as Odd
+        value: line as Message0
     };
 }
 export const onlyProtoSchema: Record<string, unknown> = {
@@ -238,7 +238,7 @@ export const onlyProtoEmits: EmittedType = {
     version: "1.0.0",
     schema: onlyProtoSchema
 };
-export type OnlyProtoFields = Omit<OnlyProto, "event" | "t" | "seq" | "run" | "_schema"> & {
+export type OnlyProtoFields = Omit<Message1, "event" | "t" | "seq" | "run" | "_schema"> & {
     readonly t?: never;
     readonly seq?: never;
     readonly run?: never;
@@ -254,7 +254,7 @@ export function emitOnlyProto(run: Run, fields: OnlyProtoFields): number {
         }
     }, onlyProtoEmits);
 }
-export function readOnlyProto(line: unknown): Read<OnlyProto> {
+export function readOnlyProto(line: unknown): Read<Message1> {
     if (typeof line !== "object" || line === null || Array.isArray(line)) {
         return {
             ok: false,
@@ -311,6 +311,6 @@ export function readOnlyProto(line: unknown): Read<OnlyProto> {
     }
     return {
         ok: true,
-        value: line as OnlyProto
+        value: line as Message1
     };
 }

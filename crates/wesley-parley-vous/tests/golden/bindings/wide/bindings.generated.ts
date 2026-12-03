@@ -2,7 +2,7 @@
 // An emit function reads each field of its `fields` through givenField: the first property of that name on the object or a prototype of it, up to and not including this realm's Object.prototype, read once (a getter runs once, with the object as receiver). Nothing on this realm's Object.prototype is read or invoked. A function value is absent, and `__proto__` is read only as an own property. A Proxy must expose its fields through getOwnPropertyDescriptor. Another realm's polluted Object.prototype is outside this contract.
 import { schemaRef, type SchemaRef } from "parley-vous/read";
 import type { EmittedType, Run } from "parley-vous/write";
-import type { Done, ListResult, Phase, Warned } from "./messages.generated";
+import type { Done as Message0, ListResult as Message1, Phase as Message2, Warned as Message3 } from "./messages.generated";
 export type ReadRefusal = {
     readonly refused: "not_an_object";
 } | {
@@ -95,7 +95,7 @@ export function emitDone(run: Run): number {
         event: "done"
     }, doneEmits);
 }
-export function readDone(line: unknown): Read<Done> {
+export function readDone(line: unknown): Read<Message0> {
     if (typeof line !== "object" || line === null || Array.isArray(line)) {
         return {
             ok: false,
@@ -152,7 +152,7 @@ export function readDone(line: unknown): Read<Done> {
     }
     return {
         ok: true,
-        value: line as Done
+        value: line as Message0
     };
 }
 export const listResultSchema: Record<string, unknown> = {
@@ -235,7 +235,7 @@ export const listResultEmits: EmittedType = {
     version: "2.1.0",
     schema: listResultSchema
 };
-export type ListResultFields = Omit<ListResult, "event" | "t" | "seq" | "run" | "_schema"> & {
+export type ListResultFields = Omit<Message1, "event" | "t" | "seq" | "run" | "_schema"> & {
     readonly t?: never;
     readonly seq?: never;
     readonly run?: never;
@@ -253,7 +253,7 @@ export function emitListResult(run: Run, fields: ListResultFields): number {
         }
     }, listResultEmits);
 }
-export function readListResult(line: unknown): Read<ListResult> {
+export function readListResult(line: unknown): Read<Message1> {
     if (typeof line !== "object" || line === null || Array.isArray(line)) {
         return {
             ok: false,
@@ -310,7 +310,7 @@ export function readListResult(line: unknown): Read<ListResult> {
     }
     return {
         ok: true,
-        value: line as ListResult
+        value: line as Message1
     };
 }
 export const phaseSchema: Record<string, unknown> = {
@@ -369,7 +369,7 @@ export const phaseEmits: EmittedType = {
     version: "1.0.0",
     schema: phaseSchema
 };
-export type PhaseFields = Omit<Phase, "t" | "seq" | "run" | "_schema"> & {
+export type PhaseFields = Omit<Message2, "t" | "seq" | "run" | "_schema"> & {
     readonly t?: never;
     readonly seq?: never;
     readonly run?: never;
@@ -381,7 +381,7 @@ export function emitPhase(run: Run, fields: PhaseFields): number {
         event: field0
     }, phaseEmits);
 }
-export function readPhase(line: unknown): Read<Phase> {
+export function readPhase(line: unknown): Read<Message2> {
     if (typeof line !== "object" || line === null || Array.isArray(line)) {
         return {
             ok: false,
@@ -439,10 +439,10 @@ export function readPhase(line: unknown): Read<Phase> {
     }
     return {
         ok: true,
-        value: line as Phase
+        value: line as Message2
     };
 }
-export function readWarned(line: unknown): Read<Warned> {
+export function readWarned(line: unknown): Read<Message3> {
     if (typeof line !== "object" || line === null || Array.isArray(line)) {
         return {
             ok: false,
@@ -499,6 +499,6 @@ export function readWarned(line: unknown): Read<Warned> {
     }
     return {
         ok: true,
-        value: line as Warned
+        value: line as Message3
     };
 }

@@ -60,6 +60,7 @@ fn the_modules_match_their_goldens() {
         ("wide.graphql", "wide"),
         ("proto.graphql", "proto"),
         ("refs.graphql", "refs"),
+        ("shadow.graphql", "shadow"),
     ] {
         golden(dir, "messages.generated.ts", &types_of(fixture));
         golden(dir, "bindings.generated.ts", &bindings_of(fixture));
@@ -77,12 +78,12 @@ fn the_count_module_has_the_three_things_for_the_message() {
     for needle in [
         "import type { EmittedType, Run } from \"parley-vous/write\";",
         "import { schemaRef, type SchemaRef } from \"parley-vous/read\";",
-        "import type { CountResult } from \"./messages.generated\";",
+        "import type { CountResult as Message0 } from \"./messages.generated\";",
         "export const countResultSchema: Record<string, unknown> = {",
         "export const countResultEmits: EmittedType = {",
         "export function emitCountResult(run: Run, fields: CountResultFields): number {",
         "return run.result({",
-        "export function readCountResult(line: unknown): Read<CountResult> {",
+        "export function readCountResult(line: unknown): Read<Message0> {",
     ] {
         assert!(ts.contains(needle), "missing {needle:?} in\n{ts}");
     }
@@ -108,16 +109,21 @@ fn a_specifier_with_a_quote_is_quoted_by_the_printer() {
 
 #[test]
 fn two_names_that_collide_are_refused() {
+    // `Foo` and `foo` both make `fooSchema`.
     let sdl = r#"
 type SchemaRef @parley_vous_closed { id: String! version: String! }
-type Read @parley_vous_message(id: "x.read", version: "1.0.0", title: "x read") @parley_vous_open {
+type Foo @parley_vous_message(id: "x.foo", version: "1.0.0", title: "x foo") @parley_vous_open {
+  event: String! @parley_vous_const(string: "result")
+  _schema: SchemaRef! @parley_vous_message_ref
+}
+type foo @parley_vous_message(id: "x.foo2", version: "1.0.0", title: "x foo2") @parley_vous_open {
   event: String! @parley_vous_const(string: "result")
   _schema: SchemaRef! @parley_vous_message_ref
 }
 "#;
     let ir = wesley_core::lower_schema_sdl(sdl).expect("lowers");
     let err = bindings::render(&catalog(&ir).expect("valid"), "./m").expect_err("refused");
-    assert!(err.to_string().contains("Read"), "{err}");
+    assert!(err.to_string().contains("fooSchema"), "{err}");
 }
 
 // ---- the real package ----------------------------------------------------------------------
@@ -172,6 +178,7 @@ fn workspace() -> support::TempTree {
         ("wide", "wide"),
         ("proto", "proto"),
         ("refs", "refs"),
+        ("shadow", "shadow"),
     ] {
         std::fs::create_dir_all(work.join(dir)).expect("dir");
         for name in ["messages.generated.ts", "bindings.generated.ts"] {
@@ -263,6 +270,9 @@ fn the_goldens_and_their_valid_uses_type_check_under_strict() {
             "pass/count.ts",
             "pass/wide.ts",
             "pass/refs.ts",
+            "shadow/messages.generated.ts",
+            "shadow/bindings.generated.ts",
+            "pass/shadow.ts",
         ],
     );
     assert!(

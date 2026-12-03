@@ -51,7 +51,8 @@ pub fn render(catalog: &Catalog, types_module: &str) -> Result<String, Error> {
     let plans = catalog
         .messages
         .iter()
-        .map(|m| Plan::new(catalog, m))
+        .enumerate()
+        .map(|(index, m)| Plan::new(catalog, m, index))
         .collect::<Result<Vec<_>, _>>()?;
     if plans.is_empty() {
         return Ok(String::new());
@@ -72,8 +73,13 @@ pub fn render(catalog: &Catalog, types_module: &str) -> Result<String, Error> {
             &[("EmittedType", false), ("Run", false)],
         ));
     }
-    let types: Vec<(&str, bool)> = plans.iter().map(|p| (p.name.as_str(), false)).collect();
-    items.push(import(types_module, true, &types));
+    items.push(import_aliased(
+        types_module,
+        &plans
+            .iter()
+            .map(|p| (p.name.as_str(), p.alias.as_str()))
+            .collect::<Vec<_>>(),
+    ));
 
     items.push(export_type("ReadRefusal", None, refusal_type()));
     items.push(export_type(
@@ -149,12 +155,15 @@ struct Plan {
     schema_const: String,
     emits_const: String,
     fields_type: String,
+    /// The local name of the message's type: the type is imported under it, so a message named
+    /// like a global TypeScript type (`Omit`, `Pick`, `Required`) shadows nothing here.
+    alias: String,
     emit_fn: String,
     read_fn: String,
 }
 
 impl Plan {
-    fn new(catalog: &Catalog, message: &Message) -> Result<Self, Error> {
+    fn new(catalog: &Catalog, message: &Message, index: usize) -> Result<Self, Error> {
         let object = catalog.objects.get(&message.object).ok_or_else(|| {
             Error::Render(format!(
                 "message {}: its object type is not in the catalog",
@@ -212,6 +221,7 @@ impl Plan {
             schema_const: format!("{lower}Schema"),
             emits_const: format!("{lower}Emits"),
             fields_type: format!("{name}Fields"),
+            alias: format!("Message{index}"),
             emit_fn: format!("emit{name}"),
             read_fn: format!("read{name}"),
         })
@@ -324,13 +334,13 @@ fn check_names(plans: &[Plan]) -> Result<(), Error> {
         "SchemaRef",
         "EmittedType",
         "Run",
-        "Omit",
-        "Record",
+        GIVEN,
     ]
     .into_iter()
     .collect();
     for plan in plans {
-        let mut names = vec![plan.name.as_str(), plan.read_fn.as_str()];
+        // The message's own type is imported under an alias, so its name is not declared here.
+        let mut names = vec![plan.read_fn.as_str()];
         if plan.tool_owned {
             names.extend([
                 plan.schema_const.as_str(),
@@ -442,7 +452,7 @@ fn fields_type(plan: &Plan) -> ast::TsType {
         Box::new(type_ref(
             "Omit",
             vec![
-                type_ref(&plan.name, vec![]),
+                type_ref(&plan.alias, vec![]),
                 union(plan.omitted.iter().map(|k| lit_str(k)).collect()),
             ],
         )),
@@ -455,7 +465,7 @@ fn fields_type(plan: &Plan) -> ast::TsType {
             "Required",
             vec![type_ref(
                 "Pick",
-                vec![type_ref(&plan.name, vec![]), lit_str("event")],
+                vec![type_ref(&plan.alias, vec![]), lit_str("event")],
             )],
         )));
     }
@@ -750,7 +760,7 @@ fn read_function(plan: &Plan, message: &Message) -> Result<ast::ModuleItem, Erro
         kv("ok", bool_expr(true)),
         kv(
             "value",
-            as_expr(ident_expr("line"), type_ref(&plan.name, vec![])),
+            as_expr(ident_expr("line"), type_ref(&plan.alias, vec![])),
         ),
     ])));
     Ok(export_function(
@@ -759,7 +769,7 @@ fn read_function(plan: &Plan, message: &Message) -> Result<ast::ModuleItem, Erro
             "line",
             keyword_type(ast::TsKeywordTypeKind::TsUnknownKeyword),
         )],
-        type_ref("Read", vec![type_ref(&plan.name, vec![])]),
+        type_ref("Read", vec![type_ref(&plan.alias, vec![])]),
         body,
     ))
 }
@@ -1180,6 +1190,28 @@ fn export_function(
             type_params: None,
             return_type: Some(type_ann(returns)),
         }),
+    }))
+}
+
+/// `import type { Name as Alias, ... } from "source"`.
+fn import_aliased(source: &str, names: &[(&str, &str)]) -> ast::ModuleItem {
+    ast::ModuleItem::ModuleDecl(ast::ModuleDecl::Import(ast::ImportDecl {
+        span: DUMMY_SP,
+        specifiers: names
+            .iter()
+            .map(|(name, alias)| {
+                ast::ImportSpecifier::Named(ast::ImportNamedSpecifier {
+                    span: DUMMY_SP,
+                    local: ident(alias),
+                    imported: Some(ast::ModuleExportName::Ident(ident(name))),
+                    is_type_only: false,
+                })
+            })
+            .collect(),
+        src: Box::new(str_lit(source)),
+        type_only: true,
+        with: None,
+        phase: ast::ImportPhase::Evaluation,
     }))
 }
 
