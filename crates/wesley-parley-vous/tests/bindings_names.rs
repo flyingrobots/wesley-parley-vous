@@ -624,3 +624,25 @@ fn a_conditional_assignment_on_a_stamped_field_through_an_optional_trigger_is_re
         "{err}"
     );
 }
+
+#[test]
+fn a_caller_enum_trigger_keeps_its_finite_domain() {
+    let rule = |values: &str| {
+        gated(
+            r#"@parley_vous_open @parley_vous_when(path: ["mode"], equals: "only", guarded: true, require: ["seq"], forbidOtherwise: true)"#,
+            &format!(
+                "  mode: String! @parley_vous_enum(values: [{values}])\n  seq: Int @parley_vous_optional"
+            ),
+        )
+    };
+    // Every valid call selects the holding branch: `seq` is required there, and the writer stamps it.
+    render(&rule(r#""only""#)).expect("the forbidding branch is unreachable");
+    // A second value reaches the forbidding branch, which would forbid the stamped `seq`.
+    let err = render(&rule(r#""only", "other""#))
+        .expect_err("refused")
+        .to_string();
+    assert!(
+        err.contains("`seq`") && err.contains("@parley_vous_when"),
+        "{err}"
+    );
+}

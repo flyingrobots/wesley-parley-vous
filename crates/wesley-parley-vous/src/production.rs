@@ -205,6 +205,13 @@ fn production_of(field: &Field, message: &Message) -> Result<Production, Unmodel
         // An optional constant is the caller's to include; a rule's trigger can still read it,
         // so its value is known when it is present.
         Value::Const { value } => make(Supplier::Caller, presence, Domain::Fixed(value.clone())),
+        // A string enum is a finite set the caller picks from, so a rule's trigger on it can be
+        // reached only through those values (and absence, when it is optional).
+        Value::StringEnum { values, .. } => make(
+            Supplier::Caller,
+            presence,
+            Domain::Finite(values.iter().cloned().map(Json::String).collect()),
+        ),
         _ => make(Supplier::Caller, presence, Domain::Declared),
     })
 }
