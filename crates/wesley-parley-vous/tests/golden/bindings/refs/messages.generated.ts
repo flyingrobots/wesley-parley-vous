@@ -20,6 +20,17 @@ export interface Marked {
         version: "1.0.0";
     };
 }
+/** Message `mark.enum`, schema version `1.0.0`. */
+export interface OptionalEnumEvent {
+    event?: "a" | "b";
+    t: number;
+    seq: number;
+    run: string;
+    _schema: {
+        id: "mark.enum";
+        version: "1.0.0";
+    };
+}
 /** Message `mark.optional`, schema version `1.0.0`. */
 export interface OptionalEvent {
     event?: "result";
@@ -32,4 +43,4 @@ export interface OptionalEvent {
     };
 }
 /** Any Parley-vous message, told apart by `event`. */
-export type Line = Marked | OptionalEvent;
+export type Line = Marked | OptionalEnumEvent | OptionalEvent;

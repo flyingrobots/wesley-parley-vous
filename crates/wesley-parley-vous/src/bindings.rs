@@ -138,6 +138,8 @@ struct Plan {
     tool_owned: bool,
     /// The values `event` may take: its constant, or the members of its enum.
     events: Vec<String>,
+    /// Whether `event` is an optional enum in the SDL: the parameter must still require it.
+    event_optional: bool,
     /// What each field of the payload is, in field order: filled by the function, or given.
     payload: Vec<Part>,
     /// The keys the emit function's fields leave out and forbid, in field order.
@@ -160,6 +162,7 @@ impl Plan {
             ))
         })?;
         let mut events = None;
+        let mut event_optional = false;
         let mut payload = Vec::new();
         let mut omitted = Vec::new();
         let mut remaining = 0;
@@ -170,7 +173,8 @@ impl Plan {
                     payload.push(Part::Filled(field.name.clone(), str_expr(&value)));
                     omitted.push(field.name.clone());
                 }
-                Role::EventEnum(values) => {
+                Role::EventEnum(values, required) => {
+                    event_optional = !required;
                     events = Some(values);
                     payload.push(Part::Given(field.name.clone(), false));
                     remaining += 1;
@@ -201,6 +205,7 @@ impl Plan {
             version: message.version.clone(),
             tool_owned: !message.id.starts_with(PROTOCOL_PREFIX),
             events,
+            event_optional,
             payload,
             omitted,
             remaining,
@@ -221,7 +226,7 @@ enum Role {
     /// The `event` constant.
     EventConst(String),
     /// `event` is one of these: the author names it.
-    EventEnum(Vec<String>),
+    EventEnum(Vec<String>, bool),
     /// Another constant the function fills.
     Filled(ast::Expr),
     /// `t`, `seq`, `run` and the `_schema` stamp: the writer's.
@@ -241,7 +246,7 @@ fn classify(field: &Field) -> Role {
     // `event` is filled, and an enum `event` is named by the author, optional or not.
     match &field.value {
         Value::StringEnum { values, .. } if field.name == "event" => {
-            Role::EventEnum(values.clone())
+            Role::EventEnum(values.clone(), field.required)
         }
         Value::Const {
             value: serde_json::Value::String(s),
@@ -433,19 +438,31 @@ fn fields_type(plan: &Plan) -> ast::TsType {
             })
             .collect(),
     });
+    let mut types = vec![
+        Box::new(type_ref(
+            "Omit",
+            vec![
+                type_ref(&plan.name, vec![]),
+                union(plan.omitted.iter().map(|k| lit_str(k)).collect()),
+            ],
+        )),
+        Box::new(forbid),
+    ];
+    if plan.event_optional {
+        // The author names `event` on every emit, and every line carries it (spec section 1.3),
+        // so the parameter requires it even where the SDL marks it optional.
+        types.push(Box::new(type_ref(
+            "Required",
+            vec![type_ref(
+                "Pick",
+                vec![type_ref(&plan.name, vec![]), lit_str("event")],
+            )],
+        )));
+    }
     ast::TsType::TsUnionOrIntersectionType(ast::TsUnionOrIntersectionType::TsIntersectionType(
         ast::TsIntersectionType {
             span: DUMMY_SP,
-            types: vec![
-                Box::new(type_ref(
-                    "Omit",
-                    vec![
-                        type_ref(&plan.name, vec![]),
-                        union(plan.omitted.iter().map(|k| lit_str(k)).collect()),
-                    ],
-                )),
-                Box::new(forbid),
-            ],
+            types,
         },
     ))
 }

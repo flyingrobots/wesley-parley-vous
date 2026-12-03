@@ -286,6 +286,7 @@ fn each_invalid_use_is_a_type_error() {
         ("whole_line.ts", "TS2345"),
         ("marker_wrong.ts", "TS2322"),
         ("identity_given.ts", "TS2322"),
+        ("enum_event_omitted.ts", "TS2345"),
     ] {
         let file = format!("fail/{fixture}");
         let o = tsc(&checkout, &work, &[&file]);
@@ -442,6 +443,7 @@ fn an_optional_constant_is_the_callers_and_another_message_ref_is_filled() {
     assert_eq!(report["offHasMarker"], false, "{report}");
     // `event` names the line: a constant `event` is filled even when the SDL marks it optional.
     assert_eq!(report["optionalEvent"], "result", "{report}");
+    assert_eq!(report["enumEvent"], "b", "{report}");
     assert_eq!(report["offValid"], true, "{report}");
     // enabled: true with the marker the caller gave.
     assert_eq!(report["onMarker"], "on", "{report}");

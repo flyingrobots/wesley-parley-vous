@@ -2,7 +2,7 @@
 // An emit function reads each field of its `fields` through givenField: the first property of that name on the object or a prototype of it, up to and not including this realm's Object.prototype, read once (a getter runs once, with the object as receiver). Nothing on this realm's Object.prototype is read or invoked. A function value is absent, and `__proto__` is read only as an own property. A Proxy must expose its fields through getOwnPropertyDescriptor. Another realm's polluted Object.prototype is outside this contract.
 import { schemaRef, type SchemaRef } from "parley-vous/read";
 import type { EmittedType, Run } from "parley-vous/write";
-import type { Marked, OptionalEvent } from "./messages.generated";
+import type { Marked, OptionalEnumEvent, OptionalEvent } from "./messages.generated";
 export type ReadRefusal = {
     readonly refused: "not_an_object";
 } | {
@@ -230,6 +230,133 @@ export function readMarked(line: unknown): Read<Marked> {
     return {
         ok: true,
         value: line as Marked
+    };
+}
+export const optionalEnumEventSchema: Record<string, unknown> = {
+    $schema: "https://json-schema.org/draft/2020-12/schema",
+    $id: "https://flyingrobots.dev/parley-vous/schemas/mark.enum/1.0.0",
+    title: "mark enum",
+    type: "object",
+    required: [
+        "t",
+        "seq",
+        "run",
+        "_schema"
+    ],
+    properties: {
+        event: {
+            enum: [
+                "a",
+                "b"
+            ]
+        },
+        t: {
+            type: "integer",
+            minimum: 0,
+            maximum: 9007199254740991
+        },
+        seq: {
+            type: "integer",
+            minimum: 0
+        },
+        run: {
+            type: "string",
+            minLength: 1
+        },
+        _schema: {
+            type: "object",
+            required: [
+                "id",
+                "version"
+            ],
+            additionalProperties: false,
+            properties: {
+                id: {
+                    const: "mark.enum"
+                },
+                version: {
+                    const: "1.0.0"
+                }
+            }
+        }
+    }
+};
+export const optionalEnumEventEmits: EmittedType = {
+    id: "mark.enum",
+    version: "1.0.0",
+    schema: optionalEnumEventSchema
+};
+export type OptionalEnumEventFields = Omit<OptionalEnumEvent, "t" | "seq" | "run" | "_schema"> & {
+    readonly t?: never;
+    readonly seq?: never;
+    readonly run?: never;
+    readonly _schema?: never;
+} & Required<Pick<OptionalEnumEvent, "event">>;
+export function emitOptionalEnumEvent(run: Run, fields: OptionalEnumEventFields): number {
+    const field0 = givenField(fields, "event");
+    return run.result({
+        event: field0
+    }, optionalEnumEventEmits);
+}
+export function readOptionalEnumEvent(line: unknown): Read<OptionalEnumEvent> {
+    if (typeof line !== "object" || line === null || Array.isArray(line)) {
+        return {
+            ok: false,
+            refusal: {
+                refused: "not_an_object"
+            }
+        };
+    }
+    const record = line as Record<string, unknown>;
+    const found = schemaRef(record);
+    if (found === null) {
+        return {
+            ok: false,
+            refusal: {
+                refused: "no_schema_ref"
+            }
+        };
+    }
+    const expected: SchemaRef = {
+        id: "mark.enum",
+        version: "1.0.0"
+    };
+    if (found.id !== expected.id) {
+        return {
+            ok: false,
+            refusal: {
+                refused: "other_message",
+                expected: expected,
+                found: found
+            }
+        };
+    }
+    if (found.version !== expected.version) {
+        return {
+            ok: false,
+            refusal: {
+                refused: "other_version",
+                expected: expected,
+                found: found
+            }
+        };
+    }
+    if (record.event !== "a" && record.event !== "b") {
+        return {
+            ok: false,
+            refusal: {
+                refused: "wrong_event",
+                expected: [
+                    "a",
+                    "b"
+                ],
+                found: record.event
+            }
+        };
+    }
+    return {
+        ok: true,
+        value: line as OptionalEnumEvent
     };
 }
 export const optionalEventSchema: Record<string, unknown> = {

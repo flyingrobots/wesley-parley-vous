@@ -1,7 +1,7 @@
 // An optional constant is the caller's to give, and another message reference is filled.
 import { checkRecord } from "parley-vous/write";
 import type { Run } from "parley-vous/write";
-import { emitMarked, emitOptionalEvent, markedSchema } from "../refs/bindings.generated";
+import { emitMarked, emitOptionalEnumEvent, emitOptionalEvent, markedSchema } from "../refs/bindings.generated";
 
 function capture(): { run: Run; payload: () => Record<string, unknown> } {
   let seen: Record<string, unknown> = {};
@@ -24,8 +24,12 @@ emitMarked(on.run, { enabled: true, marker: "on" });
 const optionalEvent = capture();
 emitOptionalEvent(optionalEvent.run);
 
+const enumEvent = capture();
+emitOptionalEnumEvent(enumEvent.run, { event: "b" });
+
 console.log(
   JSON.stringify({
+    enumEvent: enumEvent.payload().event,
     optionalEvent: optionalEvent.payload().event,
     offHasMarker: Object.hasOwn(off.payload(), "marker"),
     offValid: checkRecord(line(off.payload()), markedSchema).ok,
