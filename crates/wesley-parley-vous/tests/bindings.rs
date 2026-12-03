@@ -436,6 +436,9 @@ fn an_emit_function_reads_each_declared_field_once_by_a_plain_access() {
         "{report}"
     );
     assert_eq!(report["undefinedThrew"], true, "{report}");
+    // The writer is never called for a line that lacks a required field.
+    assert_eq!(report["getOnlyCalls"], 0, "{report}");
+    assert_eq!(report["undefinedCalls"], 0, "{report}");
     assert_eq!(report["nullKept"], true, "{report}");
     assert_eq!(report["accessorRuns"], 0, "{report}");
     assert_eq!(report["accessorNote"], false, "{report}");

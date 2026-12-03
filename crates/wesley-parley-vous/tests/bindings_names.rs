@@ -684,3 +684,33 @@ fn rules_that_could_not_hold_together_through_a_supplied_field_are_unsupported()
     );
     render(&callers).expect("rules among caller fields");
 }
+
+#[test]
+fn a_nested_rules_targets_are_resolved_in_the_trigger_parent_not_among_the_envelope() {
+    // `details.seq` is not the envelope's `seq`: the `when` is about the nested object, so with an
+    // exclusive rule among caller fields no rule concerns a supplied field.
+    let nested = format!(
+        r#"{HEAD}type Details @parley_vous_open {{
+  mode: String @parley_vous_optional
+  seq: Int @parley_vous_optional
+}}
+type M @parley_vous_message(id: "x.m", version: "1.0.0", title: "x m") @parley_vous_open @parley_vous_exclusive(fields: ["a", "b"]) @parley_vous_when(path: ["details", "mode"], equals: "x", guarded: true, require: ["seq"], forbidOtherwise: false) {{
+  event: String! @parley_vous_const(string: "result")
+  a: String @parley_vous_optional
+  b: String @parley_vous_optional
+  details: Details!
+  _schema: SchemaRef! @parley_vous_message_ref
+}}"#
+    );
+    render(&nested).expect("the nested rule concerns the nested object only");
+    // A rule that truly names the envelope's `seq`, beside another rule, is unsupported.
+    let envelope = gated(
+        r#"@parley_vous_open @parley_vous_exclusive(fields: ["a", "b"]) @parley_vous_when(path: ["seq"], equals: 1, guarded: true, require: ["a"], forbidOtherwise: false)"#,
+        "  a: String @parley_vous_optional\n  b: String @parley_vous_optional\n  seq: Int!",
+    );
+    let err = render(&envelope).expect_err("refused").to_string();
+    assert!(
+        err.contains("unsupported") && err.contains("@parley_vous_when"),
+        "{err}"
+    );
+}

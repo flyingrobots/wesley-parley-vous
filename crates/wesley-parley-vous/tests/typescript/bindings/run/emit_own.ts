@@ -10,10 +10,17 @@ import { emitCountResult } from "../count/bindings.generated";
 import { emitOdd, emitOnlyProto } from "../proto/bindings.generated";
 import { emitListResult } from "../wide/bindings.generated";
 
-function capture(): { run: Run; payload: () => Record<string, unknown> } {
+function capture(): { run: Run; payload: () => Record<string, unknown>; calls: () => number } {
   let seen: Record<string, unknown> = {};
-  const run = { result: (record: Record<string, unknown>) => ((seen = record), 0) } as unknown as Run;
-  return { run, payload: () => seen };
+  let calls = 0;
+  const run = {
+    result: (record: Record<string, unknown>) => {
+      calls += 1;
+      seen = record;
+      return 0;
+    },
+  } as unknown as Run;
+  return { run, payload: () => seen, calls: () => calls };
 }
 const own = (o: object, k: string) => Object.hasOwn(o, k);
 
@@ -104,8 +111,9 @@ try {
 }
 // A required field that is `undefined` is missing too, and `null` is a value.
 let undefinedThrew = false;
+const undefinedWriter = capture();
 try {
-  emitCountResult(capture().run, { files: undefined } as unknown as { files: number });
+  emitCountResult(undefinedWriter.run, { files: undefined } as unknown as { files: number });
 } catch (e) {
   undefinedThrew = e instanceof TypeError;
 }
@@ -188,6 +196,8 @@ console.log(
     foreignFiles: foreignFiles.payload().files,
     proxyFiles: proxied.payload().files,
     getOnlyThrew,
+    getOnlyCalls: getOnly.calls(),
+    undefinedCalls: undefinedWriter.calls(),
     undefinedThrew,
     nullKept: nullKept.payload().files === null,
     hostedNote: own(hosted.payload(), "note"),

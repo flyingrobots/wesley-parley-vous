@@ -313,9 +313,14 @@ pub(crate) fn check(catalog: &Catalog, object: &Object, prods: &[Production]) ->
         }
     }
     if let Some(when) = &rules.when {
+        // `require` and `set` name fields of the trigger's parent: this object for a one-step path,
+        // and a nested object for a longer one, where only the root segment is a field of this
+        // message.
         let mut names: Vec<&str> = when.path.iter().take(1).map(String::as_str).collect();
-        names.extend(when.require.iter().map(String::as_str));
-        names.extend(when.set.keys().map(String::as_str));
+        if when.path.len() == 1 {
+            names.extend(when.require.iter().map(String::as_str));
+            names.extend(when.set.keys().map(String::as_str));
+        }
         if rule_fields(names) {
             involved.push("@parley_vous_when");
         }
