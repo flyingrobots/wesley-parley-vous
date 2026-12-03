@@ -302,3 +302,36 @@ type Gated @parley_vous_message(id: "x.gated", version: "1.0.0", title: "x gated
         );
     }
 }
+
+#[test]
+fn a_rule_whose_trigger_the_emitter_always_satisfies_is_allowed() {
+    // `enabled` is a required constant the function fills, so the trigger always holds and `seq`
+    // (stamped by the writer) is always required.
+    let rule = |equals: &str| {
+        format!(
+            r#"{HEAD}type Always @parley_vous_message(id: "x.always", version: "1.0.0", title: "x always") @parley_vous_open @parley_vous_when(path: ["enabled"], equals: {equals}, guarded: true, require: ["seq"], forbidOtherwise: true) {{
+  event: String! @parley_vous_const(string: "result")
+  enabled: Boolean! @parley_vous_const(bool: true)
+  seq: Int @parley_vous_optional
+  _schema: SchemaRef! @parley_vous_message_ref
+}}"#
+        )
+    };
+    render(&rule("true")).expect("the trigger always holds");
+}
+
+#[test]
+fn a_when_rule_that_can_forbid_the_schema_stamp_is_refused() {
+    let sdl = format!(
+        r#"{HEAD}type Gated @parley_vous_message(id: "x.gated", version: "1.0.0", title: "x gated") @parley_vous_open @parley_vous_when(path: ["enabled"], equals: true, guarded: true, require: ["_schema"], forbidOtherwise: true) {{
+  event: String! @parley_vous_const(string: "result")
+  enabled: Boolean!
+  _schema: SchemaRef @parley_vous_optional @parley_vous_message_ref
+}}"#
+    );
+    let err = render(&sdl).expect_err("refused").to_string();
+    assert!(
+        err.contains("Gated") && err.contains("`_schema`") && err.contains("@parley_vous_when"),
+        "{err}"
+    );
+}

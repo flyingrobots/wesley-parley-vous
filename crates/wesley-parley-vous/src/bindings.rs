@@ -28,7 +28,7 @@ use swc_ecma_codegen::text_writer::JsWriter;
 use swc_ecma_codegen::{Config, Emitter};
 
 use crate::json_schema;
-use crate::model::{Catalog, Field, Message, Rules, Value};
+use crate::model::{Catalog, Field, Message, Object, Value};
 use crate::Error;
 
 /// A message id with this prefix is the protocol's: the writer owns its lines.
@@ -228,7 +228,7 @@ impl Plan {
                 message.object
             )));
         }
-        refuse_rules_that_forbid_event(&message.object, &object.rules, &events)?;
+        refuse_rules_that_forbid_event(&message.object, object)?;
         let name = &message.object;
         let lower = lower_first(name);
         Ok(Self {
@@ -368,18 +368,13 @@ fn check_writer_field(message: &str, field: &Field, tool_owned: bool) -> Result<
 /// binding could satisfy both. The vocabulary already refuses `@parley_vous_exclusive` naming
 /// `event` (it has no single JSON type); what remains is a `@parley_vous_when` on a field of this
 /// object (a path of one step) that requires `event` and forbids it otherwise.
-fn refuse_rules_that_forbid_event(
-    message: &str,
-    rules: &Rules,
-    events: &[String],
-) -> Result<(), Error> {
-    if let Some(when) = &rules.when {
-        // The forbidding branch is where the trigger does not hold. A trigger on `event` itself
-        // holds for every event the function can name when each is the value it waits for.
-        let always_holds = when.path == ["event"]
-            && events
-                .iter()
-                .all(|e| when.equals == serde_json::Value::String(e.clone()));
+fn refuse_rules_that_forbid_event(message: &str, object: &Object) -> Result<(), Error> {
+    if let Some(when) = &object.rules.when {
+        // The forbidding branch is where the trigger does not hold. The trigger always holds when
+        // its field is one whose value the emitter guarantees and `equals` is every one of them.
+        let always_holds = when.path.len() == 1
+            && guaranteed_values(object, &when.path[0])
+                .is_some_and(|values| values.iter().all(|v| *v == when.equals));
         if when.path.len() == 1 && when.forbid_otherwise && !always_holds {
             // `event` is named by the function and the writer stamps the rest of the envelope, so
             // every line carries all of them (spec section 1.3).
@@ -395,6 +390,27 @@ fn refuse_rules_that_forbid_event(
         }
     }
     Ok(())
+}
+
+/// The values the emit function guarantees for a field of the message, or `None` when it
+/// guarantees none: the `event` constant, or every member of an `event` enum (the author picks
+/// one); a required constant it fills; a required message reference it fills (the message's own
+/// identity). An optional field is the caller's, so nothing is guaranteed for it.
+fn guaranteed_values(object: &Object, name: &str) -> Option<Vec<serde_json::Value>> {
+    let field = object.fields.iter().find(|f| f.name == name)?;
+    match &field.value {
+        Value::StringEnum { values, .. } if name == "event" => Some(
+            values
+                .iter()
+                .map(|v| serde_json::Value::String(v.clone()))
+                .collect(),
+        ),
+        Value::Const { value } if field.required || name == "event" => Some(vec![value.clone()]),
+        Value::MessageRef { id, version, .. } if field.required && name != "_schema" => {
+            Some(vec![serde_json::json!({ "id": id, "version": version })])
+        }
+        _ => None,
+    }
 }
 
 fn lower_first(name: &str) -> String {
