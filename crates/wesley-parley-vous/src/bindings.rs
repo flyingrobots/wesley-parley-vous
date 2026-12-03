@@ -228,7 +228,11 @@ impl Plan {
                 message.object
             )));
         }
-        refuse_rules_that_forbid_event(&message.object, object)?;
+        refuse_rules_that_forbid_event(
+            &message.object,
+            object,
+            !message.id.starts_with(PROTOCOL_PREFIX),
+        )?;
         let name = &message.object;
         let lower = lower_first(name);
         Ok(Self {
@@ -368,7 +372,12 @@ fn check_writer_field(message: &str, field: &Field, tool_owned: bool) -> Result<
 /// binding could satisfy both. The vocabulary already refuses `@parley_vous_exclusive` naming
 /// `event` (it has no single JSON type); what remains is a `@parley_vous_when` on a field of this
 /// object (a path of one step) that requires `event` and forbids it otherwise.
-fn refuse_rules_that_forbid_event(message: &str, object: &Object) -> Result<(), Error> {
+fn refuse_rules_that_forbid_event(
+    message: &str,
+    object: &Object,
+    tool_owned: bool,
+) -> Result<(), Error> {
+    refuse_other_rules_on_stamped_fields(message, object, tool_owned)?;
     if let Some(when) = &object.rules.when {
         // The forbidding branch is where the trigger does not hold. The trigger always holds when
         // its field is one whose value the emitter guarantees and `equals` is every one of them.
@@ -387,6 +396,51 @@ fn refuse_rules_that_forbid_event(message: &str, object: &Object) -> Result<(), 
                     "message {message}: @parley_vous_when can forbid `{field}`, but every line must carry `{field}` (spec section 1.3) and the emit function always supplies it, so the rule cannot hold for every emitted line; remove `{field}` from the rule"
                 )));
             }
+        }
+    }
+    Ok(())
+}
+
+/// Refuses what else a schema can say that a stamped field cannot satisfy: a conditional constant
+/// (`@parley_vous_when ... set`) on a field the writer stamps; an `@parley_vous_exclusive` between
+/// two fields the emitter always supplies; and a closed tool message that leaves out a key the
+/// writer adds (`t`, `seq` or `run`), which `additionalProperties: false` would then refuse.
+fn refuse_other_rules_on_stamped_fields(
+    message: &str,
+    object: &Object,
+    tool_owned: bool,
+) -> Result<(), Error> {
+    let supplied = |name: &str| {
+        name == "event" || STAMPED.contains(&name) || guaranteed_values(object, name).is_some()
+    };
+    if let Some(when) = &object.rules.when {
+        if when.path.len() == 1 {
+            if let Some(field) = when
+                .set
+                .keys()
+                .find(|f| *f != "event" && STAMPED.contains(&f.as_str()))
+            {
+                return Err(Error::Render(format!(
+                    "message {message}: @parley_vous_when sets `{field}`, which the writer stamps with a value the rule cannot know, so emitted lines would fail the message's schema; remove `{field}` from `set`"
+                )));
+            }
+        }
+    }
+    if let Some([a, b]) = &object.rules.exclusive {
+        if supplied(a) && supplied(b) {
+            return Err(Error::Render(format!(
+                "message {message}: @parley_vous_exclusive names `{a}` and `{b}`, which the emitter or the writer always supplies together, so no emitted line could satisfy it; name a field the caller controls"
+            )));
+        }
+    }
+    if tool_owned && !object.open {
+        if let Some(key) = ["t", "seq", "run"]
+            .into_iter()
+            .find(|k| !object.fields.iter().any(|f| f.name == *k))
+        {
+            return Err(Error::Render(format!(
+                "message {message}: the message is closed but does not declare `{key}`, which the writer adds to every line, so `additionalProperties: false` would refuse every emitted line; declare `t`, `seq` and `run`, or make the message open"
+            )));
         }
     }
     Ok(())

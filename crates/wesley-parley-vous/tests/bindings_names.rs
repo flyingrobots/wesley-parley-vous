@@ -352,3 +352,62 @@ fn a_rule_on_an_optional_constant_trigger_is_refused_because_the_caller_can_omit
         "{err}"
     );
 }
+
+fn gated(attrs: &str, body: &str) -> String {
+    format!(
+        r#"{HEAD}scalar Int64 @parley_vous_int64
+type M @parley_vous_message(id: "x.m", version: "1.0.0", title: "x m") {attrs} {{
+  event: String! @parley_vous_const(string: "result")
+{body}
+  _schema: SchemaRef! @parley_vous_message_ref
+}}"#
+    )
+}
+
+#[test]
+fn a_conditional_constant_on_a_writer_stamped_field_is_refused() {
+    let sdl = gated(
+        r#"@parley_vous_open @parley_vous_when(path: ["enabled"], equals: true, guarded: true, set: {seq: 42})"#,
+        "  enabled: Boolean!\n  seq: Int!",
+    );
+    let err = render(&sdl).expect_err("refused").to_string();
+    assert!(
+        err.contains("M") && err.contains("`seq`") && err.contains("@parley_vous_when"),
+        "{err}"
+    );
+}
+
+#[test]
+fn a_closed_tool_message_without_the_envelope_keys_is_refused() {
+    let sdl = gated("@parley_vous_closed", "");
+    let err = render(&sdl).expect_err("refused").to_string();
+    assert!(
+        err.contains("M") && err.contains("closed") && err.contains("`t`"),
+        "{err}"
+    );
+    // A closed message that declares the whole envelope is fine.
+    let full = gated(
+        "@parley_vous_closed",
+        "  t: Int64!\n  seq: Int!\n  run: String!",
+    );
+    render(&full).expect("renders");
+}
+
+#[test]
+fn an_exclusive_rule_between_two_always_supplied_fields_is_refused() {
+    let sdl = gated(
+        r#"@parley_vous_open @parley_vous_exclusive(fields: ["seq", "run"])"#,
+        "  seq: Int @parley_vous_optional\n  run: String @parley_vous_optional",
+    );
+    let err = render(&sdl).expect_err("refused").to_string();
+    assert!(
+        err.contains("M") && err.contains("@parley_vous_exclusive") && err.contains("`seq`"),
+        "{err}"
+    );
+    // One caller-controlled field is fine.
+    let ok = gated(
+        r#"@parley_vous_open @parley_vous_exclusive(fields: ["seq", "note"])"#,
+        "  seq: Int @parley_vous_optional\n  note: String @parley_vous_optional",
+    );
+    render(&ok).expect("renders");
+}
