@@ -440,6 +440,8 @@ fn an_optional_constant_is_the_callers_and_another_message_ref_is_filled() {
         serde_json::from_slice(&o.stdout).expect("the script prints one JSON object");
     // enabled: false, no marker: the rule forbids one, and the emit function adds none.
     assert_eq!(report["offHasMarker"], false, "{report}");
+    // `event` names the line: a constant `event` is filled even when the SDL marks it optional.
+    assert_eq!(report["optionalEvent"], "result", "{report}");
     assert_eq!(report["offValid"], true, "{report}");
     // enabled: true with the marker the caller gave.
     assert_eq!(report["onMarker"], "on", "{report}");

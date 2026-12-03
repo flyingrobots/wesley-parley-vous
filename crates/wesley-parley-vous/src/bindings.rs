@@ -236,10 +236,15 @@ fn classify(field: &Field) -> Role {
     if envelope_ref || WRITER_OWNED.contains(&field.name.as_str()) {
         return Role::WriterOwned;
     }
+    // `event` names the line, so it is classified before any constant or optional arm: a constant
+    // `event` is filled, and an enum `event` is named by the author, optional or not.
     match &field.value {
         Value::StringEnum { values, .. } if field.name == "event" => {
             Role::EventEnum(values.clone())
         }
+        Value::Const {
+            value: serde_json::Value::String(s),
+        } if field.name == "event" => Role::EventConst(s.clone()),
         Value::MessageRef { id, version, .. } if field.required => Role::Filled(object_expr(vec![
             kv("id", str_expr(id)),
             kv("version", str_expr(version)),

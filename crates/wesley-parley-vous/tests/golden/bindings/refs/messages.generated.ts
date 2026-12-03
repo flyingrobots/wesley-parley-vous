@@ -20,5 +20,16 @@ export interface Marked {
         version: "1.0.0";
     };
 }
+/** Message `mark.optional`, schema version `1.0.0`. */
+export interface OptionalEvent {
+    event?: "result";
+    t: number;
+    seq: number;
+    run: string;
+    _schema: {
+        id: "mark.optional";
+        version: "1.0.0";
+    };
+}
 /** Any Parley-vous message, told apart by `event`. */
-export type Line = Marked;
+export type Line = Marked | OptionalEvent;
