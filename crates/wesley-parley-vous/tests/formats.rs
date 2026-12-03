@@ -145,3 +145,47 @@ fn the_pattern_directive_is_refused_naming_its_replacement() {
     );
     assert!(!e.contains("unknown directive"), "{e}");
 }
+
+/// A message whose optional `detail` carries a rule on `detail.kind`, a field with a format.
+fn when_on_a_formatted_field(rule: Value) -> WesleyIR {
+    let mut ir = serde_json::to_value(tiny(json!({}))).expect("ir");
+    let string =
+        |nullable: bool| json!({ "base": "String", "nullable": nullable, "isList": false });
+    ir["types"].as_array_mut().expect("types").push(json!({
+        "name": "Detail", "kind": "OBJECT", "directives": { "parley_vous_open": true }, "fields": [
+            { "name": "kind", "type": string(false), "directives": { "parley_vous_format": { "name": "parley-vous-code" } } },
+            { "name": "reason", "type": string(true), "directives": { "parley_vous_optional": true, "parley_vous_format": { "name": "parley-vous-code" } } }
+        ]
+    }));
+    ir["types"][1]["fields"]
+        .as_array_mut()
+        .expect("fields")
+        .push(json!({
+            "name": "detail", "type": { "base": "Detail", "nullable": true, "isList": false },
+            "directives": { "parley_vous_optional": true }
+        }));
+    ir["types"][1]["directives"]["parley_vous_when"] = rule;
+    serde_json::from_value(ir).expect("a well-formed IR")
+}
+
+/// The generator does not check a rule's literal against a format: the Parley-vous core checks
+/// formats, and the generator has no regular expression to do it with.
+#[test]
+fn a_rule_may_compare_a_formatted_field_to_a_literal() {
+    let equals = json!({ "path": ["detail", "kind"], "equals": "input.missing", "guarded": true,
+                         "require": ["reason"], "forbidOtherwise": true });
+    assert!(catalog(&when_on_a_formatted_field(equals)).is_ok());
+    let set = json!({ "path": ["detail", "kind"], "equals": "input.missing", "guarded": true,
+                      "forbidOtherwise": false, "set": { "reason": "input.missing" }, "require": [] });
+    let rendered = catalog(&when_on_a_formatted_field(set))
+        .expect("a literal is not checked against a format");
+    let s = json_schema::documents(&rendered)
+        .into_iter()
+        .find(|d| d.id == "parley-vous.tiny")
+        .expect("tiny")
+        .value;
+    assert_eq!(
+        s["then"]["properties"]["detail"]["properties"]["reason"]["const"],
+        "input.missing"
+    );
+}
