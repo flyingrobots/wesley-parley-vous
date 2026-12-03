@@ -440,9 +440,12 @@ mod tests {
 
     /// A synthetic checker-state test: it hands the checker a state the vocabulary would refuse (a
     /// constant `false` against a rule that waits for `true`), because that is the only way to
-    /// reach the holding branch by absence alone. The vocabulary requires a rule's value to be one
-    /// the trigger field can hold, so from SDL a present value always reaches the holding branch
-    /// too, and the absent term of `holds` can change no SDL outcome; this test pins it.
+    /// reach the holding branch by absence alone. This is about an optional trigger: an optional
+    /// constant must match the value the vocabulary validated, and any other optional caller field
+    /// keeps its declared domain, so from SDL a present value reaches the holding branch whenever
+    /// absence does, and the absent term of `holds` changes no SDL outcome for it; this test pins
+    /// it. It is not true of a stamped trigger, whose domain is the writer's narrower one: `seq`
+    /// starts at 1, so a rule on `seq` with `equals: 0` (which the vocabulary accepts) never holds.
     ///
     /// The SDL coverage of absence is the other side, the forbidding branch of a guarded rule and
     /// the unguarded rule that never forbids: `an_unguarded_trigger_holds_when_an_optional_field_is_absent`
