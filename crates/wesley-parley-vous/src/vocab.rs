@@ -492,11 +492,8 @@ fn check_value(v: &Json, field: &Value, at: &str) -> Result<(), Error> {
         }
         Value::String(c) => match v.as_str() {
             Some(s) => {
-                if c.format.is_some() {
-                    return fail(format!(
-                        "{at} is {v}, but a literal cannot be checked against a format here"
-                    ));
-                }
+                // A format is not checked here: the Parley-vous core checks formats, and this
+                // generator has no regular expression to do it with.
                 c.min_length.is_none_or(|m| s.chars().count() as u64 >= m)
             }
             None => false,
