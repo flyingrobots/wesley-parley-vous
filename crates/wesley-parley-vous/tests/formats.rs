@@ -169,23 +169,67 @@ fn when_on_a_formatted_field(rule: Value) -> WesleyIR {
 }
 
 /// The generator does not check a rule's literal against a format: the Parley-vous core checks
-/// formats, and the generator has no regular expression to do it with.
+/// formats, and the generator has no regular expression to do it with. The literals here are not
+/// `parley-vous-code`s (a capital, a space, a bang), and each reaches its place in the schema.
 #[test]
-fn a_rule_may_compare_a_formatted_field_to_a_literal() {
-    let equals = json!({ "path": ["detail", "kind"], "equals": "input.missing", "guarded": true,
-                         "require": ["reason"], "forbidOtherwise": true });
-    assert!(catalog(&when_on_a_formatted_field(equals)).is_ok());
-    let set = json!({ "path": ["detail", "kind"], "equals": "input.missing", "guarded": true,
-                      "forbidOtherwise": false, "set": { "reason": "input.missing" }, "require": [] });
-    let rendered = catalog(&when_on_a_formatted_field(set))
-        .expect("a literal is not checked against a format");
-    let s = json_schema::documents(&rendered)
-        .into_iter()
-        .find(|d| d.id == "parley-vous.tiny")
-        .expect("tiny")
-        .value;
-    assert_eq!(
-        s["then"]["properties"]["detail"]["properties"]["reason"]["const"],
-        "input.missing"
+fn a_rule_may_compare_a_formatted_field_to_a_literal_outside_the_format() {
+    let outside = "Not A Code!";
+    let also_outside = "Also Not-A-Code?";
+    let schema_of = |rule: Value| {
+        let c = catalog(&when_on_a_formatted_field(rule))
+            .expect("a literal is not checked against a format");
+        json_schema::documents(&c)
+            .into_iter()
+            .find(|d| d.id == "parley-vous.tiny")
+            .expect("tiny")
+            .value
+    };
+
+    let equals = schema_of(
+        json!({ "path": ["detail", "kind"], "equals": outside, "guarded": true,
+                                   "require": ["reason"], "forbidOtherwise": true }),
     );
+    assert_eq!(
+        equals["if"]["properties"]["detail"]["properties"]["kind"]["const"], outside,
+        "{equals}"
+    );
+
+    let set = schema_of(
+        json!({ "path": ["detail", "kind"], "equals": outside, "guarded": true,
+                                "forbidOtherwise": false, "set": { "reason": also_outside },
+                                "require": [] }),
+    );
+    assert_eq!(
+        set["if"]["properties"]["detail"]["properties"]["kind"]["const"], outside,
+        "{set}"
+    );
+    assert_eq!(
+        set["then"]["properties"]["detail"]["properties"]["reason"]["const"], also_outside,
+        "{set}"
+    );
+}
+
+/// An object no message reaches is scanned too, so its format name is held to the seven.
+#[test]
+fn an_unreferenced_object_with_another_format_name_is_refused() {
+    let unused = |name: &str| {
+        let mut ir = serde_json::to_value(tiny(json!({}))).expect("ir");
+        ir["types"].as_array_mut().expect("types").push(json!({
+            "name": "Unused", "kind": "OBJECT", "directives": { "parley_vous_open": true }, "fields": [
+                { "name": "link", "type": { "base": "String", "nullable": false, "isList": false },
+                  "directives": { "parley_vous_format": { "name": name } } }
+            ]
+        }));
+        serde_json::from_value::<WesleyIR>(ir).expect("a well-formed IR")
+    };
+    let e = match catalog(&unused("uri")) {
+        Ok(_) => panic!("expected a refusal"),
+        Err(e) => e.to_string(),
+    };
+    assert!(e.starts_with("Parley-vous vocabulary:"), "{e}");
+    assert!(e.contains("Unused.link") && e.contains("\"uri\""), "{e}");
+    for known in NAMES {
+        assert!(e.contains(known), "{e}");
+    }
+    assert!(catalog(&unused("parley-vous-code")).is_ok());
 }
