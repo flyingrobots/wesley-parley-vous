@@ -134,13 +134,10 @@ pub enum Value {
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StringConstraints {
-    /// An ECMA-262 regular expression the string matches.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub pattern: Option<String>,
     /// The fewest characters.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub min_length: Option<u64>,
-    /// A JSON Schema format name.
+    /// One of the formats of Parley-vous (`vocab::FORMAT_NAMES`), which the Parley-vous core checks.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub format: Option<String>,
 }

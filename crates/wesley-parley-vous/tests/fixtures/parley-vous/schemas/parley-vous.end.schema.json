@@ -46,8 +46,8 @@
     },
     "receipt": {
       "type": "string",
-      "pattern": "^/",
       "minLength": 2,
+      "format": "parley-vous-absolute-path",
       "description": "The receipt path, absolute, as the bootstrap line declared it."
     },
     "redacted": {

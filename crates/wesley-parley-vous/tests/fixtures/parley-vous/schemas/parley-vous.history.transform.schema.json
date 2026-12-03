@@ -41,7 +41,7 @@
     },
     "sha256": {
       "type": "string",
-      "pattern": "^[0-9a-f]{64}$",
+      "format": "parley-vous-sha256",
       "description": "SHA-256, hex, of the transform's source text as the runtime renders it. It tells two projections apart and pins which one wrote this copy; it is not a build identity, and nothing fetches it."
     },
     "_schema": {

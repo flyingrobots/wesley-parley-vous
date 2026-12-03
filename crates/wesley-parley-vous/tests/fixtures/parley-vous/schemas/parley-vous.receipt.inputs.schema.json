@@ -51,11 +51,11 @@
           },
           "sha256": {
             "type": "string",
-            "pattern": "^[0-9a-f]{64}$"
+            "format": "parley-vous-sha256"
           },
           "error": {
             "type": "string",
-            "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)+$",
+            "format": "parley-vous-code",
             "description": "Why the input could not be read; no digest then."
           }
         },

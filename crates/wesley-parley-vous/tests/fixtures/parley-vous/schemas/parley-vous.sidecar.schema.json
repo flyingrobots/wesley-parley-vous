@@ -44,8 +44,8 @@
     },
     "path": {
       "type": "string",
-      "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+$",
       "minLength": 1,
+      "format": "parley-vous-relative-path",
       "description": "Relative to the receipt's directory; never absolute, never escaping it."
     },
     "bytes": {
@@ -56,7 +56,7 @@
     },
     "sha256": {
       "type": "string",
-      "pattern": "^[0-9a-f]{64}$",
+      "format": "parley-vous-sha256",
       "description": "SHA-256 of the stored bytes; not the semantic digest of §7.1."
     },
     "_schema": {
