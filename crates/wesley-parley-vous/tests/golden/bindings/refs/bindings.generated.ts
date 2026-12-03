@@ -215,7 +215,8 @@ export function readMarked(line: unknown): Read<Message0> {
             }
         };
     }
-    if (record.event !== "result") {
+    const event = record.event;
+    if (event !== "result") {
         return {
             ok: false,
             refusal: {
@@ -223,7 +224,7 @@ export function readMarked(line: unknown): Read<Message0> {
                 expected: [
                     "result"
                 ],
-                found: record.event
+                found: event
             }
         };
     }
@@ -341,7 +342,8 @@ export function readOptionalEnumEvent(line: unknown): Read<Message1> {
             }
         };
     }
-    if (record.event !== "a" && record.event !== "b") {
+    const event = record.event;
+    if (event !== "a" && event !== "b") {
         return {
             ok: false,
             refusal: {
@@ -350,7 +352,7 @@ export function readOptionalEnumEvent(line: unknown): Read<Message1> {
                     "a",
                     "b"
                 ],
-                found: record.event
+                found: event
             }
         };
     }
@@ -458,7 +460,8 @@ export function readOptionalEvent(line: unknown): Read<Message2> {
             }
         };
     }
-    if (record.event !== "result") {
+    const event = record.event;
+    if (event !== "result") {
         return {
             ok: false,
             refusal: {
@@ -466,7 +469,7 @@ export function readOptionalEvent(line: unknown): Read<Message2> {
                 expected: [
                     "result"
                 ],
-                found: record.event
+                found: event
             }
         };
     }

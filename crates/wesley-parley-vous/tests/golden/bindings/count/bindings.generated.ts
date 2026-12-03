@@ -154,7 +154,8 @@ export function readCountResult(line: unknown): Read<Message0> {
             }
         };
     }
-    if (record.event !== "result") {
+    const event = record.event;
+    if (event !== "result") {
         return {
             ok: false,
             refusal: {
@@ -162,7 +163,7 @@ export function readCountResult(line: unknown): Read<Message0> {
                 expected: [
                     "result"
                 ],
-                found: record.event
+                found: event
             }
         };
     }

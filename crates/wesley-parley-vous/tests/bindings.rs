@@ -137,7 +137,10 @@ static NPX: std::sync::Mutex<()> = std::sync::Mutex::new(());
 fn checkout() -> Option<PathBuf> {
     match std::env::var_os("PARLEY_VOUS_DIR") {
         Some(dir) => {
-            let dir = PathBuf::from(dir);
+            // Absolute, since the tsconfig that names it lives in another directory.
+            let dir = std::fs::canonicalize(PathBuf::from(&dir)).unwrap_or_else(|e| {
+                panic!("PARLEY_VOUS_DIR {}: {e}", PathBuf::from(&dir).display())
+            });
             let head = Command::new("git")
                 .args(["-C"])
                 .arg(&dir)
@@ -383,6 +386,8 @@ fn the_evaluated_schema_has_the_json_documents_own_properties_and_the_enum_event
         .contains(&serde_json::json!("__proto__")));
     assert_eq!(report["protoIsOwn"], true, "{report}");
     assert_eq!(report["phaseStarted"], true, "{report}");
+    assert_eq!(report["flippingOk"], true, "{report}");
+    assert_eq!(report["eventReads"], 1, "{report}");
     assert_eq!(report["phaseMissing"], false, "{report}");
     assert_eq!(report["phaseOutsideEnum"]["ok"], false, "{report}");
     assert_eq!(

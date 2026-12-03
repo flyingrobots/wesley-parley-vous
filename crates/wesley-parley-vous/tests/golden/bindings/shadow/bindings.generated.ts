@@ -151,7 +151,8 @@ export function readOmit(line: unknown): Read<Message0> {
             }
         };
     }
-    if (record.event !== "result") {
+    const event = record.event;
+    if (event !== "result") {
         return {
             ok: false,
             refusal: {
@@ -159,7 +160,7 @@ export function readOmit(line: unknown): Read<Message0> {
                 expected: [
                     "result"
                 ],
-                found: record.event
+                found: event
             }
         };
     }
@@ -281,7 +282,8 @@ export function readPick(line: unknown): Read<Message1> {
             }
         };
     }
-    if (record.event !== "result") {
+    const event = record.event;
+    if (event !== "result") {
         return {
             ok: false,
             refusal: {
@@ -289,7 +291,7 @@ export function readPick(line: unknown): Read<Message1> {
                 expected: [
                     "result"
                 ],
-                found: record.event
+                found: event
             }
         };
     }
@@ -413,7 +415,8 @@ export function readRequired(line: unknown): Read<Message2> {
             }
         };
     }
-    if (record.event !== "a" && record.event !== "b") {
+    const event = record.event;
+    if (event !== "a" && event !== "b") {
         return {
             ok: false,
             refusal: {
@@ -422,7 +425,7 @@ export function readRequired(line: unknown): Read<Message2> {
                     "a",
                     "b"
                 ],
-                found: record.event
+                found: event
             }
         };
     }

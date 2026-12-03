@@ -98,11 +98,20 @@ pub fn render(catalog: &Catalog, types_module: &str) -> Result<String, Error> {
         items.push(given_function());
     }
 
+    // Each schema is built once, and not at all for a catalog of protocol messages alone.
+    let documents: std::collections::HashMap<String, json_schema::Document> = if any_emit {
+        json_schema::documents(catalog)
+            .into_iter()
+            .map(|d| (d.id.clone(), d))
+            .collect()
+    } else {
+        std::collections::HashMap::new()
+    };
+
     for (plan, message) in plans.iter().zip(&catalog.messages) {
         if plan.tool_owned {
-            let document = json_schema::documents(catalog)
-                .into_iter()
-                .find(|d| d.id == plan.id)
+            let document = documents
+                .get(&plan.id)
                 .ok_or_else(|| Error::Render(format!("no schema for {}", plan.id)))?;
             items.push(export_const(
                 &plan.schema_const,
@@ -176,6 +185,7 @@ impl Plan {
         let mut omitted = Vec::new();
         let mut remaining = 0;
         for field in &object.fields {
+            check_writer_field(&message.object, field)?;
             match classify(field) {
                 Role::EventConst(value) => {
                     events = Some(vec![value.clone()]);
@@ -205,6 +215,12 @@ impl Plan {
                 message.object
             ))
         })?;
+        if events.iter().any(String::is_empty) {
+            return Err(Error::Render(format!(
+                "message {}: `event` allows an empty name, which the writer refuses; every event must be a non-empty string",
+                message.object
+            )));
+        }
         refuse_rules_that_forbid_event(&message.object, &object.rules, &events)?;
         let name = &message.object;
         let lower = lower_first(name);
@@ -279,6 +295,43 @@ fn classify(field: &Field) -> Role {
         },
         _ => Role::Given,
     }
+}
+
+/// Refuses a field the writer stamps (`t`, `seq`, `run`, `_schema`) that is declared with a type
+/// the stamped value does not have: the function leaves it out and the writer fills it, so the
+/// line would fail the message's own schema. `t` and `seq` are integers (or a number constant),
+/// `run` a string (or a string constant), and `_schema` the message reference.
+fn check_writer_field(message: &str, field: &Field) -> Result<(), Error> {
+    let fits = match field.name.as_str() {
+        "t" | "seq" => matches!(
+            &field.value,
+            Value::Integer { .. }
+                | Value::Const {
+                    value: serde_json::Value::Number(_)
+                }
+        ),
+        "run" => matches!(
+            &field.value,
+            Value::String(_)
+                | Value::Const {
+                    value: serde_json::Value::String(_)
+                }
+        ),
+        "_schema" => matches!(field.value, Value::MessageRef { .. }),
+        _ => return Ok(()),
+    };
+    if fits {
+        return Ok(());
+    }
+    let wanted = match field.name.as_str() {
+        "t" | "seq" => "an integer",
+        "run" => "a string",
+        _ => "the message reference (@parley_vous_message_ref)",
+    };
+    Err(Error::Render(format!(
+        "message {message}: field `{}` is stamped by the writer as {wanted}, but is declared with another type, so no emitted line could satisfy the message's schema",
+        field.name
+    )))
 }
 
 /// Refuses a rule that can forbid `event`.
@@ -715,17 +768,13 @@ fn read_function(plan: &Plan, message: &Message) -> Result<ast::ModuleItem, Erro
             ]),
         ));
     }
+    // `event` is read once, and that value is what is compared and what is reported.
+    body.push(const_stmt("event", None, member(record.clone(), "event")));
     // `event` is one of the values the SDL allows: its constant, or the members of its enum.
     let outside = plan
         .events
         .iter()
-        .map(|event| {
-            binary(
-                ast::BinaryOp::NotEqEq,
-                member(record.clone(), "event"),
-                str_expr(event),
-            )
-        })
+        .map(|event| binary(ast::BinaryOp::NotEqEq, ident_expr("event"), str_expr(event)))
         .reduce(|all, next| binary(ast::BinaryOp::LogicalAnd, all, next))
         .ok_or_else(|| {
             Error::Render(format!(
@@ -753,7 +802,7 @@ fn read_function(plan: &Plan, message: &Message) -> Result<ast::ModuleItem, Erro
                         .collect(),
                 }),
             ),
-            kv("found", member(record, "event")),
+            kv("found", ident_expr("event")),
         ]),
     ));
     body.push(return_stmt(object_expr(vec![

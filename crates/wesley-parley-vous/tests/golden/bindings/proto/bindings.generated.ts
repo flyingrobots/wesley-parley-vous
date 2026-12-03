@@ -166,7 +166,8 @@ export function readOdd(line: unknown): Read<Message0> {
             }
         };
     }
-    if (record.event !== "result") {
+    const event = record.event;
+    if (event !== "result") {
         return {
             ok: false,
             refusal: {
@@ -174,7 +175,7 @@ export function readOdd(line: unknown): Read<Message0> {
                 expected: [
                     "result"
                 ],
-                found: record.event
+                found: event
             }
         };
     }
@@ -297,7 +298,8 @@ export function readOnlyProto(line: unknown): Read<Message1> {
             }
         };
     }
-    if (record.event !== "result") {
+    const event = record.event;
+    if (event !== "result") {
         return {
             ok: false,
             refusal: {
@@ -305,7 +307,7 @@ export function readOnlyProto(line: unknown): Read<Message1> {
                 expected: [
                     "result"
                 ],
-                found: record.event
+                found: event
             }
         };
     }

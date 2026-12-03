@@ -8,7 +8,14 @@ const json = JSON.parse(readFileSync(process.argv[2]!, "utf8")) as { properties:
 const own = (o: object) => Object.getOwnPropertyNames(o);
 const properties = (oddSchema as { properties: object }).properties;
 const stamp = { id: "list.phase", version: "1.0.0" };
+// An `event` getter that names two allowed events in turn is read once.
+let eventReads = 0;
+const flipping = { _schema: stamp, get event() { eventReads += 1; return eventReads === 1 ? "finished" : "started"; } };
+const flippingRead = readPhase(flipping);
+
 const report = {
+  flippingOk: flippingRead.ok,
+  eventReads,
   jsonKeys: own(json.properties),
   evaluatedKeys: own(properties),
   protoIsOwn: Object.hasOwn(properties, "__proto__"),

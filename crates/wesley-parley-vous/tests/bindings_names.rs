@@ -147,3 +147,72 @@ fn a_rule_whose_forbidding_branch_cannot_be_reached_is_allowed() {
         "{err}"
     );
 }
+
+fn tool_message(body: &str) -> String {
+    format!(
+        r#"{HEAD}scalar Int64 @parley_vous_int64
+type M @parley_vous_message(id: "x.m", version: "1.0.0", title: "x m") @parley_vous_open {{
+{body}
+  _schema: SchemaRef! @parley_vous_message_ref
+}}"#
+    )
+}
+
+#[test]
+fn an_empty_event_name_is_refused_naming_the_message() {
+    for event in [
+        r#"event: String! @parley_vous_const(string: "")"#,
+        r#"event: String! @parley_vous_enum(values: ["a", ""])"#,
+    ] {
+        let err = render(&tool_message(event))
+            .expect_err("refused")
+            .to_string();
+        assert!(
+            err.contains("M") && err.contains("empty") && err.contains("event"),
+            "{err}"
+        );
+    }
+}
+
+#[test]
+fn a_schema_field_that_is_not_the_message_reference_is_refused() {
+    let sdl = format!(
+        r#"{HEAD}type M @parley_vous_message(id: "x.m", version: "1.0.0", title: "x m") @parley_vous_open {{
+  event: String! @parley_vous_const(string: "result")
+  _schema: String!
+}}"#
+    );
+    let err = render(&sdl).expect_err("refused").to_string();
+    assert!(err.contains("M") && err.contains("_schema"), "{err}");
+}
+
+#[test]
+fn a_writer_stamped_field_declared_with_another_type_is_refused_naming_the_field() {
+    for (field, name) in [
+        ("run: Boolean!", "run"),
+        ("seq: String!", "seq"),
+        ("t: Boolean!", "t"),
+    ] {
+        let body = format!("  event: String! @parley_vous_const(string: \"result\")\n  {field}");
+        let err = render(&tool_message(&body))
+            .expect_err("refused")
+            .to_string();
+        assert!(
+            err.contains("M") && err.contains(&format!("`{name}`")),
+            "{err}"
+        );
+    }
+    // The types the writer stamps are accepted.
+    let body = "  event: String! @parley_vous_const(string: \"result\")\n  run: String!\n  seq: Int!\n  t: Int64!";
+    render(&tool_message(body)).expect("renders");
+}
+
+#[test]
+fn parley_vouss_own_sdl_renders_its_bindings() {
+    let sdl = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/parley-vous/parley-vous.graphql"),
+    )
+    .expect("sdl");
+    render(&sdl).expect("renders");
+}

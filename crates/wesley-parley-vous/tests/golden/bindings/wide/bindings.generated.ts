@@ -138,7 +138,8 @@ export function readDone(line: unknown): Read<Message0> {
             }
         };
     }
-    if (record.event !== "done") {
+    const event = record.event;
+    if (event !== "done") {
         return {
             ok: false,
             refusal: {
@@ -146,7 +147,7 @@ export function readDone(line: unknown): Read<Message0> {
                 expected: [
                     "done"
                 ],
-                found: record.event
+                found: event
             }
         };
     }
@@ -296,7 +297,8 @@ export function readListResult(line: unknown): Read<Message1> {
             }
         };
     }
-    if (record.event !== "result") {
+    const event = record.event;
+    if (event !== "result") {
         return {
             ok: false,
             refusal: {
@@ -304,7 +306,7 @@ export function readListResult(line: unknown): Read<Message1> {
                 expected: [
                     "result"
                 ],
-                found: record.event
+                found: event
             }
         };
     }
@@ -424,7 +426,8 @@ export function readPhase(line: unknown): Read<Message2> {
             }
         };
     }
-    if (record.event !== "started" && record.event !== "finished") {
+    const event = record.event;
+    if (event !== "started" && event !== "finished") {
         return {
             ok: false,
             refusal: {
@@ -433,7 +436,7 @@ export function readPhase(line: unknown): Read<Message2> {
                     "started",
                     "finished"
                 ],
-                found: record.event
+                found: event
             }
         };
     }
@@ -485,7 +488,8 @@ export function readWarned(line: unknown): Read<Message3> {
             }
         };
     }
-    if (record.event !== "warning") {
+    const event = record.event;
+    if (event !== "warning") {
         return {
             ok: false,
             refusal: {
@@ -493,7 +497,7 @@ export function readWarned(line: unknown): Read<Message3> {
                 expected: [
                     "warning"
                 ],
-                found: record.event
+                found: event
             }
         };
     }
