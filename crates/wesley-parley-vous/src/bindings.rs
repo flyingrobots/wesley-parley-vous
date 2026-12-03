@@ -339,6 +339,35 @@ fn emit_function(plan: &Plan) -> ast::ModuleItem {
                         vec![ident_expr("fields"), str_expr(name)],
                     ),
                 ));
+                if !*optional {
+                    // A required value that is `undefined` is no value: the writer would drop the
+                    // property and write a line without it. `null` is a value.
+                    body.push(ast::Stmt::If(ast::IfStmt {
+                        span: DUMMY_SP,
+                        test: Box::new(binary(
+                            ast::BinaryOp::EqEqEq,
+                            ident_expr(&local),
+                            ident_expr("undefined"),
+                        )),
+                        cons: Box::new(ast::Stmt::Throw(ast::ThrowStmt {
+                            span: DUMMY_SP,
+                            arg: Box::new(ast::Expr::New(ast::NewExpr {
+                                span: DUMMY_SP,
+                                ctxt: SyntaxContext::empty(),
+                                callee: Box::new(ident_expr("TypeError")),
+                                args: Some(vec![ast::ExprOrSpread {
+                                    spread: None,
+                                    expr: Box::new(str_expr(&format!(
+                                        "{}: the required field `{name}` is missing",
+                                        plan.emit_fn
+                                    ))),
+                                }]),
+                                type_args: None,
+                            })),
+                        })),
+                        alt: None,
+                    }));
+                }
                 if *optional {
                     // An optional field is absent when unset, never `undefined` or null.
                     members.push(spread(ast::Expr::Cond(ast::CondExpr {

@@ -159,6 +159,7 @@ export type MarkedFields = Omit<Message0, "event" | "t" | "seq" | "run" | "ident
 };
 export function emitMarked(run: Run, fields: MarkedFields): number {
     const field1 = givenField(fields, "enabled");
+    if (field1 === undefined) throw new TypeError("emitMarked: the required field `enabled` is missing");
     const field2 = givenField(fields, "marker");
     return run.result({
         event: "result",
@@ -295,6 +296,7 @@ export type OptionalEnumEventFields = Omit<Message1, "t" | "seq" | "run" | "_sch
 } & Required<Pick<Message1, "event">>;
 export function emitOptionalEnumEvent(run: Run, fields: OptionalEnumEventFields): number {
     const field0 = givenField(fields, "event");
+    if (field0 === undefined) throw new TypeError("emitOptionalEnumEvent: the required field `event` is missing");
     return run.result({
         event: field0
     }, optionalEnumEventEmits);

@@ -245,6 +245,7 @@ export type ListResultFields = Omit<Message1, "event" | "t" | "seq" | "run" | "_
 };
 export function emitListResult(run: Run, fields: ListResultFields): number {
     const field1 = givenField(fields, "entries");
+    if (field1 === undefined) throw new TypeError("emitListResult: the required field `entries` is missing");
     const field2 = givenField(fields, "note");
     return run.result({
         event: "result",
@@ -379,6 +380,7 @@ export type PhaseFields = Omit<Message2, "t" | "seq" | "run" | "_schema"> & {
 };
 export function emitPhase(run: Run, fields: PhaseFields): number {
     const field0 = givenField(fields, "event");
+    if (field0 === undefined) throw new TypeError("emitPhase: the required field `event` is missing");
     return run.result({
         event: field0
     }, phaseEmits);

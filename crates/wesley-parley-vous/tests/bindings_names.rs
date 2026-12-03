@@ -526,20 +526,30 @@ fn a_rule_that_forbids_a_constant_the_emitter_fills_is_refused() {
 
 #[test]
 fn both_branches_of_a_rule_are_analysed_for_a_stamped_trigger() {
-    // `seq` equals 1 on the first tool line only: both branches are reachable. The holds branch
-    // requires `note`, which the caller controls; the forbidding branch would forbid `run`.
+    // `seq` equals 1 on the first tool line only: both branches are reachable. The forbidding
+    // branch would forbid `run`, which the writer always stamps.
     let sdl = gated(
         r#"@parley_vous_open @parley_vous_when(path: ["seq"], equals: 1, guarded: true, require: ["run"], forbidOtherwise: true)"#,
         "  seq: Int!\n  run: String @parley_vous_optional",
     );
     let err = render(&sdl).expect_err("refused").to_string();
     assert!(err.contains("`run`"), "{err}");
-    // A trigger no stamp can satisfy has no holds branch to analyse, only the forbidding one.
-    let never = gated(
-        r#"@parley_vous_open @parley_vous_when(path: ["seq"], equals: 0, guarded: true, require: ["note"], forbidOtherwise: true)"#,
-        "  seq: Int!\n  note: String @parley_vous_optional",
+    // A trigger no stamp can satisfy has no holding branch, so its `set` never applies. `seq` is
+    // stamped from 1, so `equals: 0` is unreachable, and `equals: 1` is reached on the first line.
+    let rule = |equals: u8| {
+        gated(
+            &format!(
+                r#"@parley_vous_open @parley_vous_when(path: ["seq"], equals: {equals}, guarded: true, set: {{seq: 5}})"#
+            ),
+            "  seq: Int!",
+        )
+    };
+    render(&rule(0)).expect("no stamp makes the rule fire");
+    let err = render(&rule(1)).expect_err("refused").to_string();
+    assert!(
+        err.contains("`seq`") && err.contains("@parley_vous_when"),
+        "{err}"
     );
-    render(&never).expect("`note` is the caller's, and no stamp makes the rule fire");
 }
 
 #[test]
@@ -645,4 +655,32 @@ fn a_caller_enum_trigger_keeps_its_finite_domain() {
         err.contains("`seq`") && err.contains("@parley_vous_when"),
         "{err}"
     );
+}
+
+#[test]
+fn rules_that_could_not_hold_together_through_a_supplied_field_are_unsupported() {
+    // An exclusive rule between the stamped `seq` and `note`, and a `when` that requires `note`
+    // whenever `event` is `"result"`: no line passes both, though each alone looks compatible.
+    let combined = gated(
+        r#"@parley_vous_open @parley_vous_exclusive(fields: ["seq", "note"]) @parley_vous_when(path: ["event"], equals: "result", guarded: true, require: ["note"], forbidOtherwise: false)"#,
+        "  seq: Int @parley_vous_optional\n  note: String @parley_vous_optional",
+    );
+    let err = render(&combined).expect_err("refused").to_string();
+    assert!(
+        err.contains("unsupported")
+            && err.contains("@parley_vous_exclusive")
+            && err.contains("@parley_vous_when"),
+        "{err}"
+    );
+    // Each rule alone, and several rules among caller fields, are analysed as before.
+    let one = gated(
+        r#"@parley_vous_open @parley_vous_exclusive(fields: ["seq", "note"])"#,
+        "  seq: Int @parley_vous_optional\n  note: String @parley_vous_optional",
+    );
+    render(&one).expect("one rule alone");
+    let callers = gated(
+        r#"@parley_vous_open @parley_vous_exclusive(fields: ["a", "b"]) @parley_vous_when(path: ["a"], equals: "x", guarded: true, require: ["b"], forbidOtherwise: false)"#,
+        "  a: String @parley_vous_optional\n  b: String @parley_vous_optional",
+    );
+    render(&callers).expect("rules among caller fields");
 }

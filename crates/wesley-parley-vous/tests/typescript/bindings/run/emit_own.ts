@@ -90,11 +90,27 @@ emitCountResult(
       key === "files" ? { value: 9, enumerable: true, configurable: true } : undefined,
   }),
 );
+// A Proxy with only a `get` trap exposes no property, so a required field is missing and the
+// emit function says so instead of writing a line without it.
 const getOnly = capture();
-emitCountResult(
-  getOnly.run,
-  new Proxy({} as { files: number }, { get: (_target, key) => (key === "files" ? 9 : undefined) }),
-);
+let getOnlyThrew = "";
+try {
+  emitCountResult(
+    getOnly.run,
+    new Proxy({} as { files: number }, { get: (_target, key) => (key === "files" ? 9 : undefined) }),
+  );
+} catch (e) {
+  getOnlyThrew = e instanceof TypeError ? e.message : "other";
+}
+// A required field that is `undefined` is missing too, and `null` is a value.
+let undefinedThrew = false;
+try {
+  emitCountResult(capture().run, { files: undefined } as unknown as { files: number });
+} catch (e) {
+  undefinedThrew = e instanceof TypeError;
+}
+const nullKept = capture();
+emitCountResult(nullKept.run, { files: null } as unknown as { files: number });
 
 // Nothing on this realm's Object.prototype is read or invoked: not a data value, and not an
 // accessor, which is never run.
@@ -171,7 +187,9 @@ console.log(
     foreignOddKeys: Object.getOwnPropertyNames(foreignOdd.payload()),
     foreignFiles: foreignFiles.payload().files,
     proxyFiles: proxied.payload().files,
-    getOnlyFilesAbsent: getOnly.payload().files === undefined,
+    getOnlyThrew,
+    undefinedThrew,
+    nullKept: nullKept.payload().files === null,
     hostedNote: own(hosted.payload(), "note"),
     hostedOwnNote: hostedOwn.payload().note,
     accessorRuns,

@@ -292,6 +292,44 @@ pub(crate) fn check(catalog: &Catalog, object: &Object, prods: &[Production]) ->
         }
     }
 
+    // The rules are analysed one at a time, so a message whose rules interact through a field the
+    // function or the writer supplies is outside the analysis: no line might satisfy them jointly
+    // while each one alone is compatible.
+    let rules = &object.rules;
+    let rule_fields = |names: Vec<&str>| {
+        names
+            .iter()
+            .any(|n| get(n).is_some_and(Production::supplied))
+    };
+    let mut involved: Vec<&str> = Vec::new();
+    if let Some([a, b]) = &rules.exclusive {
+        if rule_fields(vec![a, b]) {
+            involved.push("@parley_vous_exclusive");
+        }
+    }
+    if let Some(names) = &rules.any_non_empty {
+        if rule_fields(names.iter().map(String::as_str).collect()) {
+            involved.push("@parley_vous_any_non_empty");
+        }
+    }
+    if let Some(when) = &rules.when {
+        let mut names: Vec<&str> = when.path.iter().take(1).map(String::as_str).collect();
+        names.extend(when.require.iter().map(String::as_str));
+        names.extend(when.set.keys().map(String::as_str));
+        if rule_fields(names) {
+            involved.push("@parley_vous_when");
+        }
+    }
+    let rule_count = usize::from(rules.exclusive.is_some())
+        + usize::from(rules.any_non_empty.is_some())
+        + usize::from(rules.when.is_some());
+    if rule_count >= 2 && !involved.is_empty() {
+        return Verdict::Unsupported(format!(
+            "the message has several cross-field rules and {} concern a field the emit function or the writer supplies; the analysis covers one such rule at a time, so a combination whose rules could not hold together is not analysed",
+            involved.join(", ")
+        ));
+    }
+
     if let Some([a, b]) = &object.rules.exclusive {
         if let (Some(pa), Some(pb)) = (get(a), get(b)) {
             // Both in every record, and one of them put there by the function or the writer.

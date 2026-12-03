@@ -106,6 +106,7 @@ export type CountResultFields = Omit<Message0, "event" | "t" | "seq" | "run" | "
 };
 export function emitCountResult(run: Run, fields: CountResultFields): number {
     const field1 = givenField(fields, "files");
+    if (field1 === undefined) throw new TypeError("emitCountResult: the required field `files` is missing");
     return run.result({
         event: "result",
         files: field1

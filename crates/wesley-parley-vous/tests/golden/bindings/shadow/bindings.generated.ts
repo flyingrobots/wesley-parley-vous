@@ -103,6 +103,7 @@ export type OmitFields = Omit<Message0, "event" | "t" | "seq" | "run" | "_schema
 };
 export function emitOmit(run: Run, fields: OmitFields): number {
     const field1 = givenField(fields, "count");
+    if (field1 === undefined) throw new TypeError("emitOmit: the required field `count` is missing");
     return run.result({
         event: "result",
         count: field1
@@ -234,6 +235,7 @@ export type PickFields = Omit<Message1, "event" | "t" | "seq" | "run" | "_schema
 };
 export function emitPick(run: Run, fields: PickFields): number {
     const field1 = givenField(fields, "count");
+    if (field1 === undefined) throw new TypeError("emitPick: the required field `count` is missing");
     return run.result({
         event: "result",
         count: field1
@@ -366,7 +368,9 @@ export type RequiredFields = Omit<Message2, "t" | "seq" | "run" | "_schema"> & {
 } & Required<Pick<Message2, "event">>;
 export function emitRequired(run: Run, fields: RequiredFields): number {
     const field0 = givenField(fields, "event");
+    if (field0 === undefined) throw new TypeError("emitRequired: the required field `event` is missing");
     const field1 = givenField(fields, "count");
+    if (field1 === undefined) throw new TypeError("emitRequired: the required field `count` is missing");
     return run.result({
         event: field0,
         count: field1
