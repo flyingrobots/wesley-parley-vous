@@ -198,6 +198,17 @@ PY
     && python3 -I "$writer" --vendor-info >/dev/null
 }
 
+# 0. The generator's format names equal the names in Parley-vous's conformance file, for the commit
+#    built here. This runs before any generation, so a format that Parley-vous adds and uses in its
+#    SDL is reported as a name only Parley-vous has, not as a generation failure first. The REQUIRE
+#    variable makes a missing checkout a failure, not a skip.
+format_names_agree() {
+  local rc=0
+  (cd /src/wesley-parley-vous && PARLEY_VOUS_DIR=/work/parley-vous PARLEY_VOUS_REQUIRE_CHECKOUT=1 cargo test --offline --locked -j 2 --test format_names) > "$out/format-names.log" 2>&1 || rc=$?
+  grep -E "^test |^test result|panicked|differ|Only in|^error" "$out/format-names.log"
+  return "$rc"
+}
+
 # 7. Rust: the generated module for Parley-vous's SDL is the one wesley-parley-vous compiles and
 #    round-trips in its own suite, which runs here offline. A generated module that differs from
 #    the golden fails the step: the suite compiles only the golden, so it would prove nothing.
@@ -212,9 +223,8 @@ rust_bindings() {
     return 1
   fi
   local rc=0
-  # PARLEY_VOUS_DIR makes tests/format_names.rs compare the generator's format names with the
-  # conformance file of the Parley-vous commit built here, and the REQUIRE variable makes a missing
-  # checkout a failure, not a skip.
+  # The format names are compared in their own step, earlier (format_names_agree); the same variables
+  # here keep the whole suite from skipping that comparison.
   (cd /src/wesley-parley-vous && PARLEY_VOUS_DIR=/work/parley-vous PARLEY_VOUS_REQUIRE_CHECKOUT=1 cargo test --offline --locked -j 2) > "$out/cargo-test.log" 2>&1 || rc=$?
   grep -E "^test result|FAILED|panicked|^error" "$out/cargo-test.log"
   return "$rc"
@@ -222,6 +232,7 @@ rust_bindings() {
 
 step "toolchain and pins" versions
 step "Parley-vous's own gate (bun test, check, typecheck)" parley_gate
+step "format names: the generator's equal Parley-vous's conformance file" format_names_agree
 step "lower Parley-vous's SDL with the pinned Wesley" lower
 step "17 generated schemas equal the hand-written ones as JSON values" schemas_equal
 step "wesley-parley-vous's fixtures and goldens are current with Parley-vous's SDL" fixtures_current
