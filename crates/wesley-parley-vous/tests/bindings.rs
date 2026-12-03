@@ -3,8 +3,8 @@
 //! surface of Parley-vous's `parley-vous/write` and `parley-vous/read`.
 //!
 //! The type checks and the run need a Parley-vous checkout at the commit `PARLEY_VOUS_COMMIT`
-//! names, in `PARLEY_VOUS_DIR`, with its dependencies installed (`bun install`). Without it they
-//! skip, unless `PARLEY_VOUS_REQUIRE_CHECKOUT` is set, which the `checks` workflow does. The release
+//! names, in `PARLEY_VOUS_BINDINGS_DIR`, with its dependencies installed (`bun install`). Without it they
+//! skip, unless `PARLEY_VOUS_BINDINGS_REQUIRE` is set, which the `checks` workflow does. The release
 //! gate and the end-to-end image set neither, and skip them.
 
 #[allow(dead_code)] // not every test file uses every helper
@@ -16,7 +16,7 @@ use std::process::Command;
 use wesley_parley_vous::{bindings, catalog, json_schema, typescript};
 
 /// The Parley-vous commit whose public API the checks run against.
-const PARLEY_VOUS_COMMIT: &str = "e5813c23e1cc8263f7f99fac75576b79b330772a";
+const PARLEY_VOUS_COMMIT: &str = "7e597408f154ccba38c13969145e195d734bc406";
 
 fn manifest() -> &'static Path {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -135,11 +135,14 @@ static NPX: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
 /// The checkout, or `None` off CI when none is named.
 fn checkout() -> Option<PathBuf> {
-    match std::env::var_os("PARLEY_VOUS_DIR") {
+    match std::env::var_os("PARLEY_VOUS_BINDINGS_DIR") {
         Some(dir) => {
             // Absolute, since the tsconfig that names it lives in another directory.
             let dir = std::fs::canonicalize(PathBuf::from(&dir)).unwrap_or_else(|e| {
-                panic!("PARLEY_VOUS_DIR {}: {e}", PathBuf::from(&dir).display())
+                panic!(
+                    "PARLEY_VOUS_BINDINGS_DIR {}: {e}",
+                    PathBuf::from(&dir).display()
+                )
             });
             let head = Command::new("git")
                 .args(["-C"])
@@ -150,7 +153,7 @@ fn checkout() -> Option<PathBuf> {
             let head = String::from_utf8_lossy(&head.stdout).trim().to_owned();
             assert_eq!(
                 head, PARLEY_VOUS_COMMIT,
-                "PARLEY_VOUS_DIR is at {head}, not at the pinned commit {PARLEY_VOUS_COMMIT}"
+                "PARLEY_VOUS_BINDINGS_DIR is at {head}, not at the pinned commit {PARLEY_VOUS_COMMIT}"
             );
             assert!(
                 dir.join("node_modules").is_dir(),
@@ -161,10 +164,10 @@ fn checkout() -> Option<PathBuf> {
         }
         None => {
             assert!(
-                std::env::var_os("PARLEY_VOUS_REQUIRE_CHECKOUT").is_none(),
-                "PARLEY_VOUS_REQUIRE_CHECKOUT is set, so the bindings must be checked against Parley-vous at {PARLEY_VOUS_COMMIT}: set PARLEY_VOUS_DIR"
+                std::env::var_os("PARLEY_VOUS_BINDINGS_REQUIRE").is_none(),
+                "PARLEY_VOUS_BINDINGS_REQUIRE is set, so the bindings must be checked against Parley-vous at {PARLEY_VOUS_COMMIT}: set PARLEY_VOUS_BINDINGS_DIR"
             );
-            eprintln!("skipping: PARLEY_VOUS_DIR names no Parley-vous checkout");
+            eprintln!("skipping: PARLEY_VOUS_BINDINGS_DIR names no Parley-vous checkout");
             None
         }
     }

@@ -30,7 +30,7 @@ jobs:
         uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
         with:
           repository: flyingrobots/parley-vous
-          ref: e5813c23e1cc8263f7f99fac75576b79b330772a
+          ref: 7e597408f154ccba38c13969145e195d734bc406
           path: parley-vous
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -43,6 +43,11 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: cargo test --workspace --all-targets --locked
         env:
+          # The bindings tests, at the commit they are pinned to (their own variables, since the
+          # e2e check sets PARLEY_VOUS_DIR to the Parley-vous it builds, at another commit).
+          PARLEY_VOUS_BINDINGS_DIR: ${{ github.workspace }}/parley-vous
+          PARLEY_VOUS_BINDINGS_REQUIRE: "1"
+          # The format-name comparison (tests/format_names.rs), against the same checkout.
           PARLEY_VOUS_DIR: ${{ github.workspace }}/parley-vous
           PARLEY_VOUS_REQUIRE_CHECKOUT: "1"
       - run: scripts/check-package.sh
