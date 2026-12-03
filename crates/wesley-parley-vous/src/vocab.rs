@@ -209,6 +209,19 @@ pub fn catalog(ir: &WesleyIR) -> Result<Catalog, Error> {
     })
 }
 
+/// A format name must be one of Parley-vous's. Checked in the scan of every type, so a type no
+/// message reaches is held to it too, and again where a field is lowered.
+fn check_format_name(format: &str, at: &str) -> Result<(), Error> {
+    if FORMAT_NAMES.contains(&format) {
+        Ok(())
+    } else {
+        fail(format!(
+            "{at}: @parley_vous_format(name: {format:?}) is not a format of Parley-vous; the names are {}",
+            FORMAT_NAMES.join(", ")
+        ))
+    }
+}
+
 fn check_placement(ir: &WesleyIR) -> Result<(), Error> {
     for t in &ir.types {
         for name in t.directives.keys() {
@@ -239,6 +252,14 @@ fn check_placement(ir: &WesleyIR) -> Result<(), Error> {
                 }
                 if !is_known(name) {
                     return fail(format!("{}.{}: unknown directive @{name}", t.name, f.name));
+                }
+                if name == "parley_vous_format" {
+                    if let Some(format) = f.directives[name.as_str()]
+                        .get("name")
+                        .and_then(serde_json::Value::as_str)
+                    {
+                        check_format_name(format, &format!("{}.{}", t.name, f.name))?;
+                    }
                 }
                 if ON_OBJECT.contains(&name.as_str()) || ON_SCALAR.contains(&name.as_str()) {
                     return fail(format!(
@@ -702,12 +723,7 @@ fn set_string_constraint(
         "parley_vous_minLength" => sc.min_length = Some(u64_arg(c, key, at)?),
         _ => {
             let format = string_arg(c, key, at)?;
-            if !FORMAT_NAMES.contains(&format.as_str()) {
-                return fail(format!(
-                    "{at}: @parley_vous_format(name: {format:?}) is not a format of Parley-vous; the names are {}",
-                    FORMAT_NAMES.join(", ")
-                ));
-            }
+            check_format_name(&format, at)?;
             sc.format = Some(format);
         }
     }
