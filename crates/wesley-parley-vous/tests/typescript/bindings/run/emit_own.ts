@@ -7,7 +7,7 @@
 import { runInNewContext } from "node:vm";
 import type { Run } from "parley-vous/write";
 import { emitCountResult } from "../count/bindings.generated";
-import { emitOdd } from "../proto/bindings.generated";
+import { emitOdd, emitOnlyProto } from "../proto/bindings.generated";
 import { emitListResult } from "../wide/bindings.generated";
 
 function capture(): { run: Run; payload: () => Record<string, unknown> } {
@@ -102,6 +102,7 @@ const hosted = capture();
 const hostedOwn = capture();
 const hostedAccessor = capture();
 const hostedEqual = capture();
+const hostedDescriptor = capture();
 let accessorRuns = 0;
 const prototype = Object.prototype as Record<string, unknown>;
 prototype.note = "from the host";
@@ -122,10 +123,28 @@ try {
   // equal one.
   prototype.files = 7;
   emitCountResult(hostedEqual.run, new Counter());
+  // A descriptor object inherits from Object.prototype, so a polluted `value` or `get` must not be
+  // taken for the descriptor's own.
+  Object.defineProperty(Object.prototype, "value", { configurable: true, get: () => 11 });
+  Object.defineProperty(Object.prototype, "get", { configurable: true, get: () => () => 12 });
+  emitCountResult(hostedDescriptor.run, new Counter());
 } finally {
   delete prototype.note;
   delete prototype.files;
+  delete prototype.value;
+  delete prototype.get;
 }
+
+// `__proto__` is decided by the own-descriptor miss: the prototype chain is not asked.
+const protoProbe = capture();
+emitOnlyProto(
+  protoProbe.run,
+  new Proxy({}, {
+    getPrototypeOf() {
+      throw new Error("the prototype was asked");
+    },
+  }) as Parameters<typeof emitOnlyProto>[1],
+);
 
 console.log(
   JSON.stringify({
@@ -147,6 +166,8 @@ console.log(
     hostedOwnNote: hostedOwn.payload().note,
     accessorRuns,
     accessorNote: own(hostedAccessor.payload(), "note"),
+    descriptorFiles: hostedDescriptor.payload().files,
+    protoProbe: Object.getOwnPropertyNames(protoProbe.payload()),
     equalFiles: hostedEqual.payload().files,
   }),
 );

@@ -29,12 +29,12 @@ export type Read<T> = {
 };
 export function givenField(fields: object, key: string): unknown {
     for(let o: object | null = fields; o !== null && o !== Object.prototype; o = Object.getPrototypeOf(o)){
-        if (key === "__proto__" && o !== fields) break;
         const d = Object.getOwnPropertyDescriptor(o, key);
         if (d !== undefined) {
-            const raw = "value" in d ? d.value : d.get === undefined ? undefined : Reflect.apply(d.get, fields, []);
+            const raw = Object.hasOwn(d, "value") ? d.value : Object.hasOwn(d, "get") && d.get !== undefined ? Reflect.apply(d.get, fields, []) : undefined;
             return typeof raw === "function" ? undefined : raw;
         }
+        if (key === "__proto__") return undefined;
     }
     return undefined;
 }

@@ -405,4 +405,10 @@ fn an_emit_function_reads_each_declared_field_once_by_a_plain_access() {
     assert_eq!(report["accessorRuns"], 0, "{report}");
     assert_eq!(report["accessorNote"], false, "{report}");
     assert_eq!(report["equalFiles"], 7, "{report}");
+    assert_eq!(report["descriptorFiles"], 7, "{report}");
+    assert_eq!(
+        report["protoProbe"],
+        serde_json::json!(["event"]),
+        "{report}"
+    );
 }

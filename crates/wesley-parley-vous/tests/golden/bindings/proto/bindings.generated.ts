@@ -2,7 +2,7 @@
 // An emit function reads each field of its `fields` through givenField: the first property of that name on the object or a prototype of it, up to and not including this realm's Object.prototype, read once (a getter runs once, with the object as receiver). Nothing on this realm's Object.prototype is read or invoked. A function value is absent, and `__proto__` is read only as an own property. A Proxy must expose its fields through getOwnPropertyDescriptor. Another realm's polluted Object.prototype is outside this contract.
 import { schemaRef, type SchemaRef } from "parley-vous/read";
 import type { EmittedType, Run } from "parley-vous/write";
-import type { Odd } from "./messages.generated";
+import type { Odd, OnlyProto } from "./messages.generated";
 export type ReadRefusal = {
     readonly refused: "not_an_object";
 } | {
@@ -29,12 +29,12 @@ export type Read<T> = {
 };
 export function givenField(fields: object, key: string): unknown {
     for(let o: object | null = fields; o !== null && o !== Object.prototype; o = Object.getPrototypeOf(o)){
-        if (key === "__proto__" && o !== fields) break;
         const d = Object.getOwnPropertyDescriptor(o, key);
         if (d !== undefined) {
-            const raw = "value" in d ? d.value : d.get === undefined ? undefined : Reflect.apply(d.get, fields, []);
+            const raw = Object.hasOwn(d, "value") ? d.value : Object.hasOwn(d, "get") && d.get !== undefined ? Reflect.apply(d.get, fields, []) : undefined;
             return typeof raw === "function" ? undefined : raw;
         }
+        if (key === "__proto__") return undefined;
     }
     return undefined;
 }
@@ -181,5 +181,136 @@ export function readOdd(line: unknown): Read<Odd> {
     return {
         ok: true,
         value: line as Odd
+    };
+}
+export const onlyProtoSchema: Record<string, unknown> = {
+    $schema: "https://json-schema.org/draft/2020-12/schema",
+    $id: "https://flyingrobots.dev/parley-vous/schemas/odd.only/1.0.0",
+    title: "odd only",
+    type: "object",
+    required: [
+        "event",
+        "t",
+        "seq",
+        "run",
+        "_schema"
+    ],
+    properties: {
+        event: {
+            const: "result"
+        },
+        t: {
+            type: "integer",
+            minimum: 0,
+            maximum: 9007199254740991
+        },
+        seq: {
+            type: "integer",
+            minimum: 0
+        },
+        run: {
+            type: "string",
+            minLength: 1
+        },
+        ["__proto__"]: {
+            type: "string"
+        },
+        _schema: {
+            type: "object",
+            required: [
+                "id",
+                "version"
+            ],
+            additionalProperties: false,
+            properties: {
+                id: {
+                    const: "odd.only"
+                },
+                version: {
+                    const: "1.0.0"
+                }
+            }
+        }
+    }
+};
+export const onlyProtoEmits: EmittedType = {
+    id: "odd.only",
+    version: "1.0.0",
+    schema: onlyProtoSchema
+};
+export type OnlyProtoFields = Omit<OnlyProto, "event" | "t" | "seq" | "run" | "_schema"> & {
+    readonly t?: never;
+    readonly seq?: never;
+    readonly run?: never;
+    readonly _schema?: never;
+    readonly event?: never;
+};
+export function emitOnlyProto(run: Run, fields: OnlyProtoFields): number {
+    const field1 = givenField(fields, "__proto__");
+    return run.result({
+        event: "result",
+        ...field1 === undefined ? {} : {
+            ["__proto__"]: field1
+        }
+    }, onlyProtoEmits);
+}
+export function readOnlyProto(line: unknown): Read<OnlyProto> {
+    if (typeof line !== "object" || line === null || Array.isArray(line)) {
+        return {
+            ok: false,
+            refusal: {
+                refused: "not_an_object"
+            }
+        };
+    }
+    const record = line as Record<string, unknown>;
+    const found = schemaRef(record);
+    if (found === null) {
+        return {
+            ok: false,
+            refusal: {
+                refused: "no_schema_ref"
+            }
+        };
+    }
+    const expected: SchemaRef = {
+        id: "odd.only",
+        version: "1.0.0"
+    };
+    if (found.id !== expected.id) {
+        return {
+            ok: false,
+            refusal: {
+                refused: "other_message",
+                expected: expected,
+                found: found
+            }
+        };
+    }
+    if (found.version !== expected.version) {
+        return {
+            ok: false,
+            refusal: {
+                refused: "other_version",
+                expected: expected,
+                found: found
+            }
+        };
+    }
+    if (record.event !== "result") {
+        return {
+            ok: false,
+            refusal: {
+                refused: "wrong_event",
+                expected: [
+                    "result"
+                ],
+                found: record.event
+            }
+        };
+    }
+    return {
+        ok: true,
+        value: line as OnlyProto
     };
 }

@@ -405,12 +405,12 @@ fn fields_type(plan: &Plan) -> ast::TsType {
 /// ```text
 /// function givenField(fields: object, key: string): unknown {
 ///     for (let o: object | null = fields; o !== null && o !== Object.prototype; o = Object.getPrototypeOf(o)) {
-///         if (key === "__proto__" && o !== fields) { break; }
 ///         const d = Object.getOwnPropertyDescriptor(o, key);
 ///         if (d !== undefined) {
-///             const raw = "value" in d ? d.value : d.get === undefined ? undefined : Reflect.apply(d.get, fields, []);
+///             const raw = Object.hasOwn(d, "value") ? d.value : Object.hasOwn(d, "get") && d.get !== undefined ? Reflect.apply(d.get, fields, []) : undefined;
 ///             return typeof raw === "function" ? undefined : raw;
 ///         }
+///         if (key === "__proto__") { return undefined; }
 ///     }
 ///     return undefined;
 /// }
@@ -460,21 +460,15 @@ fn given_function() -> ast::ModuleItem {
             vec![o()],
         )),
     });
-    // `__proto__` is the caller's only as an own property: stop after the first object.
+    // `__proto__` is the caller's only as an own property: a miss on the first object answers,
+    // before the prototype chain is asked anything.
     let proto_only_own = if_stmt(
         binary(
-            ast::BinaryOp::LogicalAnd,
-            binary(
-                ast::BinaryOp::EqEqEq,
-                ident_expr("key"),
-                str_expr("__proto__"),
-            ),
-            binary(ast::BinaryOp::NotEqEq, o(), ident_expr("fields")),
+            ast::BinaryOp::EqEqEq,
+            ident_expr("key"),
+            str_expr("__proto__"),
         ),
-        ast::Stmt::Break(ast::BreakStmt {
-            span: DUMMY_SP,
-            label: None,
-        }),
+        return_stmt(undefined()),
     );
     let descriptor = const_stmt(
         "d",
@@ -484,15 +478,22 @@ fn given_function() -> ast::ModuleItem {
             vec![o(), ident_expr("key")],
         ),
     );
+    // Own checks on the descriptor: it inherits from `Object.prototype`, so a polluted `value` or
+    // `get` there is not the property's.
+    let has_own = |name: &str| {
+        call(
+            member(ident_expr("Object"), "hasOwn"),
+            vec![d(), str_expr(name)],
+        )
+    };
     let accessor = ast::Expr::Cond(ast::CondExpr {
         span: DUMMY_SP,
         test: Box::new(binary(
-            ast::BinaryOp::EqEqEq,
-            member(d(), "get"),
-            undefined(),
+            ast::BinaryOp::LogicalAnd,
+            has_own("get"),
+            binary(ast::BinaryOp::NotEqEq, member(d(), "get"), undefined()),
         )),
-        cons: Box::new(undefined()),
-        alt: Box::new(call(
+        cons: Box::new(call(
             member(ident_expr("Reflect"), "apply"),
             vec![
                 member(d(), "get"),
@@ -503,13 +504,14 @@ fn given_function() -> ast::ModuleItem {
                 }),
             ],
         )),
+        alt: Box::new(undefined()),
     });
     let raw = const_stmt(
         "raw",
         None,
         ast::Expr::Cond(ast::CondExpr {
             span: DUMMY_SP,
-            test: Box::new(binary(ast::BinaryOp::In, str_expr("value"), d())),
+            test: Box::new(has_own("value")),
             cons: Box::new(member(d(), "value")),
             alt: Box::new(accessor),
         }),
@@ -534,12 +536,12 @@ fn given_function() -> ast::ModuleItem {
         test: Some(Box::new(test)),
         update: Some(Box::new(update)),
         body: Box::new(block(vec![
-            proto_only_own,
             descriptor,
             if_stmt(
                 binary(ast::BinaryOp::NotEqEq, d(), undefined()),
                 block(vec![raw, found]),
             ),
+            proto_only_own,
         ])),
     });
     export_function(

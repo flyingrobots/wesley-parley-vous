@@ -17,5 +17,17 @@ export interface Odd {
         version: "1.0.0";
     };
 }
+/** Message `odd.only`, schema version `1.0.0`. */
+export interface OnlyProto {
+    event: "result";
+    t: number;
+    seq: number;
+    run: string;
+    __proto__?: string;
+    _schema: {
+        id: "odd.only";
+        version: "1.0.0";
+    };
+}
 /** Any Parley-vous message, told apart by `event`. */
-export type Line = Odd;
+export type Line = Odd | OnlyProto;
