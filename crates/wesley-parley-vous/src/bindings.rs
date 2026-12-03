@@ -223,22 +223,30 @@ enum Role {
     EventEnum(Vec<String>),
     /// Another constant the function fills.
     Filled(ast::Expr),
-    /// `t`, `seq`, `run` and `_schema`: the writer's.
+    /// `t`, `seq`, `run` and the `_schema` stamp: the writer's.
     WriterOwned,
     /// The author's.
     Given,
 }
 
 fn classify(field: &Field) -> Role {
-    if matches!(field.value, Value::MessageRef { .. })
-        || WRITER_OWNED.contains(&field.name.as_str())
-    {
+    // The envelope's own keys: `t`, `seq`, `run` and the `_schema` stamp. Another field that is a
+    // message reference is the message's own identity, which the function fills, not the writer.
+    let envelope_ref = field.name == "_schema" && matches!(field.value, Value::MessageRef { .. });
+    if envelope_ref || WRITER_OWNED.contains(&field.name.as_str()) {
         return Role::WriterOwned;
     }
     match &field.value {
         Value::StringEnum { values, .. } if field.name == "event" => {
             Role::EventEnum(values.clone())
         }
+        Value::MessageRef { id, version, .. } if field.required => Role::Filled(object_expr(vec![
+            kv("id", str_expr(id)),
+            kv("version", str_expr(version)),
+        ])),
+        // An optional constant is the caller's to include: a rule (`@parley_vous_when`) may make it
+        // present in one branch and forbidden in the other.
+        Value::Const { .. } if !field.required => Role::Given,
         Value::Const { value } => match value {
             serde_json::Value::String(s) if field.name == "event" => Role::EventConst(s.clone()),
             serde_json::Value::String(s) => Role::Filled(str_expr(s)),

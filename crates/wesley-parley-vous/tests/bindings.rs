@@ -59,6 +59,7 @@ fn the_modules_match_their_goldens() {
         ("count.graphql", "count"),
         ("wide.graphql", "wide"),
         ("proto.graphql", "proto"),
+        ("refs.graphql", "refs"),
     ] {
         golden(dir, "messages.generated.ts", &types_of(fixture));
         golden(dir, "bindings.generated.ts", &bindings_of(fixture));
@@ -166,7 +167,12 @@ fn checkout() -> Option<PathBuf> {
 fn workspace() -> support::TempTree {
     let work = support::fresh_dir("bindings");
     let tests = manifest().join("tests/typescript/bindings");
-    for (dir, from) in [("count", "count"), ("wide", "wide"), ("proto", "proto")] {
+    for (dir, from) in [
+        ("count", "count"),
+        ("wide", "wide"),
+        ("proto", "proto"),
+        ("refs", "refs"),
+    ] {
         std::fs::create_dir_all(work.join(dir)).expect("dir");
         for name in ["messages.generated.ts", "bindings.generated.ts"] {
             std::fs::copy(
@@ -251,8 +257,12 @@ fn the_goldens_and_their_valid_uses_type_check_under_strict() {
             "proto/bindings.generated.ts",
             "count/proto_schema.ts",
             "count/emit_own.ts",
+            "count/emit_refs.ts",
+            "refs/messages.generated.ts",
+            "refs/bindings.generated.ts",
             "pass/count.ts",
             "pass/wide.ts",
+            "pass/refs.ts",
         ],
     );
     assert!(
@@ -274,6 +284,8 @@ fn each_invalid_use_is_a_type_error() {
         ("no_emit_for_protocol.ts", "TS2305"),
         ("variable_with_envelope_key.ts", "TS2345"),
         ("whole_line.ts", "TS2345"),
+        ("marker_wrong.ts", "TS2322"),
+        ("identity_given.ts", "TS2322"),
     ] {
         let file = format!("fail/{fixture}");
         let o = tsc(&checkout, &work, &[&file]);
@@ -409,6 +421,33 @@ fn an_emit_function_reads_each_declared_field_once_by_a_plain_access() {
     assert_eq!(
         report["protoProbe"],
         serde_json::json!(["event"]),
+        "{report}"
+    );
+}
+
+#[test]
+fn an_optional_constant_is_the_callers_and_another_message_ref_is_filled() {
+    let Some(checkout) = checkout() else { return };
+    let work = workspace();
+    write_runtime_config(&checkout, &work);
+    let o = Command::new("bun")
+        .arg(work.join("count/emit_refs.ts"))
+        .current_dir(&*work)
+        .output()
+        .expect("bun runs");
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let report: serde_json::Value =
+        serde_json::from_slice(&o.stdout).expect("the script prints one JSON object");
+    // enabled: false, no marker: the rule forbids one, and the emit function adds none.
+    assert_eq!(report["offHasMarker"], false, "{report}");
+    assert_eq!(report["offValid"], true, "{report}");
+    // enabled: true with the marker the caller gave.
+    assert_eq!(report["onMarker"], "on", "{report}");
+    assert_eq!(report["onValid"], true, "{report}");
+    // The other message reference is the message's own identity, filled.
+    assert_eq!(
+        report["identity"],
+        serde_json::json!({ "id": "mark.result", "version": "1.0.0" }),
         "{report}"
     );
 }
