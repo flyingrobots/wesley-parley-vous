@@ -608,3 +608,30 @@ fn an_unguarded_trigger_holds_when_an_optional_field_is_absent() {
         "{err}"
     );
 }
+
+#[test]
+fn an_optional_constant_trigger_through_the_generation_path() {
+    // `enabled` is an optional constant `true` and the rule sets the stamped `seq` to 5.
+    let rule = |guarded: &str| {
+        gated(
+            &format!(
+                r#"@parley_vous_open @parley_vous_when(path: ["enabled"], equals: true, guarded: {guarded}, set: {{seq: 5}})"#
+            ),
+            "  enabled: Boolean @parley_vous_optional @parley_vous_const(bool: true)\n  seq: Int!",
+        )
+    };
+    // Unguarded: a present `true` and an absent `enabled` both reach the holding branch, which sets
+    // `seq` to 5 while the writer stamps any `seq`.
+    let err = render(&rule("false")).expect_err("refused").to_string();
+    assert!(
+        err.contains("incompatible") && err.contains("`seq`") && err.contains("@parley_vous_when"),
+        "{err}"
+    );
+    // Guarded: an absent `enabled` takes the (here absent) forbidding branch and the `set` is not
+    // applied there, but a present `true` still reaches the holding branch, so it is refused too.
+    let err = render(&rule("true")).expect_err("refused").to_string();
+    assert!(
+        err.contains("incompatible") && err.contains("`seq`") && err.contains("@parley_vous_when"),
+        "{err}"
+    );
+}
