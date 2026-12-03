@@ -94,3 +94,32 @@ fn every_field_is_read_once_through_the_one_helper() {
     );
     assert!(!ts.contains("= fields."), "{ts}");
 }
+
+#[test]
+fn a_when_rule_that_can_forbid_event_is_refused_naming_the_message_and_the_rule() {
+    let when = format!(
+        r#"{HEAD}type Gated @parley_vous_message(id: "x.gated", version: "1.0.0", title: "x gated") @parley_vous_open @parley_vous_when(path: ["enabled"], equals: true, guarded: true, require: ["event"], forbidOtherwise: true) {{
+  event: String @parley_vous_optional @parley_vous_const(string: "result")
+  enabled: Boolean!
+  _schema: SchemaRef! @parley_vous_message_ref
+}}"#
+    );
+    let err = render(&when).expect_err("refused").to_string();
+    assert!(
+        err.contains("Gated") && err.contains("@parley_vous_when") && err.contains("event"),
+        "{err}"
+    );
+}
+
+#[test]
+fn a_rule_on_other_fields_leaves_event_alone() {
+    let sdl = format!(
+        r#"{HEAD}type Fine @parley_vous_message(id: "x.fine", version: "1.0.0", title: "x fine") @parley_vous_open @parley_vous_when(path: ["enabled"], equals: true, guarded: true, require: ["marker"], forbidOtherwise: true) {{
+  event: String! @parley_vous_const(string: "result")
+  enabled: Boolean!
+  marker: String @parley_vous_optional
+  _schema: SchemaRef! @parley_vous_message_ref
+}}"#
+    );
+    render(&sdl).expect("renders");
+}

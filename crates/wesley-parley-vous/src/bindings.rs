@@ -28,7 +28,7 @@ use swc_ecma_codegen::text_writer::JsWriter;
 use swc_ecma_codegen::{Config, Emitter};
 
 use crate::json_schema;
-use crate::model::{Catalog, Field, Message, Value};
+use crate::model::{Catalog, Field, Message, Rules, Value};
 use crate::Error;
 
 /// A message id with this prefix is the protocol's: the writer owns its lines.
@@ -159,6 +159,7 @@ impl Plan {
                 message.object
             ))
         })?;
+        refuse_rules_that_forbid_event(&message.object, &object.rules)?;
         let mut events = None;
         let mut payload = Vec::new();
         let mut omitted = Vec::new();
@@ -263,6 +264,31 @@ fn classify(field: &Field) -> Role {
         },
         _ => Role::Given,
     }
+}
+
+/// Refuses a rule that can forbid `event`.
+///
+/// Parley-vous's spec section 1.3 ("Every line"): every emitted line MUST carry `event`, the
+/// discriminator naming the line's kind. The emit function always names it, and the reader checks
+/// it, so a rule under which a valid line has no `event` contradicts the wire contract and no
+/// binding could satisfy both. The vocabulary already refuses `@parley_vous_exclusive` naming
+/// `event` (it has no single JSON type); what remains is a `@parley_vous_when` on a field of this
+/// object (a path of one step) that requires `event` and forbids it otherwise.
+fn refuse_rules_that_forbid_event(message: &str, rules: &Rules) -> Result<(), Error> {
+    let refuse = |rule: &str| {
+        Err(Error::Render(format!(
+            "message {message}: {rule} can forbid `event`, but every line must carry `event` (spec section 1.3), so the emit function and the reader cannot honour both; remove `event` from the rule"
+        )))
+    };
+    if let Some(when) = &rules.when {
+        if when.path.len() == 1
+            && when.forbid_otherwise
+            && when.require.iter().any(|f| f == "event")
+        {
+            return refuse("@parley_vous_when");
+        }
+    }
+    Ok(())
 }
 
 fn lower_first(name: &str) -> String {
