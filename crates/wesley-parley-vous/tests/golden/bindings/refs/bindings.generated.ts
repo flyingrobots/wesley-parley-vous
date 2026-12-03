@@ -52,6 +52,8 @@ export const bigSchema: Record<string, unknown> = {
         "seq",
         "run",
         "amount",
+        "wide",
+        "small",
         "_schema"
     ],
     properties: {
@@ -74,6 +76,15 @@ export const bigSchema: Record<string, unknown> = {
         amount: {
             type: "integer",
             minimum: 0
+        },
+        wide: {
+            type: "integer",
+            minimum: 0
+        },
+        small: {
+            type: "integer",
+            minimum: 0,
+            maximum: 100
         },
         _schema: {
             type: "object",
@@ -108,9 +119,15 @@ export type BigFields = Omit<Message0, "event" | "t" | "seq" | "run" | "_schema"
 export function emitBig(run: Run, fields: BigFields): number {
     const field1 = givenField(fields, "amount");
     if (field1 === undefined) throw new TypeError("emitBig: the required field `amount` is missing");
+    const field2 = givenField(fields, "wide");
+    if (field2 === undefined) throw new TypeError("emitBig: the required field `wide` is missing");
+    const field3 = givenField(fields, "small");
+    if (field3 === undefined) throw new TypeError("emitBig: the required field `small` is missing");
     return run.result({
         event: "result",
-        amount: field1
+        amount: field1,
+        wide: field2,
+        small: field3
     }, bigEmits);
 }
 export function readBig(line: unknown): Read<Message0> {

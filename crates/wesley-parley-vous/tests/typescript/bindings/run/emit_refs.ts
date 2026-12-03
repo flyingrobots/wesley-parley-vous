@@ -29,13 +29,15 @@ emitOptionalEnumEvent(enumEvent.run, { event: "b" });
 
 // What the pinned package reads for an integer beyond 2^53 - 1 is a bigint, and the emit function
 // takes one.
-const parsed = parseExact('{"amount":9007199254740993}');
+const parsed = parseExact('{"amount":9007199254740993,"wide":9007199254740993}');
 const big = capture();
-emitBig(big.run, { amount: 9007199254740993n });
+emitBig(big.run, { amount: 9007199254740993n, wide: 9007199254740993n, small: 3 });
 
 console.log(
   JSON.stringify({
     parsedAmountType: parsed.ok ? typeof (parsed.value as { amount: unknown }).amount : "not ok",
+    parsedWideType: parsed.ok ? typeof (parsed.value as { wide: unknown }).wide : "not ok",
+    bigWide: String(big.payload().wide),
     bigAmount: String(big.payload().amount),
     enumEvent: enumEvent.payload().event,
     optionalEvent: optionalEvent.payload().event,

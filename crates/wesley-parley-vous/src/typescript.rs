@@ -151,23 +151,26 @@ fn interface(catalog: &Catalog, o: &Object, doc: Option<String>) -> Declaration 
     }
 }
 
+/// The type of an integer field, one rule for every integer kind. `parley-vous/read` returns an
+/// integer beyond 2^53 - 1 as a `bigint`, and the generated schema bounds neither `Int` nor `Int64`
+/// beyond what the SDL says, so a field whose bounds do not keep it within plus or minus that
+/// limit can hold one. The syntax library has no `bigint` keyword, so it is written `BigInt`, the
+/// wrapper interface every bigint is assignable to; a bounded field stays `number`.
+fn integer_type(constraints: &crate::model::IntegerConstraints) -> TsType {
+    let safe = (1i64 << 53) - 1;
+    let inside = constraints.minimum.is_some_and(|m| m >= -safe)
+        && constraints.maximum.is_some_and(|m| m <= safe);
+    if inside {
+        TsType::Number
+    } else {
+        TsType::Union(vec![TsType::Number, TsType::Ref("BigInt".to_string())])
+    }
+}
+
 fn ts_type(catalog: &Catalog, v: &Value) -> TsType {
     match v {
         Value::String(_) => TsType::String,
-        // `parley-vous/read` returns an integer beyond 2^53 - 1 as a `bigint`, and a 64-bit field
-        // whose bounds do not keep it inside that range can hold one. The syntax library has no
-        // `bigint` keyword, so it is written `BigInt`, the wrapper interface every bigint is
-        // assignable to; a bounded field stays `number`.
-        Value::Integer { bits, constraints } => {
-            let safe = (1i64 << 53) - 1;
-            let inside = constraints.minimum.is_some_and(|m| m >= -safe)
-                && constraints.maximum.is_some_and(|m| m <= safe);
-            if *bits == 64 && !inside {
-                TsType::Union(vec![TsType::Number, TsType::Ref("BigInt".to_string())])
-            } else {
-                TsType::Number
-            }
-        }
+        Value::Integer { constraints, .. } => integer_type(constraints),
         Value::Boolean => TsType::Boolean,
         Value::Any => TsType::Unknown,
         Value::JsonObject { .. } => TsType::Record(Box::new(TsType::Unknown)),

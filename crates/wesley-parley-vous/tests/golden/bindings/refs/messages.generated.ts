@@ -7,9 +7,11 @@ export interface SchemaRef {
 export interface Big {
     event: "result";
     t: number;
-    seq: number;
+    seq: number | BigInt;
     run: string;
     amount: number | BigInt;
+    wide: number | BigInt;
+    small: number;
     _schema: {
         id: "mark.big";
         version: "1.0.0";
@@ -19,7 +21,7 @@ export interface Big {
 export interface Marked {
     event: "result";
     t: number;
-    seq: number;
+    seq: number | BigInt;
     run: string;
     enabled: boolean;
     marker?: "on";
@@ -36,7 +38,7 @@ export interface Marked {
 export interface OptionalEnumEvent {
     event?: "a" | "b";
     t: number;
-    seq: number;
+    seq: number | BigInt;
     run: string;
     _schema: {
         id: "mark.enum";
@@ -47,7 +49,7 @@ export interface OptionalEnumEvent {
 export interface OptionalEvent {
     event?: "result";
     t: number;
-    seq: number;
+    seq: number | BigInt;
     run: string;
     _schema: {
         id: "mark.optional";

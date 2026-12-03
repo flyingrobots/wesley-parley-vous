@@ -7,7 +7,7 @@ export interface SchemaRef {
 export interface Odd {
     event: "result";
     t: number;
-    seq: number;
+    seq: number | BigInt;
     run: string;
     __proto__?: string;
     constructor?: string;
@@ -21,7 +21,7 @@ export interface Odd {
 export interface OnlyProto {
     event: "result";
     t: number;
-    seq: number;
+    seq: number | BigInt;
     run: string;
     __proto__?: string;
     _schema: {

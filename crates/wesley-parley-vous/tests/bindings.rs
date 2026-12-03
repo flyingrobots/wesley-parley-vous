@@ -475,6 +475,9 @@ fn an_optional_constant_is_the_callers_and_another_message_ref_is_filled() {
     assert_eq!(report["enumEvent"], "b", "{report}");
     assert_eq!(report["parsedAmountType"], "bigint", "{report}");
     assert_eq!(report["bigAmount"], "9007199254740993", "{report}");
+    // An unbounded 32-bit `Int` is read as a bigint beyond 2^53 - 1 as well.
+    assert_eq!(report["parsedWideType"], "bigint", "{report}");
+    assert_eq!(report["bigWide"], "9007199254740993", "{report}");
     assert_eq!(report["offValid"], true, "{report}");
     // enabled: true with the marker the caller gave.
     assert_eq!(report["onMarker"], "on", "{report}");

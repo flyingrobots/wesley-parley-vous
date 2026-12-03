@@ -805,8 +805,16 @@ fn an_integer_field_the_reader_can_return_as_a_bigint_is_typed_to_say_so() {
         types("amount: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)")
             .contains("amount: number;")
     );
-    // A 32-bit `Int` is declared 32-bit: `number`.
-    assert!(types("amount: Int!").contains("amount: number;"));
+    // The same rule for every integer kind: an unbounded `Int` can be read as a bigint too, and a
+    // bounded one is a number.
+    assert!(types("amount: Int!").contains("amount: number | BigInt;"));
+    assert!(
+        types("amount: Int! @parley_vous_minimum(value: 0)").contains("amount: number | BigInt;")
+    );
+    assert!(
+        types("amount: Int! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 100)")
+            .contains("amount: number;")
+    );
 }
 
 #[test]
