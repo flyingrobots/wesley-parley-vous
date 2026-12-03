@@ -199,7 +199,7 @@ impl Plan {
                 }
                 (Supplier::Emitter, _) => {}
                 (Supplier::Caller, domain) => {
-                    if let (true, Domain::Finite(values)) = (p.name == "event", domain) {
+                    if let (true, Some(values)) = (p.name == "event", domain.values()) {
                         events = values
                             .iter()
                             .filter_map(|v| v.as_str().map(str::to_owned))
@@ -585,12 +585,43 @@ fn given_function() -> ast::ModuleItem {
         cons: Box::new(undefined()),
         alt: Box::new(ident_expr("raw")),
     }));
+    // A prototype chain that repeats (a Proxy that reports itself, a cycle) ends the lookup: the
+    // field is absent.
+    let seen_check = if_stmt(
+        call(member(ident_expr("seen"), "has"), vec![o()]),
+        ast::Stmt::Break(ast::BreakStmt {
+            span: DUMMY_SP,
+            label: None,
+        }),
+    );
+    let seen_add = ast::Stmt::Expr(ast::ExprStmt {
+        span: DUMMY_SP,
+        expr: Box::new(call(member(ident_expr("seen"), "add"), vec![o()])),
+    });
+    let seen_decl = const_stmt(
+        "seen",
+        None,
+        ast::Expr::New(ast::NewExpr {
+            span: DUMMY_SP,
+            ctxt: SyntaxContext::empty(),
+            callee: Box::new(ident_expr("Set")),
+            args: Some(Vec::new()),
+            type_args: Some(Box::new(ast::TsTypeParamInstantiation {
+                span: DUMMY_SP,
+                params: vec![Box::new(keyword_type(
+                    ast::TsKeywordTypeKind::TsObjectKeyword,
+                ))],
+            })),
+        }),
+    );
     let walk = ast::Stmt::For(ast::ForStmt {
         span: DUMMY_SP,
         init: Some(ast::VarDeclOrExpr::VarDecl(Box::new(init))),
         test: Some(Box::new(test)),
         update: Some(Box::new(update)),
         body: Box::new(block(vec![
+            seen_check,
+            seen_add,
             descriptor,
             if_stmt(
                 binary(ast::BinaryOp::NotEqEq, d(), undefined()),
@@ -609,7 +640,7 @@ fn given_function() -> ast::ModuleItem {
             param("key", keyword_type(ast::TsKeywordTypeKind::TsStringKeyword)),
         ],
         keyword_type(ast::TsKeywordTypeKind::TsUnknownKeyword),
-        vec![walk, return_stmt(undefined())],
+        vec![seen_decl, walk, return_stmt(undefined())],
     )
 }
 

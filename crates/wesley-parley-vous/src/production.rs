@@ -63,6 +63,26 @@ pub(crate) enum Domain {
 }
 
 impl Domain {
+    /// The domain of a set of values: a set of one is that value, fixed. The one place a finite set
+    /// is built, so a one-value enum, a one-value event and an integer with equal bounds all
+    /// analyse alike.
+    pub(crate) fn of_values(mut values: Vec<Json>) -> Self {
+        if values.len() == 1 {
+            Self::Fixed(values.remove(0))
+        } else {
+            Self::Finite(values)
+        }
+    }
+
+    /// The values of a fixed or finite domain.
+    pub(crate) fn values(&self) -> Option<Vec<Json>> {
+        match self {
+            Self::Fixed(v) => Some(vec![v.clone()]),
+            Self::Finite(vs) => Some(vs.clone()),
+            _ => None,
+        }
+    }
+
     /// Whether `value` can occur.
     fn can_be(&self, value: &Json) -> bool {
         match self {
@@ -179,7 +199,7 @@ fn production_of(field: &Field, message: &Message) -> Result<Production, Unmodel
             Value::StringEnum { values, .. } => Ok(make(
                 Supplier::Caller,
                 Presence::Always,
-                Domain::Finite(values.iter().cloned().map(Json::String).collect()),
+                Domain::of_values(values.iter().cloned().map(Json::String).collect()),
             )),
             _ => Err(Unmodelled(
                 "`event` must be a string constant or an enum of strings".into(),
@@ -210,8 +230,15 @@ fn production_of(field: &Field, message: &Message) -> Result<Production, Unmodel
         Value::StringEnum { values, .. } => make(
             Supplier::Caller,
             presence,
-            Domain::Finite(values.iter().cloned().map(Json::String).collect()),
+            Domain::of_values(values.iter().cloned().map(Json::String).collect()),
         ),
+        // An integer whose bounds meet takes one value.
+        Value::Integer { constraints, .. }
+            if constraints.minimum.is_some() && constraints.minimum == constraints.maximum =>
+        {
+            let at = constraints.minimum.unwrap_or_default();
+            make(Supplier::Caller, presence, Domain::Fixed(json!(at)))
+        }
         _ => make(Supplier::Caller, presence, Domain::Declared),
     })
 }

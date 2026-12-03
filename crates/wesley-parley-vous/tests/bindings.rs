@@ -272,6 +272,7 @@ fn the_goldens_and_their_valid_uses_type_check_under_strict() {
             "count/emit_own.ts",
             "count/emit_refs.ts",
             "count/run_marked.ts",
+            "count/emit_cycle.ts",
             "count/accept_marked.ts",
             "refs/messages.generated.ts",
             "refs/bindings.generated.ts",
@@ -472,6 +473,8 @@ fn an_optional_constant_is_the_callers_and_another_message_ref_is_filled() {
     // `event` names the line: a constant `event` is filled even when the SDL marks it optional.
     assert_eq!(report["optionalEvent"], "result", "{report}");
     assert_eq!(report["enumEvent"], "b", "{report}");
+    assert_eq!(report["parsedAmountType"], "bigint", "{report}");
+    assert_eq!(report["bigAmount"], "9007199254740993", "{report}");
     assert_eq!(report["offValid"], true, "{report}");
     // enabled: true with the marker the caller gave.
     assert_eq!(report["onMarker"], "on", "{report}");
@@ -530,4 +533,35 @@ fn results_on_both_sides_of_a_rule_pass_the_checker_through_the_real_writer() {
         .iter()
         .any(|c| c["enabled"] == true && c["marker"] == "on"));
     assert!(checked.iter().all(|c| c["ok"] == true), "{report}");
+}
+
+#[test]
+fn a_prototype_chain_that_repeats_ends_the_field_lookup() {
+    let Some(checkout) = checkout() else { return };
+    let work = workspace();
+    write_runtime_config(&checkout, &work);
+    let mut child = Command::new("bun")
+        .arg(work.join("count/emit_cycle.ts"))
+        .current_dir(&*work)
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("bun runs");
+    // A lookup that never ends is the failure: give it a deadline, then stop it.
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    let status = loop {
+        if let Some(status) = child.try_wait().expect("polls") {
+            break status;
+        }
+        if std::time::Instant::now() > deadline {
+            child.kill().expect("kills");
+            panic!("the field lookup did not end: a prototype that is its own prototype loops");
+        }
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    };
+    let out = child.wait_with_output().expect("output");
+    assert!(status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let report: serde_json::Value = serde_json::from_slice(&out.stdout).expect("one JSON object");
+    assert_eq!(report["entries"], true, "{report}");
+    assert_eq!(report["note"], false, "{report}");
 }

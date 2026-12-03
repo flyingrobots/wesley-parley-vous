@@ -736,3 +736,92 @@ type M @parley_vous_message(id: "x.m", version: "1.0.0", title: "x m") @parley_v
         );
     }
 }
+
+// ---- CodeRabbit's re-review of 01aef9b -------------------------------------------------------
+
+#[test]
+fn an_integer_with_equal_bounds_is_a_fixed_trigger() {
+    let rule = |mode: &str| {
+        gated(
+            r#"@parley_vous_open @parley_vous_when(path: ["mode"], equals: 5, guarded: true, require: ["seq"], forbidOtherwise: true)"#,
+            &format!("  mode: {mode}\n  seq: Int @parley_vous_optional"),
+        )
+    };
+    // Every valid call has `mode` 5, so the forbidding branch is unreachable.
+    render(&rule(
+        "Int! @parley_vous_minimum(value: 5) @parley_vous_maximum(value: 5)",
+    ))
+    .expect("the trigger always holds");
+    // Left out, `mode` reaches the forbidding branch.
+    let err = render(&rule(
+        "Int @parley_vous_optional @parley_vous_minimum(value: 5) @parley_vous_maximum(value: 5)",
+    ))
+    .expect_err("refused")
+    .to_string();
+    assert!(
+        err.contains("`seq`") && err.contains("@parley_vous_when"),
+        "{err}"
+    );
+}
+
+#[test]
+fn a_one_value_enum_is_fixed_so_a_matching_set_is_compatible() {
+    let rule = |values: &str| {
+        format!(
+            r#"{HEAD}type M @parley_vous_message(id: "x.m", version: "1.0.0", title: "x m") @parley_vous_open @parley_vous_when(path: ["enabled"], equals: true, guarded: true, set: {{event: "result"}}) {{
+  event: String! @parley_vous_enum(values: [{values}])
+  enabled: Boolean!
+  _schema: SchemaRef! @parley_vous_message_ref
+}}"#
+        )
+    };
+    render(&rule(r#""result""#)).expect("the event can only be \"result\"");
+    let err = render(&rule(r#""result", "other""#))
+        .expect_err("refused")
+        .to_string();
+    assert!(
+        err.contains("`event`") && err.contains("@parley_vous_when"),
+        "{err}"
+    );
+}
+
+#[test]
+fn an_integer_field_the_reader_can_return_as_a_bigint_is_typed_to_say_so() {
+    // `parley-vous/read` returns an integer beyond 2^53 - 1 as a `bigint`: an `Int64` whose bounds
+    // do not keep it inside that range is `number | BigInt` (the syntax library has no `bigint`
+    // keyword; every bigint is assignable to the `BigInt` wrapper interface).
+    let types = |field: &str| {
+        let sdl = gated("@parley_vous_open", &format!("  {field}"));
+        let ir = wesley_core::lower_schema_sdl(&sdl).expect("lowers");
+        wesley_parley_vous::typescript::render(&catalog(&ir).expect("valid")).expect("renders")
+    };
+    assert!(types("amount: Int64!").contains("amount: number | BigInt;"));
+    assert!(
+        types("amount: Int64! @parley_vous_minimum(value: 0)").contains("amount: number | BigInt;")
+    );
+    assert!(types("amount: Int64! @parley_vous_maximum(value: 100)")
+        .contains("amount: number | BigInt;"));
+    assert!(
+        types("amount: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)")
+            .contains("amount: number;")
+    );
+    // A 32-bit `Int` is declared 32-bit: `number`.
+    assert!(types("amount: Int!").contains("amount: number;"));
+}
+
+#[test]
+fn a_type_named_bigint_is_refused_because_integer_fields_use_the_global() {
+    let sdl = format!(
+        r#"{HEAD}type BigInt @parley_vous_open {{ a: String! }}
+type M @parley_vous_message(id: "x.m", version: "1.0.0", title: "x m") @parley_vous_open {{
+  event: String! @parley_vous_const(string: "result")
+  inner: BigInt!
+  _schema: SchemaRef! @parley_vous_message_ref
+}}"#
+    );
+    let ir = wesley_core::lower_schema_sdl(&sdl).expect("lowers");
+    let err = wesley_parley_vous::typescript::render(&catalog(&ir).expect("valid"))
+        .expect_err("refused")
+        .to_string();
+    assert!(err.contains("BigInt"), "{err}");
+}

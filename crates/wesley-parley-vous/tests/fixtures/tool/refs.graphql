@@ -35,3 +35,12 @@ type OptionalEnumEvent @parley_vous_message(id: "mark.enum", version: "1.0.0", t
   run: String! @parley_vous_minLength(value: 1)
   _schema: SchemaRef! @parley_vous_message_ref
 }
+
+type Big @parley_vous_message(id: "mark.big", version: "1.0.0", title: "mark big") @parley_vous_open {
+  event: String! @parley_vous_const(string: "result")
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
+  seq: Int! @parley_vous_minimum(value: 0)
+  run: String! @parley_vous_minLength(value: 1)
+  amount: Int64! @parley_vous_minimum(value: 0)
+  _schema: SchemaRef! @parley_vous_message_ref
+}

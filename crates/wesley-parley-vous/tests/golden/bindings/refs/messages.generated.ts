@@ -3,6 +3,18 @@ export interface SchemaRef {
     id: string;
     version: string;
 }
+/** Message `mark.big`, schema version `1.0.0`. */
+export interface Big {
+    event: "result";
+    t: number;
+    seq: number;
+    run: string;
+    amount: number | BigInt;
+    _schema: {
+        id: "mark.big";
+        version: "1.0.0";
+    };
+}
 /** Message `mark.result`, schema version `1.0.0`. */
 export interface Marked {
     event: "result";
@@ -43,4 +55,4 @@ export interface OptionalEvent {
     };
 }
 /** Any Parley-vous message, told apart by `event`. */
-export type Line = Marked | OptionalEnumEvent | OptionalEvent;
+export type Line = Big | Marked | OptionalEnumEvent | OptionalEvent;

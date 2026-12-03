@@ -1,7 +1,7 @@
 // An optional constant is the caller's to give, and another message reference is filled.
-import { checkRecord } from "parley-vous/write";
+import { checkRecord, parseExact } from "parley-vous/write";
 import type { Run } from "parley-vous/write";
-import { emitMarked, emitOptionalEnumEvent, emitOptionalEvent, markedSchema } from "../refs/bindings.generated";
+import { emitMarked, emitBig, emitOptionalEnumEvent, emitOptionalEvent, markedSchema } from "../refs/bindings.generated";
 
 function capture(): { run: Run; payload: () => Record<string, unknown> } {
   let seen: Record<string, unknown> = {};
@@ -27,8 +27,16 @@ emitOptionalEvent(optionalEvent.run);
 const enumEvent = capture();
 emitOptionalEnumEvent(enumEvent.run, { event: "b" });
 
+// What the pinned package reads for an integer beyond 2^53 - 1 is a bigint, and the emit function
+// takes one.
+const parsed = parseExact('{"amount":9007199254740993}');
+const big = capture();
+emitBig(big.run, { amount: 9007199254740993n });
+
 console.log(
   JSON.stringify({
+    parsedAmountType: parsed.ok ? typeof (parsed.value as { amount: unknown }).amount : "not ok",
+    bigAmount: String(big.payload().amount),
     enumEvent: enumEvent.payload().event,
     optionalEvent: optionalEvent.payload().event,
     offHasMarker: Object.hasOwn(off.payload(), "marker"),

@@ -2,7 +2,7 @@
 // An emit function reads each field of its `fields` through givenField: the first property of that name on the object or a prototype of it, up to and not including this realm's Object.prototype, read once (a getter runs once, with the object as receiver). Nothing on this realm's Object.prototype is read or invoked. A function value is absent, and `__proto__` is read only as an own property. A Proxy must expose its fields through getOwnPropertyDescriptor. Another realm's polluted Object.prototype is outside this contract.
 import { schemaRef, type SchemaRef } from "parley-vous/read";
 import type { EmittedType, Run } from "parley-vous/write";
-import type { Marked as Message0, OptionalEnumEvent as Message1, OptionalEvent as Message2 } from "./messages.generated";
+import type { Big as Message0, Marked as Message1, OptionalEnumEvent as Message2, OptionalEvent as Message3 } from "./messages.generated";
 export type ReadRefusal = {
     readonly refused: "not_an_object";
 } | {
@@ -28,7 +28,10 @@ export type Read<T> = {
     readonly refusal: ReadRefusal;
 };
 export function givenField(fields: object, key: string): unknown {
+    const seen = new Set<object>();
     for(let o: object | null = fields; o !== null && o !== Object.prototype; o = Object.getPrototypeOf(o)){
+        if (seen.has(o)) break;
+        seen.add(o);
         const d = Object.getOwnPropertyDescriptor(o, key);
         if (d !== undefined) {
             const raw = Object.hasOwn(d, "value") ? d.value : Object.hasOwn(d, "get") && d.get !== undefined ? Reflect.apply(d.get, fields, []) : undefined;
@@ -37,6 +40,139 @@ export function givenField(fields: object, key: string): unknown {
         if (key === "__proto__") return undefined;
     }
     return undefined;
+}
+export const bigSchema: Record<string, unknown> = {
+    $schema: "https://json-schema.org/draft/2020-12/schema",
+    $id: "https://flyingrobots.dev/parley-vous/schemas/mark.big/1.0.0",
+    title: "mark big",
+    type: "object",
+    required: [
+        "event",
+        "t",
+        "seq",
+        "run",
+        "amount",
+        "_schema"
+    ],
+    properties: {
+        event: {
+            const: "result"
+        },
+        t: {
+            type: "integer",
+            minimum: 0,
+            maximum: 9007199254740991
+        },
+        seq: {
+            type: "integer",
+            minimum: 0
+        },
+        run: {
+            type: "string",
+            minLength: 1
+        },
+        amount: {
+            type: "integer",
+            minimum: 0
+        },
+        _schema: {
+            type: "object",
+            required: [
+                "id",
+                "version"
+            ],
+            additionalProperties: false,
+            properties: {
+                id: {
+                    const: "mark.big"
+                },
+                version: {
+                    const: "1.0.0"
+                }
+            }
+        }
+    }
+};
+export const bigEmits: EmittedType = {
+    id: "mark.big",
+    version: "1.0.0",
+    schema: bigSchema
+};
+export type BigFields = Omit<Message0, "event" | "t" | "seq" | "run" | "_schema"> & {
+    readonly t?: never;
+    readonly seq?: never;
+    readonly run?: never;
+    readonly _schema?: never;
+    readonly event?: never;
+};
+export function emitBig(run: Run, fields: BigFields): number {
+    const field1 = givenField(fields, "amount");
+    if (field1 === undefined) throw new TypeError("emitBig: the required field `amount` is missing");
+    return run.result({
+        event: "result",
+        amount: field1
+    }, bigEmits);
+}
+export function readBig(line: unknown): Read<Message0> {
+    if (typeof line !== "object" || line === null || Array.isArray(line)) {
+        return {
+            ok: false,
+            refusal: {
+                refused: "not_an_object"
+            }
+        };
+    }
+    const record = line as Record<string, unknown>;
+    const found = schemaRef(record);
+    if (found === null) {
+        return {
+            ok: false,
+            refusal: {
+                refused: "no_schema_ref"
+            }
+        };
+    }
+    const expected: SchemaRef = {
+        id: "mark.big",
+        version: "1.0.0"
+    };
+    if (found.id !== expected.id) {
+        return {
+            ok: false,
+            refusal: {
+                refused: "other_message",
+                expected: expected,
+                found: found
+            }
+        };
+    }
+    if (found.version !== expected.version) {
+        return {
+            ok: false,
+            refusal: {
+                refused: "other_version",
+                expected: expected,
+                found: found
+            }
+        };
+    }
+    const event = record.event;
+    if (event !== "result") {
+        return {
+            ok: false,
+            refusal: {
+                refused: "wrong_event",
+                expected: [
+                    "result"
+                ],
+                found: event
+            }
+        };
+    }
+    return {
+        ok: true,
+        value: line as Message0
+    };
 }
 export const markedSchema: Record<string, unknown> = {
     $schema: "https://json-schema.org/draft/2020-12/schema",
@@ -149,7 +285,7 @@ export const markedEmits: EmittedType = {
     version: "1.0.0",
     schema: markedSchema
 };
-export type MarkedFields = Omit<Message0, "event" | "t" | "seq" | "run" | "identity" | "_schema"> & {
+export type MarkedFields = Omit<Message1, "event" | "t" | "seq" | "run" | "identity" | "_schema"> & {
     readonly t?: never;
     readonly seq?: never;
     readonly run?: never;
@@ -173,7 +309,7 @@ export function emitMarked(run: Run, fields: MarkedFields): number {
         }
     }, markedEmits);
 }
-export function readMarked(line: unknown): Read<Message0> {
+export function readMarked(line: unknown): Read<Message1> {
     if (typeof line !== "object" || line === null || Array.isArray(line)) {
         return {
             ok: false,
@@ -231,7 +367,7 @@ export function readMarked(line: unknown): Read<Message0> {
     }
     return {
         ok: true,
-        value: line as Message0
+        value: line as Message1
     };
 }
 export const optionalEnumEventSchema: Record<string, unknown> = {
@@ -288,12 +424,12 @@ export const optionalEnumEventEmits: EmittedType = {
     version: "1.0.0",
     schema: optionalEnumEventSchema
 };
-export type OptionalEnumEventFields = Omit<Message1, "t" | "seq" | "run" | "_schema"> & {
+export type OptionalEnumEventFields = Omit<Message2, "t" | "seq" | "run" | "_schema"> & {
     readonly t?: never;
     readonly seq?: never;
     readonly run?: never;
     readonly _schema?: never;
-} & Required<Pick<Message1, "event">>;
+} & Required<Pick<Message2, "event">>;
 export function emitOptionalEnumEvent(run: Run, fields: OptionalEnumEventFields): number {
     const field0 = givenField(fields, "event");
     if (field0 === undefined) throw new TypeError("emitOptionalEnumEvent: the required field `event` is missing");
@@ -301,7 +437,7 @@ export function emitOptionalEnumEvent(run: Run, fields: OptionalEnumEventFields)
         event: field0
     }, optionalEnumEventEmits);
 }
-export function readOptionalEnumEvent(line: unknown): Read<Message1> {
+export function readOptionalEnumEvent(line: unknown): Read<Message2> {
     if (typeof line !== "object" || line === null || Array.isArray(line)) {
         return {
             ok: false,
@@ -360,7 +496,7 @@ export function readOptionalEnumEvent(line: unknown): Read<Message1> {
     }
     return {
         ok: true,
-        value: line as Message1
+        value: line as Message2
     };
 }
 export const optionalEventSchema: Record<string, unknown> = {
@@ -419,7 +555,7 @@ export function emitOptionalEvent(run: Run): number {
         event: "result"
     }, optionalEventEmits);
 }
-export function readOptionalEvent(line: unknown): Read<Message2> {
+export function readOptionalEvent(line: unknown): Read<Message3> {
     if (typeof line !== "object" || line === null || Array.isArray(line)) {
         return {
             ok: false,
@@ -477,6 +613,6 @@ export function readOptionalEvent(line: unknown): Read<Message2> {
     }
     return {
         ok: true,
-        value: line as Message2
+        value: line as Message3
     };
 }

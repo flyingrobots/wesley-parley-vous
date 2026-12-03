@@ -28,7 +28,10 @@ export type Read<T> = {
     readonly refusal: ReadRefusal;
 };
 export function givenField(fields: object, key: string): unknown {
+    const seen = new Set<object>();
     for(let o: object | null = fields; o !== null && o !== Object.prototype; o = Object.getPrototypeOf(o)){
+        if (seen.has(o)) break;
+        seen.add(o);
         const d = Object.getOwnPropertyDescriptor(o, key);
         if (d !== undefined) {
             const raw = Object.hasOwn(d, "value") ? d.value : Object.hasOwn(d, "get") && d.get !== undefined ? Reflect.apply(d.get, fields, []) : undefined;
