@@ -703,14 +703,36 @@ type M @parley_vous_message(id: "x.m", version: "1.0.0", title: "x m") @parley_v
 }}"#
     );
     render(&nested).expect("the nested rule concerns the nested object only");
-    // A rule that truly names the envelope's `seq`, beside another rule, is unsupported.
-    let envelope = gated(
-        r#"@parley_vous_open @parley_vous_exclusive(fields: ["a", "b"]) @parley_vous_when(path: ["seq"], equals: 1, guarded: true, require: ["a"], forbidOtherwise: false)"#,
-        "  a: String @parley_vous_optional\n  b: String @parley_vous_optional\n  seq: Int!",
+    // A nested `set` whose key is the name of an envelope field is still about the nested object.
+    let nested_set = format!(
+        r#"{HEAD}type Details @parley_vous_open {{
+  mode: String @parley_vous_optional
+  seq: Int @parley_vous_optional
+}}
+type M @parley_vous_message(id: "x.m", version: "1.0.0", title: "x m") @parley_vous_open @parley_vous_exclusive(fields: ["a", "b"]) @parley_vous_when(path: ["details", "mode"], equals: "x", guarded: true, set: {{seq: 5}}) {{
+  event: String! @parley_vous_const(string: "result")
+  a: String @parley_vous_optional
+  b: String @parley_vous_optional
+  details: Details!
+  _schema: SchemaRef! @parley_vous_message_ref
+}}"#
     );
-    let err = render(&envelope).expect_err("refused").to_string();
-    assert!(
-        err.contains("unsupported") && err.contains("@parley_vous_when"),
-        "{err}"
-    );
+    render(&nested_set).expect("the nested `set` concerns the nested object only");
+    // A rule on a CALLER-owned trigger whose `require` or `set` names the envelope's `seq`, beside
+    // another rule, is unsupported: only resolving that one-step target shows it concerns a
+    // supplied field.
+    for rule in [
+        r#"@parley_vous_when(path: ["trigger"], equals: "x", guarded: true, require: ["seq"], forbidOtherwise: false)"#,
+        r#"@parley_vous_when(path: ["trigger"], equals: "x", guarded: true, set: {seq: 5})"#,
+    ] {
+        let envelope = gated(
+            &format!(r#"@parley_vous_open @parley_vous_exclusive(fields: ["a", "b"]) {rule}"#),
+            "  a: String @parley_vous_optional\n  b: String @parley_vous_optional\n  trigger: String @parley_vous_optional\n  seq: Int @parley_vous_optional",
+        );
+        let err = render(&envelope).expect_err("refused").to_string();
+        assert!(
+            err.contains("unsupported") && err.contains("@parley_vous_when"),
+            "{rule}: {err}"
+        );
+    }
 }
