@@ -439,9 +439,16 @@ mod tests {
     }
 
     /// A synthetic checker-state test: it hands the checker a state the vocabulary would refuse (a
-    /// constant `false` against a rule that waits for `true`), to prove absence alone can reach a
-    /// branch. The generation path from SDL is `tests/bindings_names.rs`
-    /// (`an_optional_constant_trigger_through_the_generation_path`).
+    /// constant `false` against a rule that waits for `true`), because that is the only way to
+    /// reach the holding branch by absence alone. The vocabulary requires a rule's value to be one
+    /// the trigger field can hold, so from SDL a present value always reaches the holding branch
+    /// too, and the absent term of `holds` can change no SDL outcome; this test pins it.
+    ///
+    /// The SDL coverage of absence is the other side, the forbidding branch of a guarded rule and
+    /// the unguarded rule that never forbids: `an_unguarded_trigger_holds_when_an_optional_field_is_absent`
+    /// and `a_rule_on_an_optional_constant_trigger_is_refused_because_the_caller_can_omit_it` in
+    /// `tests/bindings_names.rs`. Both fail when absence is dropped from `fails`; neither fails when
+    /// it is dropped from `holds`.
     #[test]
     fn absence_is_the_only_way_to_reach_the_holding_branch() {
         // `enabled` is an optional constant `false`: a present value never equals `true`, so the
