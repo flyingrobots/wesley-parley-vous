@@ -416,6 +416,79 @@ fn check_when(when: &When, prods: &[Production]) -> Verdict {
 mod tests {
     use super::*;
 
+    fn prod(name: &str, supplier: Supplier, presence: Presence, domain: Domain) -> Production {
+        Production {
+            name: name.to_owned(),
+            supplier,
+            presence,
+            domain,
+            declared: true,
+        }
+    }
+
+    /// A rule that fires on `enabled` equal to `true` and sets the stamped `seq` to 5.
+    fn sets_seq_when_enabled(guarded: bool) -> When {
+        When {
+            path: vec!["enabled".to_owned()],
+            equals: json!(true),
+            guarded,
+            require: Vec::new(),
+            forbid_otherwise: false,
+            set: [("seq".to_owned(), json!(5))].into_iter().collect(),
+        }
+    }
+
+    #[test]
+    fn absence_is_the_only_way_to_reach_the_holding_branch() {
+        // `enabled` is an optional constant `false`: a present value never equals `true`, so the
+        // holding branch is reached by absence alone, and only when the rule is unguarded.
+        let prods = [
+            prod(
+                "enabled",
+                Supplier::Caller,
+                Presence::Optional,
+                Domain::Fixed(json!(false)),
+            ),
+            prod(
+                "seq",
+                Supplier::Writer,
+                Presence::Always,
+                Domain::Interval(1, SAFE_MAX),
+            ),
+        ];
+        // Unguarded: absent `enabled` holds, the rule sets `seq` to 5, and the writer stamps any
+        // `seq`: incompatible.
+        assert!(matches!(
+            check_when(&sets_seq_when_enabled(false), &prods),
+            Verdict::Incompatible(_)
+        ));
+        // Guarded: absent `enabled` is not a match, and no present value is: unreachable.
+        assert_eq!(
+            check_when(&sets_seq_when_enabled(true), &prods),
+            Verdict::Compatible
+        );
+        // The field is present whenever the function or the writer supplies it, so absence adds
+        // nothing there.
+        let always = [
+            prod(
+                "enabled",
+                Supplier::Emitter,
+                Presence::Always,
+                Domain::Fixed(json!(false)),
+            ),
+            prod(
+                "seq",
+                Supplier::Writer,
+                Presence::Always,
+                Domain::Interval(1, SAFE_MAX),
+            ),
+        ];
+        assert_eq!(
+            check_when(&sets_seq_when_enabled(false), &always),
+            Verdict::Compatible
+        );
+    }
+
     #[test]
     fn the_smallest_integer_is_not_fillable_and_does_not_panic() {
         assert!(!is_fillable(&json!(i64::MIN)));
