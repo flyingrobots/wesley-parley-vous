@@ -169,9 +169,6 @@ fn value_schema(catalog: &Catalog, v: &Value) -> Json {
     match v {
         Value::String(c) => {
             s.insert("type".into(), json!("string"));
-            if let Some(p) = &c.pattern {
-                s.insert("pattern".into(), json!(p));
-            }
             if let Some(n) = c.min_length {
                 s.insert("minLength".into(), json!(n));
             }

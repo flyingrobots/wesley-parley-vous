@@ -60,8 +60,8 @@
       "properties": {
         "receipt": {
           "type": "string",
-          "pattern": "^/",
           "minLength": 2,
+          "format": "parley-vous-absolute-path",
           "description": "Absolute path of the receipt file for this run (spec §5). The only path the protocol defines; a program may add others it documents."
         }
       },

@@ -6,6 +6,7 @@
 //! - `_schema` is the literal `{ id; version }` of its own message.
 //! - A GraphQL enum is a string-literal union alias; an inline `@parley_vous_enum` is an inline union.
 //! - `Line` is the union of every message, discriminated by `event`.
+//! - A string with a `@parley_vous_format` stays `string`: the format is written to the JSON Schema only, and the Parley-vous core checks it.
 //!
 //! Objects are open in Parley-vous, and TypeScript interfaces are structurally open already, so no
 //! index signature is added: an object literal with a misspelled field is still caught.

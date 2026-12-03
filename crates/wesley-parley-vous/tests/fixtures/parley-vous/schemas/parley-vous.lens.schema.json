@@ -75,8 +75,8 @@
         },
         "cwd": {
           "type": "string",
-          "pattern": "^/",
-          "minLength": 2
+          "minLength": 2,
+          "format": "parley-vous-absolute-path"
         },
         "task": {
           "type": "string",
@@ -353,7 +353,7 @@
           },
           "code": {
             "type": "string",
-            "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)+$",
+            "format": "parley-vous-code",
             "description": "On an error or warning entry, the record's code (spec §6), so failures of one case read as one without opening them (flyingrobots/parley#83). Absent on any other record, and on a code that is not spec §6's shape; never filled in."
           }
         }

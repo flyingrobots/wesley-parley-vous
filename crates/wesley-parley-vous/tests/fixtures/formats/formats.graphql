@@ -1,0 +1,32 @@
+# A test SDL that uses each of the seven formats `@parley_vous_format` accepts, and nothing else of
+# Parley-vous's vocabulary but what a message needs. It is not Parley-vous's SDL: Parley-vous's own
+# fixture is under ../parley-vous/ and changes only when Parley-vous's SDL does.
+
+directive @parley_vous_message(id: String!, version: String!, title: String!) on OBJECT
+directive @parley_vous_optional on FIELD_DEFINITION
+directive @parley_vous_const(string: String, int: Int, bool: Boolean) on FIELD_DEFINITION
+directive @parley_vous_message_ref on FIELD_DEFINITION
+directive @parley_vous_open on OBJECT
+directive @parley_vous_closed on OBJECT
+directive @parley_vous_format(name: String!) on FIELD_DEFINITION
+directive @parley_vous_minLength(value: Int!) on FIELD_DEFINITION
+
+type SchemaRef @parley_vous_closed {
+  id: String!
+  version: String!
+}
+
+type Formats
+  @parley_vous_message(id: "parley-vous.formats", version: "1.0.0", title: "parley-vous formats")
+  @parley_vous_open {
+  event: String! @parley_vous_const(string: "formats")
+  release: String! @parley_vous_format(name: "parley-vous-semver")
+  digest: String! @parley_vous_format(name: "parley-vous-sha256")
+  code: String! @parley_vous_format(name: "parley-vous-code")
+  startup: String! @parley_vous_format(name: "parley-vous-startup-code")
+  where: String! @parley_vous_format(name: "parley-vous-absolute-path") @parley_vous_minLength(value: 2)
+  within: String @parley_vous_optional @parley_vous_format(name: "parley-vous-relative-path")
+  pointer: String @parley_vous_optional @parley_vous_format(name: "json-pointer")
+  paths: [String!] @parley_vous_optional @parley_vous_format(name: "parley-vous-relative-path")
+  _schema: SchemaRef! @parley_vous_message_ref
+}

@@ -14,6 +14,7 @@
 //!   transforming writer never drops a tool's own fields; a closed object refuses unknown fields.
 //! - Every integer is `i64`; any JSON value is `serde_json::Value`; a GraphQL enum and an inline
 //!   `@parley_vous_enum` are Rust enums whose variants rename to the wire strings.
+//! - A string with a `@parley_vous_format` stays a `String`: the format is written to the JSON Schema only, and the Parley-vous core checks it.
 //! - Each message has `SCHEMA_ID` and `SCHEMA_VERSION` constants.
 //!
 //! A description is text, not Markdown: its brackets, angle brackets, backticks and the like are

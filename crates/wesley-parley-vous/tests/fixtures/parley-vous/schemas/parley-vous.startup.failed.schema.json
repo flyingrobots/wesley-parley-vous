@@ -42,7 +42,7 @@
     },
     "code": {
       "type": "string",
-      "pattern": "^startup\\.[a-z0-9_]+(\\.[a-z0-9_]+)*$",
+      "format": "parley-vous-startup-code",
       "description": "A §6 code in the startup namespace."
     },
     "problem": {

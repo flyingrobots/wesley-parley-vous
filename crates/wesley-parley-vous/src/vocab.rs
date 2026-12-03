@@ -18,6 +18,21 @@ use crate::Error;
 /// The Wesley IR version this target reads.
 pub const IR_VERSION: &str = "1.0.0";
 
+/// The directive that carried a regular expression. It is refused, with the replacement named.
+const REMOVED_PATTERN: &str = "parley_vous_pattern";
+
+/// The only names `@parley_vous_format` accepts. Each is a format the Parley-vous core checks; this
+/// generator only writes the name as JSON Schema `format` and adds no constraint of its own.
+pub const FORMAT_NAMES: [&str; 7] = [
+    "parley-vous-sha256",
+    "parley-vous-code",
+    "parley-vous-startup-code",
+    "parley-vous-semver",
+    "parley-vous-absolute-path",
+    "parley-vous-relative-path",
+    "json-pointer",
+];
+
 /// Every directive in Parley-vous's vocabulary, with the arguments it takes.
 pub const DIRECTIVES: &[(&str, &[&str])] = &[
     ("parley_vous_message", &["id", "version", "title"]),
@@ -29,7 +44,6 @@ pub const DIRECTIVES: &[(&str, &[&str])] = &[
     ("parley_vous_enum", &["values"]),
     ("parley_vous_open", &[]),
     ("parley_vous_closed", &[]),
-    ("parley_vous_pattern", &["regex"]),
     ("parley_vous_minLength", &["value"]),
     ("parley_vous_format", &["name"]),
     ("parley_vous_minimum", &["value"]),
@@ -215,6 +229,14 @@ fn check_placement(ir: &WesleyIR) -> Result<(), Error> {
         }
         for f in &t.fields {
             for name in f.directives.keys() {
+                if name == REMOVED_PATTERN {
+                    return fail(format!(
+                        "{}.{}: @{REMOVED_PATTERN} is removed: Parley-vous allows no regular expression anywhere. Use @parley_vous_format(name:) with one of {}",
+                        t.name,
+                        f.name,
+                        FORMAT_NAMES.join(", ")
+                    ));
+                }
                 if !is_known(name) {
                     return fail(format!("{}.{}: unknown directive @{name}", t.name, f.name));
                 }
@@ -470,11 +492,8 @@ fn check_value(v: &Json, field: &Value, at: &str) -> Result<(), Error> {
         }
         Value::String(c) => match v.as_str() {
             Some(s) => {
-                if c.pattern.is_some() {
-                    return fail(format!(
-                        "{at} is {v}, but a literal cannot be checked against a pattern here"
-                    ));
-                }
+                // A format is not checked here: the Parley-vous core checks formats, and this
+                // generator has no regular expression to do it with.
                 c.min_length.is_none_or(|m| s.chars().count() as u64 >= m)
             }
             None => false,
@@ -600,7 +619,6 @@ fn field(
             other => other,
         };
         for (name, key) in [
-            ("parley_vous_pattern", "regex"),
             ("parley_vous_minLength", "value"),
             ("parley_vous_format", "name"),
         ] {
@@ -681,9 +699,17 @@ fn set_string_constraint(
     at: &str,
 ) -> Result<(), Error> {
     match name {
-        "parley_vous_pattern" => sc.pattern = Some(string_arg(c, key, at)?),
         "parley_vous_minLength" => sc.min_length = Some(u64_arg(c, key, at)?),
-        _ => sc.format = Some(string_arg(c, key, at)?),
+        _ => {
+            let format = string_arg(c, key, at)?;
+            if !FORMAT_NAMES.contains(&format.as_str()) {
+                return fail(format!(
+                    "{at}: @parley_vous_format(name: {format:?}) is not a format of Parley-vous; the names are {}",
+                    FORMAT_NAMES.join(", ")
+                ));
+            }
+            sc.format = Some(format);
+        }
     }
     Ok(())
 }
