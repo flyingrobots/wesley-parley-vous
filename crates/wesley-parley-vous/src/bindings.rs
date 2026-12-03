@@ -35,6 +35,9 @@ use crate::Error;
 const PROTOCOL_PREFIX: &str = "parley-vous.";
 
 /// Fields every line carries and the writer fills, so no emit function takes them.
+/// The envelope fields every line carries and the writer stamps.
+const STAMPED: [&str; 4] = ["t", "seq", "run", "_schema"];
+
 /// The helper every emit function reads its fields through.
 const GIVEN: &str = "givenField";
 
@@ -356,7 +359,8 @@ fn check_writer_field(message: &str, field: &Field, tool_owned: bool) -> Result<
     )))
 }
 
-/// Refuses a rule that can forbid `event`.
+/// Refuses a rule that can forbid `event` or a field the writer stamps (`t`, `seq`, `run`,
+/// `_schema`).
 ///
 /// Parley-vous's spec section 1.3 ("Every line"): every emitted line MUST carry `event`, the
 /// discriminator naming the line's kind. The emit function always names it, and the reader checks
@@ -369,11 +373,6 @@ fn refuse_rules_that_forbid_event(
     rules: &Rules,
     events: &[String],
 ) -> Result<(), Error> {
-    let refuse = |rule: &str| {
-        Err(Error::Render(format!(
-            "message {message}: {rule} can forbid `event`, but every line must carry `event` (spec section 1.3), so the emit function and the reader cannot honour both; remove `event` from the rule"
-        )))
-    };
     if let Some(when) = &rules.when {
         // The forbidding branch is where the trigger does not hold. A trigger on `event` itself
         // holds for every event the function can name when each is the value it waits for.
@@ -381,12 +380,18 @@ fn refuse_rules_that_forbid_event(
             && events
                 .iter()
                 .all(|e| when.equals == serde_json::Value::String(e.clone()));
-        if when.path.len() == 1
-            && when.forbid_otherwise
-            && when.require.iter().any(|f| f == "event")
-            && !always_holds
-        {
-            return refuse("@parley_vous_when");
+        if when.path.len() == 1 && when.forbid_otherwise && !always_holds {
+            // `event` is named by the function and the writer stamps the rest of the envelope, so
+            // every line carries all of them (spec section 1.3).
+            if let Some(field) = when
+                .require
+                .iter()
+                .find(|f| *f == "event" || STAMPED.contains(&f.as_str()))
+            {
+                return Err(Error::Render(format!(
+                    "message {message}: @parley_vous_when can forbid `{field}`, but every line must carry `{field}` (spec section 1.3) and the emit function always supplies it, so the rule cannot hold for every emitted line; remove `{field}` from the rule"
+                )));
+            }
         }
     }
     Ok(())

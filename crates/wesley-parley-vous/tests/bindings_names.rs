@@ -233,6 +233,7 @@ fn parley_vouss_own_sdl_renders_its_bindings() {
 fn a_constant_or_a_constraint_that_excludes_stamped_values_is_refused() {
     for (field, name) in [
         (r#"seq: Int! @parley_vous_const(int: 42)"#, "seq"),
+        (r#"seq: Int! @parley_vous_const(int: 1)"#, "seq"),
         (r#"seq: Int! @parley_vous_maximum(value: 100)"#, "seq"),
         (r#"seq: Int! @parley_vous_minimum(value: 2)"#, "seq"),
         (r#"seq: Int! @parley_vous_not_equal(int: 5)"#, "seq"),
@@ -272,5 +273,32 @@ fn a_constant_or_a_constraint_that_excludes_stamped_values_is_refused() {
     ] {
         let body = format!("  event: String! @parley_vous_const(string: \"result\")\n  {field}");
         render(&tool_message(&body)).unwrap_or_else(|e| panic!("{field}: {e}"));
+    }
+}
+
+#[test]
+fn a_when_rule_that_can_forbid_a_writer_stamped_field_is_refused() {
+    for stamped in ["seq", "t", "run"] {
+        let kind = match stamped {
+            "seq" => "Int",
+            "t" => "Int64",
+            _ => "String",
+        };
+        let sdl = format!(
+            r#"{HEAD}scalar Int64 @parley_vous_int64
+type Gated @parley_vous_message(id: "x.gated", version: "1.0.0", title: "x gated") @parley_vous_open @parley_vous_when(path: ["enabled"], equals: true, guarded: true, require: ["{stamped}"], forbidOtherwise: true) {{
+  event: String! @parley_vous_const(string: "result")
+  enabled: Boolean!
+  {stamped}: {kind} @parley_vous_optional
+  _schema: SchemaRef! @parley_vous_message_ref
+}}"#
+        );
+        let err = render(&sdl).expect_err("refused").to_string();
+        assert!(
+            err.contains("Gated")
+                && err.contains(&format!("`{stamped}`"))
+                && err.contains("@parley_vous_when"),
+            "{stamped}: {err}"
+        );
     }
 }
