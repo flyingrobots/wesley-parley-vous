@@ -411,3 +411,152 @@ fn an_exclusive_rule_between_two_always_supplied_fields_is_refused() {
     );
     render(&ok).expect("renders");
 }
+
+// ---- the compatibility checker (src/production.rs) ------------------------------------------
+//
+// Every counterexample the reviews found is here, with positive controls.
+
+fn protocol_message(attrs: &str, body: &str) -> String {
+    format!(
+        r#"{HEAD}scalar Int64 @parley_vous_int64
+type P @parley_vous_message(id: "parley-vous.x", version: "1.0.0", title: "p") {attrs} {{
+  event: String! @parley_vous_const(string: "x")
+{body}
+  _schema: SchemaRef! @parley_vous_message_ref
+}}"#
+    )
+}
+
+#[test]
+fn a_protocol_message_gets_a_reader_whatever_its_rules_say_of_stamped_fields() {
+    // The emit function does not exist for it, so the emitter checks do not apply.
+    let sdl = protocol_message(
+        r#"@parley_vous_open @parley_vous_when(path: ["enabled"], equals: true, guarded: true, set: {seq: 0})"#,
+        "  enabled: Boolean!\n  seq: Int @parley_vous_optional",
+    );
+    let ts = render(&sdl).expect("renders");
+    assert!(ts.contains("function readP("), "{ts}");
+    assert!(!ts.contains("function emitP("), "{ts}");
+    // Nor does a closed protocol message have to declare the writer's keys.
+    render(&protocol_message("@parley_vous_closed", "")).expect("renders");
+}
+
+#[test]
+fn a_rule_whose_trigger_is_the_stamped_field_it_sets_is_compatible() {
+    // The rule fires only when the stamped `seq` is already 42, so every stamp satisfies it.
+    let sdl = gated(
+        r#"@parley_vous_open @parley_vous_when(path: ["seq"], equals: 42, guarded: true, set: {seq: 42})"#,
+        "  seq: Int!",
+    );
+    render(&sdl).expect("renders");
+}
+
+#[test]
+fn an_exclusive_rule_counts_required_caller_fields() {
+    for (rule_fields, body, refused) in [
+        // `seq` is stamped; `note` is on every call.
+        (
+            r#"["seq", "note"]"#,
+            "  seq: Int @parley_vous_optional\n  note: String!",
+            true,
+        ),
+        (
+            r#"["seq", "note"]"#,
+            "  seq: Int @parley_vous_optional\n  note: String @parley_vous_optional",
+            false,
+        ),
+        (
+            r#"["seq", "run"]"#,
+            "  seq: Int @parley_vous_optional\n  run: String @parley_vous_optional",
+            true,
+        ),
+        // Two caller fields are the caller's own obligation.
+        (r#"["a", "b"]"#, "  a: String!\n  b: String!", false),
+    ] {
+        let sdl = gated(
+            &format!(r#"@parley_vous_open @parley_vous_exclusive(fields: {rule_fields})"#),
+            body,
+        );
+        assert_eq!(render(&sdl).is_err(), refused, "{rule_fields} {body}");
+    }
+}
+
+#[test]
+fn a_closed_message_must_declare_all_four_envelope_keys() {
+    let all = "  t: Int64!\n  seq: Int!\n  run: String!";
+    render(&gated("@parley_vous_closed", all)).expect("the full envelope renders");
+    // `_schema` is the one the vocabulary does not require; the writer adds it all the same.
+    let sdl = format!(
+        r#"{HEAD}scalar Int64 @parley_vous_int64
+type M @parley_vous_message(id: "x.m", version: "1.0.0", title: "x m") @parley_vous_closed {{
+  event: String! @parley_vous_const(string: "result")
+{all}
+}}"#
+    );
+    let err = render(&sdl).expect_err("refused").to_string();
+    assert!(
+        err.contains("M") && err.contains("closed") && err.contains("`_schema`"),
+        "{err}"
+    );
+    for omitted in ["t", "seq", "run"] {
+        let body: String = all
+            .lines()
+            .filter(|l| !l.trim_start().starts_with(&format!("{omitted}:")))
+            .collect::<Vec<_>>()
+            .join("\n");
+        let err = render(&gated("@parley_vous_closed", &body))
+            .expect_err("refused")
+            .to_string();
+        assert!(err.contains(&format!("`{omitted}`")), "{omitted}: {err}");
+    }
+}
+
+#[test]
+fn a_rule_that_forbids_a_constant_the_emitter_fills_is_refused() {
+    let sdl = gated(
+        r#"@parley_vous_open @parley_vous_when(path: ["enabled"], equals: true, guarded: true, require: ["marker"], forbidOtherwise: true)"#,
+        "  enabled: Boolean!\n  marker: String! @parley_vous_const(string: \"on\")",
+    );
+    let err = render(&sdl).expect_err("refused").to_string();
+    assert!(
+        err.contains("M") && err.contains("`marker`") && err.contains("@parley_vous_when"),
+        "{err}"
+    );
+}
+
+#[test]
+fn both_branches_of_a_rule_are_analysed_for_a_stamped_trigger() {
+    // `seq` equals 1 on the first tool line only: both branches are reachable. The holds branch
+    // requires `note`, which the caller controls; the forbidding branch would forbid `run`.
+    let sdl = gated(
+        r#"@parley_vous_open @parley_vous_when(path: ["seq"], equals: 1, guarded: true, require: ["run"], forbidOtherwise: true)"#,
+        "  seq: Int!\n  run: String @parley_vous_optional",
+    );
+    let err = render(&sdl).expect_err("refused").to_string();
+    assert!(err.contains("`run`"), "{err}");
+    // A trigger no stamp can satisfy has no holds branch to analyse, only the forbidding one.
+    let never = gated(
+        r#"@parley_vous_open @parley_vous_when(path: ["seq"], equals: 0, guarded: true, require: ["note"], forbidOtherwise: true)"#,
+        "  seq: Int!\n  note: String @parley_vous_optional",
+    );
+    render(&never).expect("`note` is the caller's, and no stamp makes the rule fire");
+}
+
+#[test]
+fn harmless_constraints_on_stamped_fields_are_compatible() {
+    for field in [
+        "seq: Int! @parley_vous_not_equal(int: -1)",
+        "seq: Int! @parley_vous_not_equal(int: 0)",
+        "seq: Int! @parley_vous_minimum(value: 1)",
+        "t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)",
+        "run: String! @parley_vous_minLength(value: 1)",
+        "seq: JSON!",
+    ] {
+        let body = format!("  {field}");
+        let sdl = gated("@parley_vous_open", &body).replace(
+            "scalar Int64 @parley_vous_int64",
+            "scalar Int64 @parley_vous_int64\nscalar JSON @parley_vous_scalar(json: \"any\")",
+        );
+        render(&sdl).unwrap_or_else(|e| panic!("{field}: {e}"));
+    }
+}

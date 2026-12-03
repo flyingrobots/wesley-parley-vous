@@ -11,6 +11,7 @@ pub mod bindings;
 mod exact;
 pub mod json_schema;
 pub mod model;
+mod production;
 pub mod rust;
 pub mod typescript;
 pub mod versions;

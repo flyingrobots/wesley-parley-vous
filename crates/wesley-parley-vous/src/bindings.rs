@@ -28,20 +28,15 @@ use swc_ecma_codegen::text_writer::JsWriter;
 use swc_ecma_codegen::{Config, Emitter};
 
 use crate::json_schema;
-use crate::model::{Catalog, Field, Message, Object, Value};
+use crate::model::{Catalog, Message};
+use crate::production::{self, Domain, Presence, Supplier, Verdict, WRITER};
 use crate::Error;
 
 /// A message id with this prefix is the protocol's: the writer owns its lines.
 const PROTOCOL_PREFIX: &str = "parley-vous.";
 
-/// Fields every line carries and the writer fills, so no emit function takes them.
-/// The envelope fields every line carries and the writer stamps.
-const STAMPED: [&str; 4] = ["t", "seq", "run", "_schema"];
-
 /// The helper every emit function reads its fields through.
 const GIVEN: &str = "givenField";
-
-const WRITER_OWNED: [&str; 3] = ["t", "seq", "run"];
 
 /// Renders the module. `types_module` is the specifier the message types are imported from, the
 /// module [`typescript::render`](crate::typescript::render) wrote.
@@ -182,64 +177,77 @@ impl Plan {
                 message.object
             ))
         })?;
-        let mut events = None;
+        let tool_owned = !message.id.starts_with(PROTOCOL_PREFIX);
+        let prods = production::productions(object, message)
+            .map_err(|e| Error::Render(format!("message {}: {}", message.object, e.0)))?;
+        let mut events = Vec::new();
         let mut event_optional = false;
         let mut payload = Vec::new();
         let mut omitted = Vec::new();
         let mut remaining = 0;
-        for field in &object.fields {
-            check_writer_field(
-                &message.object,
-                field,
-                !message.id.starts_with(PROTOCOL_PREFIX),
-            )?;
-            match classify(field) {
-                Role::EventConst(value) => {
-                    events = Some(vec![value.clone()]);
-                    payload.push(Part::Filled(field.name.clone(), str_expr(&value)));
-                    omitted.push(field.name.clone());
+        for p in &prods {
+            match (&p.supplier, &p.domain) {
+                (Supplier::Writer, _) => omitted.push(p.name.clone()),
+                (Supplier::Emitter, Domain::Fixed(value)) => {
+                    if p.name == "event" {
+                        if let Some(s) = value.as_str() {
+                            events = vec![s.to_owned()];
+                        }
+                    }
+                    payload.push(Part::Filled(p.name.clone(), json_expr(value)?));
+                    omitted.push(p.name.clone());
                 }
-                Role::EventEnum(values, required) => {
-                    event_optional = !required;
-                    events = Some(values);
-                    payload.push(Part::Given(field.name.clone(), false));
-                    remaining += 1;
-                }
-                Role::Filled(expr) => {
-                    payload.push(Part::Filled(field.name.clone(), expr));
-                    omitted.push(field.name.clone());
-                }
-                Role::WriterOwned => omitted.push(field.name.clone()),
-                Role::Given => {
-                    payload.push(Part::Given(field.name.clone(), !field.required));
+                (Supplier::Emitter, _) => {}
+                (Supplier::Caller, domain) => {
+                    if let (true, Domain::Finite(values)) = (p.name == "event", domain) {
+                        events = values
+                            .iter()
+                            .filter_map(|v| v.as_str().map(str::to_owned))
+                            .collect();
+                        event_optional = object
+                            .fields
+                            .iter()
+                            .any(|f| f.name == "event" && !f.required);
+                    }
+                    payload.push(Part::Given(
+                        p.name.clone(),
+                        p.presence == Presence::Optional,
+                    ));
                     remaining += 1;
                 }
             }
         }
-        let events = events.ok_or_else(|| {
-            Error::Render(format!(
-                "message {}: `event` must be a string constant or an enum of strings, so the emit function can name it and the reader can check it",
-                message.object
-            ))
-        })?;
-        if events.iter().any(String::is_empty) {
-            return Err(Error::Render(format!(
-                "message {}: `event` allows an empty name, which the writer refuses; every event must be a non-empty string",
-                message.object
-            )));
+        if tool_owned {
+            if events.iter().any(String::is_empty) {
+                return Err(Error::Render(format!(
+                    "message {}: `event` allows an empty name, which the writer refuses; every event must be a non-empty string",
+                    message.object
+                )));
+            }
+            // The emit function exists only for a tool message: the one place the analysis runs.
+            match production::check(object, &prods) {
+                Verdict::Compatible => {}
+                Verdict::Incompatible(why) => {
+                    return Err(Error::Render(format!(
+                        "message {}: incompatible with its own schema: {why}",
+                        message.object
+                    )))
+                }
+                Verdict::Unsupported(what) => {
+                    return Err(Error::Render(format!(
+                        "message {}: unsupported by the bindings: {what}",
+                        message.object
+                    )))
+                }
+            }
         }
-        refuse_rules_that_forbid_event(
-            &message.object,
-            object,
-            !message.id.starts_with(PROTOCOL_PREFIX),
-        )?;
         let name = &message.object;
         let lower = lower_first(name);
         Ok(Self {
             name: name.clone(),
             id: message.id.clone(),
             version: message.version.clone(),
-            tool_owned: !message.id.starts_with(PROTOCOL_PREFIX),
+            tool_owned,
             events,
             event_optional,
             payload,
@@ -256,216 +264,6 @@ impl Plan {
 
     fn has_fields(&self) -> bool {
         self.remaining > 0
-    }
-}
-
-enum Role {
-    /// The `event` constant.
-    EventConst(String),
-    /// `event` is one of these: the author names it.
-    EventEnum(Vec<String>, bool),
-    /// Another constant the function fills.
-    Filled(ast::Expr),
-    /// `t`, `seq`, `run` and the `_schema` stamp: the writer's.
-    WriterOwned,
-    /// The author's.
-    Given,
-}
-
-fn classify(field: &Field) -> Role {
-    // The envelope's own keys: `t`, `seq`, `run` and the `_schema` stamp. Another field that is a
-    // message reference is the message's own identity, which the function fills, not the writer.
-    let envelope_ref = field.name == "_schema" && matches!(field.value, Value::MessageRef { .. });
-    if envelope_ref || WRITER_OWNED.contains(&field.name.as_str()) {
-        return Role::WriterOwned;
-    }
-    // `event` names the line, so it is classified before any constant or optional arm: a constant
-    // `event` is filled, and an enum `event` is named by the author, optional or not.
-    match &field.value {
-        Value::StringEnum { values, .. } if field.name == "event" => {
-            Role::EventEnum(values.clone(), field.required)
-        }
-        Value::Const {
-            value: serde_json::Value::String(s),
-        } if field.name == "event" => Role::EventConst(s.clone()),
-        Value::MessageRef { id, version, .. } if field.required => Role::Filled(object_expr(vec![
-            kv("id", str_expr(id)),
-            kv("version", str_expr(version)),
-        ])),
-        // An optional constant is the caller's to include: a rule (`@parley_vous_when`) may make it
-        // present in one branch and forbidden in the other.
-        Value::Const { .. } if !field.required => Role::Given,
-        Value::Const { value } => match value {
-            serde_json::Value::String(s) if field.name == "event" => Role::EventConst(s.clone()),
-            serde_json::Value::String(s) => Role::Filled(str_expr(s)),
-            serde_json::Value::Bool(b) => Role::Filled(bool_expr(*b)),
-            serde_json::Value::Number(n) => n
-                .as_i64()
-                .map_or(Role::Given, |i| Role::Filled(num_expr(i as f64))),
-            _ => Role::Given,
-        },
-        _ => Role::Given,
-    }
-}
-
-/// Refuses a tool message's writer-stamped field (`t`, `seq`, `run`) or `_schema` that its schema
-/// would not admit the writer's value for. The function leaves these out and the writer fills
-/// them, so a schema that excludes what the writer may stamp fails the line.
-///
-/// What is checked, and so guaranteed: the declared type is any JSON value, or the right kind
-/// (`t` and `seq` an integer, `run` a string), with no constant and no constraint that excludes a
-/// value the writer may stamp. For an integer that means a minimum no higher than the first value
-/// stamped (`t` 0, `seq` 1 on a tool line), no maximum below the largest safe integer (`2^53 - 1`,
-/// which the vocabulary's `@parley_vous_maximum` carries for `t`) and no excluded value inside that
-/// range (an exclusion outside it, such as -1, admits every stamped value); for `run`, no format and a minimum length of 1 or less.
-/// What is not checked: that the writer's `run` identifiers or timestamps stay inside a
-/// constraint the check admits. `_schema` must be the message reference, which pins to the
-/// message's own identity. Protocol messages are not checked here: the writer emits their lines
-/// itself (the bootstrap's `seq` is the constant 0).
-fn check_writer_field(message: &str, field: &Field, tool_owned: bool) -> Result<(), Error> {
-    const SAFE_MAX: i64 = (1 << 53) - 1;
-    let fits = match field.name.as_str() {
-        "t" | "seq" if tool_owned => match &field.value {
-            Value::Any => true,
-            Value::Integer { constraints, .. } => {
-                // A tool line's `seq` starts at 1 (the bootstrap line is 0); `t` starts at 0.
-                let lowest = i64::from(field.name == "seq");
-                constraints.minimum.is_none_or(|m| m <= lowest)
-                    && constraints.maximum.is_none_or(|m| m >= SAFE_MAX)
-                    && constraints
-                        .not_equal
-                        .is_none_or(|v| v < lowest || v > SAFE_MAX)
-            }
-            _ => false,
-        },
-        "run" if tool_owned => match &field.value {
-            Value::Any => true,
-            Value::String(constraints) => {
-                constraints.format.is_none() && constraints.min_length.is_none_or(|m| m <= 1)
-            }
-            _ => false,
-        },
-        "_schema" => matches!(field.value, Value::MessageRef { .. }),
-        _ => return Ok(()),
-    };
-    if fits {
-        return Ok(());
-    }
-    let wanted = match field.name.as_str() {
-        "t" => "any integer from 0 through 2^53 - 1",
-        "seq" => "any integer from 1 through 2^53 - 1 on a tool line",
-        "run" => "any non-empty string",
-        _ => "the message reference (@parley_vous_message_ref)",
-    };
-    Err(Error::Render(format!(
-        "message {message}: field `{}` is stamped by the writer, which may stamp {wanted}, but its declaration excludes some of those values (another type, a constant, or a constraint), so emitted lines would fail the message's schema",
-        field.name
-    )))
-}
-
-/// Refuses a rule that can forbid `event` or a field the writer stamps (`t`, `seq`, `run`,
-/// `_schema`).
-///
-/// Parley-vous's spec section 1.3 ("Every line"): every emitted line MUST carry `event`, the
-/// discriminator naming the line's kind. The emit function always names it, and the reader checks
-/// it, so a rule under which a valid line has no `event` contradicts the wire contract and no
-/// binding could satisfy both. The vocabulary already refuses `@parley_vous_exclusive` naming
-/// `event` (it has no single JSON type); what remains is a `@parley_vous_when` on a field of this
-/// object (a path of one step) that requires `event` and forbids it otherwise.
-fn refuse_rules_that_forbid_event(
-    message: &str,
-    object: &Object,
-    tool_owned: bool,
-) -> Result<(), Error> {
-    refuse_other_rules_on_stamped_fields(message, object, tool_owned)?;
-    if let Some(when) = &object.rules.when {
-        // The forbidding branch is where the trigger does not hold. The trigger always holds when
-        // its field is one whose value the emitter guarantees and `equals` is every one of them.
-        let always_holds = when.path.len() == 1
-            && guaranteed_values(object, &when.path[0])
-                .is_some_and(|values| values.iter().all(|v| *v == when.equals));
-        if when.path.len() == 1 && when.forbid_otherwise && !always_holds {
-            // `event` is named by the function and the writer stamps the rest of the envelope, so
-            // every line carries all of them (spec section 1.3).
-            if let Some(field) = when
-                .require
-                .iter()
-                .find(|f| *f == "event" || STAMPED.contains(&f.as_str()))
-            {
-                return Err(Error::Render(format!(
-                    "message {message}: @parley_vous_when can forbid `{field}`, but every line must carry `{field}` (spec section 1.3) and the emit function always supplies it, so the rule cannot hold for every emitted line; remove `{field}` from the rule"
-                )));
-            }
-        }
-    }
-    Ok(())
-}
-
-/// Refuses what else a schema can say that a stamped field cannot satisfy: a conditional constant
-/// (`@parley_vous_when ... set`) on a field the writer stamps; an `@parley_vous_exclusive` between
-/// two fields the emitter always supplies; and a closed tool message that leaves out a key the
-/// writer adds (`t`, `seq` or `run`), which `additionalProperties: false` would then refuse.
-fn refuse_other_rules_on_stamped_fields(
-    message: &str,
-    object: &Object,
-    tool_owned: bool,
-) -> Result<(), Error> {
-    let supplied = |name: &str| {
-        name == "event" || STAMPED.contains(&name) || guaranteed_values(object, name).is_some()
-    };
-    if let Some(when) = &object.rules.when {
-        if when.path.len() == 1 {
-            if let Some(field) = when
-                .set
-                .keys()
-                .find(|f| *f != "event" && STAMPED.contains(&f.as_str()))
-            {
-                return Err(Error::Render(format!(
-                    "message {message}: @parley_vous_when sets `{field}`, which the writer stamps with a value the rule cannot know, so emitted lines would fail the message's schema; remove `{field}` from `set`"
-                )));
-            }
-        }
-    }
-    if let Some([a, b]) = &object.rules.exclusive {
-        if supplied(a) && supplied(b) {
-            return Err(Error::Render(format!(
-                "message {message}: @parley_vous_exclusive names `{a}` and `{b}`, which the emitter or the writer always supplies together, so no emitted line could satisfy it; name a field the caller controls"
-            )));
-        }
-    }
-    if tool_owned && !object.open {
-        if let Some(key) = ["t", "seq", "run"]
-            .into_iter()
-            .find(|k| !object.fields.iter().any(|f| f.name == *k))
-        {
-            return Err(Error::Render(format!(
-                "message {message}: the message is closed but does not declare `{key}`, which the writer adds to every line, so `additionalProperties: false` would refuse every emitted line; declare `t`, `seq` and `run`, or make the message open"
-            )));
-        }
-    }
-    Ok(())
-}
-
-/// The values the emit function guarantees for a field of the message, or `None` when it
-/// guarantees none: the `event` constant, or every member of an `event` enum (the author picks
-/// one); a required constant it fills; a required message reference it fills (the message's own
-/// identity). An optional field is the caller's, so nothing is guaranteed for it. A rule trigger
-/// never names a message reference, because the vocabulary refuses one in `equals`: that value is
-/// guaranteed but never compared.
-fn guaranteed_values(object: &Object, name: &str) -> Option<Vec<serde_json::Value>> {
-    let field = object.fields.iter().find(|f| f.name == name)?;
-    match &field.value {
-        Value::StringEnum { values, .. } if name == "event" => Some(
-            values
-                .iter()
-                .map(|v| serde_json::Value::String(v.clone()))
-                .collect(),
-        ),
-        Value::Const { value } if field.required || name == "event" => Some(vec![value.clone()]),
-        Value::MessageRef { id, version, .. } if field.required && name != "_schema" => {
-            Some(vec![serde_json::json!({ "id": id, "version": version })])
-        }
-        _ => None,
     }
 }
 
@@ -576,8 +374,7 @@ fn emit_function(plan: &Plan) -> ast::ModuleItem {
 /// writer owns, and those keys forbidden, so a variable that carries one is a type error too (an
 /// excess-property check only sees a fresh object literal).
 fn fields_type(plan: &Plan) -> ast::TsType {
-    let mut forbidden: Vec<&str> = WRITER_OWNED.to_vec();
-    forbidden.push("_schema");
+    let mut forbidden: Vec<&str> = WRITER.to_vec();
     for name in &plan.omitted {
         if !forbidden.contains(&name.as_str()) {
             forbidden.push(name);

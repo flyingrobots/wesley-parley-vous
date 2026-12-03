@@ -268,6 +268,8 @@ fn the_goldens_and_their_valid_uses_type_check_under_strict() {
             "count/proto_schema.ts",
             "count/emit_own.ts",
             "count/emit_refs.ts",
+            "count/run_marked.ts",
+            "count/accept_marked.ts",
             "refs/messages.generated.ts",
             "refs/bindings.generated.ts",
             "pass/count.ts",
@@ -469,4 +471,52 @@ fn an_optional_constant_is_the_callers_and_another_message_ref_is_filled() {
         serde_json::json!({ "id": "mark.result", "version": "1.0.0" }),
         "{report}"
     );
+}
+
+#[test]
+fn results_on_both_sides_of_a_rule_pass_the_checker_through_the_real_writer() {
+    let Some(checkout) = checkout() else { return };
+    let work = workspace();
+    write_runtime_config(&checkout, &work);
+    let state = support::fresh_dir("marked-state");
+    let cwd = support::fresh_dir("marked-cwd");
+    let ran = Command::new("bun")
+        .arg(work.join("count/run_marked.ts"))
+        .current_dir(&*cwd)
+        .env("XDG_STATE_HOME", &*state)
+        .output()
+        .expect("bun runs");
+    assert!(
+        ran.status.success(),
+        "{}{}",
+        String::from_utf8_lossy(&ran.stdout),
+        String::from_utf8_lossy(&ran.stderr)
+    );
+    let stdout = work.join("marked.jsonl");
+    std::fs::write(&stdout, &ran.stdout).expect("stdout");
+    let o = Command::new("bun")
+        .arg(work.join("count/accept_marked.ts"))
+        .arg(&stdout)
+        .current_dir(&*work)
+        .env("PARLEY_VOUS_DIR", &checkout)
+        .output()
+        .expect("bun runs");
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let report: serde_json::Value = serde_json::from_slice(&o.stdout).expect("one JSON object");
+    assert_eq!(report["doctorPassed"], true, "{report}");
+    let checked = report["checked"].as_array().expect("results");
+    assert_eq!(checked.len(), 4, "{report}");
+    // Four results, at four different positions of the sequence, on both sides of the rule.
+    let seqs: std::collections::BTreeSet<u64> = checked
+        .iter()
+        .map(|c| c["seq"].as_u64().expect("seq"))
+        .collect();
+    assert_eq!(seqs.len(), 4, "{report}");
+    assert!(checked
+        .iter()
+        .any(|c| c["enabled"] == false && c["marker"].is_null()));
+    assert!(checked
+        .iter()
+        .any(|c| c["enabled"] == true && c["marker"] == "on"));
+    assert!(checked.iter().all(|c| c["ok"] == true), "{report}");
 }
