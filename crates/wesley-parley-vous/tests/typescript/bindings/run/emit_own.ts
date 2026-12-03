@@ -125,8 +125,18 @@ try {
   emitCountResult(hostedEqual.run, new Counter());
   // A descriptor object inherits from Object.prototype, so a polluted `value` or `get` must not be
   // taken for the descriptor's own.
-  Object.defineProperty(Object.prototype, "value", { configurable: true, get: () => 11 });
-  Object.defineProperty(Object.prototype, "get", { configurable: true, get: () => () => 12 });
+  // Each descriptor is a null-prototype object, so installing the second getter does not read
+  // the first one through the descriptor literal's own prototype.
+  Object.defineProperty(
+    Object.prototype,
+    "value",
+    Object.assign(Object.create(null), { configurable: true, get: () => 11 }),
+  );
+  Object.defineProperty(
+    Object.prototype,
+    "get",
+    Object.assign(Object.create(null), { configurable: true, get: () => () => 12 }),
+  );
   emitCountResult(hostedDescriptor.run, new Counter());
 } finally {
   delete prototype.note;
