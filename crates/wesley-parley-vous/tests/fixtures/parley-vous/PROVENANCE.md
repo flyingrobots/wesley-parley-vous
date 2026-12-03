@@ -10,3 +10,5 @@ Digests (SHA-256), to check a refresh against the commit:
 - the 17 `schemas/parley-vous.*.schema.json` files, as the SHA-256 of `shasum -a 256 schemas/*.schema.json` run in this directory: `ad7d184c3c0f5d340e31062e9bd1a624c9b8f986b2f9226261f0dc8110be98ac`
 
 The commit is Parley-vous's merge of flyingrobots/parley-vous#266 (`schema-formats`): its SDL uses `@parley_vous_format` only and no pattern directive (flyingrobots/parley-vous#267). The golden files under `tests/golden/` and `python/tests/golden/` are regenerated from this SDL (`WESLEY_UPDATE_GOLDEN=1`).
+
+`conformance/formats/cases.jsonl` is copied unchanged from Parley-vous at `7e597408f154ccba38c13969145e195d734bc406` (the file was last changed at `e9b03925a47c9ff418973afc50dadf050dcc2d34`), SHA-256 `7b6edd550aa065179e045980776979c5927f803dd5ec352b5bb4a7fa595c8d85`, 152 lines. Only its `format` names are read, by `tests/format_names.rs`, which holds them equal to `vocab::FORMAT_NAMES`. Unlike the SDL and the schemas, this copy is not refreshed with them: the e2e check compares the names with the Parley-vous checkout it builds, so a change in Parley-vous shows there first.

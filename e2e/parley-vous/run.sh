@@ -212,7 +212,10 @@ rust_bindings() {
     return 1
   fi
   local rc=0
-  (cd /src/wesley-parley-vous && cargo test --offline --locked -j 2) > "$out/cargo-test.log" 2>&1 || rc=$?
+  # PARLEY_VOUS_DIR makes tests/format_names.rs compare the generator's format names with the
+  # conformance file of the Parley-vous commit built here, and the REQUIRE variable makes a missing
+  # checkout a failure, not a skip.
+  (cd /src/wesley-parley-vous && PARLEY_VOUS_DIR=/work/parley-vous PARLEY_VOUS_REQUIRE_CHECKOUT=1 cargo test --offline --locked -j 2) > "$out/cargo-test.log" 2>&1 || rc=$?
   grep -E "^test result|FAILED|panicked|^error" "$out/cargo-test.log"
   return "$rc"
 }
