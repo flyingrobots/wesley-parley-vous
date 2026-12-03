@@ -1,0 +1,49 @@
+//! What the bindings do with names and declarations a JavaScript object literal or a reader cannot
+//! take as they are.
+
+use std::path::Path;
+
+use wesley_parley_vous::{bindings, catalog};
+
+fn render(sdl: &str) -> Result<String, wesley_parley_vous::Error> {
+    let ir = wesley_core::lower_schema_sdl(sdl).expect("lowers");
+    bindings::render(&catalog(&ir).expect("valid"), "./m")
+}
+
+#[test]
+fn a_proto_key_is_a_computed_property_not_a_prototype_setter() {
+    let sdl = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/tool/proto.graphql"),
+    )
+    .expect("sdl");
+    let ts = render(&sdl).expect("renders");
+    assert!(ts.contains("[\"__proto__\"]: {"), "{ts}");
+    assert!(!ts.contains("    __proto__:"), "{ts}");
+}
+
+const HEAD: &str = r#"
+type SchemaRef @parley_vous_closed { id: String! version: String! }
+"#;
+
+#[test]
+fn a_message_without_an_event_is_refused_by_name() {
+    let sdl = format!(
+        r#"{HEAD}type NoEvent @parley_vous_message(id: "x.none", version: "1.0.0", title: "x none") @parley_vous_open {{
+  _schema: SchemaRef! @parley_vous_message_ref
+}}"#
+    );
+    let err = render(&sdl).expect_err("refused").to_string();
+    assert!(err.contains("NoEvent") && err.contains("event"), "{err}");
+}
+
+#[test]
+fn an_event_that_is_neither_a_constant_nor_an_enum_is_refused_by_name() {
+    let sdl = format!(
+        r#"{HEAD}type Free @parley_vous_message(id: "x.free", version: "1.0.0", title: "x free") @parley_vous_open {{
+  event: String!
+  _schema: SchemaRef! @parley_vous_message_ref
+}}"#
+    );
+    let err = render(&sdl).expect_err("refused").to_string();
+    assert!(err.contains("Free") && err.contains("event"), "{err}");
+}

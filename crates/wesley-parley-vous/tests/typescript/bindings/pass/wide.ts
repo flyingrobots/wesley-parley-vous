@@ -7,3 +7,11 @@ export function handler(run: Run): void {
   emitDone(run);
   readWarned({});
 }
+
+import { emitPhase, readPhase } from "../wide/bindings.generated";
+
+export function phase(run: Run): number {
+  readPhase({});
+  // The author names the event of a message whose event is one of a set.
+  return emitPhase(run, { event: "started" });
+}

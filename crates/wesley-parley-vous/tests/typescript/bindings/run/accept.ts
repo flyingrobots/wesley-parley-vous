@@ -29,11 +29,13 @@ const report = {
   read: result ? readCountResult(result) : null,
   staleRefused: stale ? readCountResult(stale) : null,
   line: result,
+  eventKept: result?.event === "result",
 };
 console.log(JSON.stringify(report));
 const ok =
   report.doctorPassed &&
   report.oneResult &&
+  report.eventKept &&
   report.checker?.ok === true &&
   report.read?.ok === true &&
   report.staleRefused?.ok === false;

@@ -16,7 +16,7 @@ export type ReadRefusal = {
     readonly found: SchemaRef;
 } | {
     readonly refused: "wrong_event";
-    readonly expected: string;
+    readonly expected: string[];
     readonly found: unknown;
 };
 export type Read<T> = {
@@ -85,11 +85,17 @@ export const countResultEmits: EmittedType = {
     version: "1.0.0",
     schema: countResultSchema
 };
-export type CountResultFields = Omit<CountResult, "event" | "t" | "seq" | "run" | "_schema">;
+export type CountResultFields = Omit<CountResult, "event" | "t" | "seq" | "run" | "_schema"> & {
+    readonly t?: never;
+    readonly seq?: never;
+    readonly run?: never;
+    readonly _schema?: never;
+    readonly event?: never;
+};
 export function emitCountResult(run: Run, fields: CountResultFields): number {
     return run.result({
-        ...fields,
-        event: "result"
+        event: "result",
+        files: fields.files
     }, countResultEmits);
 }
 export function readCountResult(line: unknown): Read<CountResult> {
@@ -140,7 +146,9 @@ export function readCountResult(line: unknown): Read<CountResult> {
             ok: false,
             refusal: {
                 refused: "wrong_event",
-                expected: "result",
+                expected: [
+                    "result"
+                ],
                 found: record.event
             }
         };

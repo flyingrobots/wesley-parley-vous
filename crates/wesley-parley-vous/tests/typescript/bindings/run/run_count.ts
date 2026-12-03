@@ -1,6 +1,6 @@
 // The `count` tool, written against the generated bindings and Parley-vous's public `parley-vous/write`.
 import { defineTool, main } from "parley-vous/write";
-import { countResultEmits, emitCountResult } from "./bindings.generated";
+import { countResultEmits, emitCountResult, type CountResultFields } from "./bindings.generated";
 
 const tool = defineTool({
   name: "count",
@@ -20,7 +20,10 @@ const status = await main(
   tool,
   ["count", "files"],
   (run) => {
-    emitCountResult(run, { files: 2 });
+    // A caller the type system did not stop (a cast, or plain JavaScript) hands over keys the writer
+    // owns. The function sends the declared fields only, so the writer's refusal never fires.
+    const given = { files: 2, seq: 4, t: 1, run: "x", event: "other" } as unknown as CountResultFields;
+    emitCountResult(run, given);
   },
   { resolved: (_args, command) => ({ command, args: [] }) },
 );

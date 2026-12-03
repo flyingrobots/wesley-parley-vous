@@ -106,17 +106,7 @@ pub fn render(catalog: &Catalog, types_module: &str) -> Result<String, Error> {
                 ]),
             ));
             if plan.has_fields() {
-                items.push(export_type(
-                    &plan.fields_type,
-                    None,
-                    type_ref(
-                        "Omit",
-                        vec![
-                            type_ref(&plan.name, vec![]),
-                            union(plan.omitted.iter().map(|k| lit_str(k)).collect()),
-                        ],
-                    ),
-                ));
+                items.push(export_type(&plan.fields_type, None, fields_type(plan)));
             }
             items.push(emit_function(plan));
         }
@@ -127,16 +117,23 @@ pub fn render(catalog: &Catalog, types_module: &str) -> Result<String, Error> {
 }
 
 /// What the generator needs to know about one message.
+enum Part {
+    /// A constant the function writes.
+    Filled(String, ast::Expr),
+    /// A field the author gives, and whether it may be absent.
+    Given(String, bool),
+}
+
 struct Plan {
     name: String,
     id: String,
     version: String,
     tool_owned: bool,
-    /// The `event` constant, when the message pins one.
-    event: Option<String>,
-    /// Constants the emit function fills, in field order.
-    filled: Vec<(String, ast::Expr)>,
-    /// The keys the emit function's fields leave out, in field order.
+    /// The values `event` may take: its constant, or the members of its enum.
+    events: Vec<String>,
+    /// What each field of the payload is, in field order: filled by the function, or given.
+    payload: Vec<Part>,
+    /// The keys the emit function's fields leave out and forbid, in field order.
     omitted: Vec<String>,
     /// Whether any field is left for the author to give.
     remaining: usize,
@@ -150,25 +147,39 @@ struct Plan {
 impl Plan {
     fn new(catalog: &Catalog, message: &Message) -> Result<Self, Error> {
         let object = &catalog.objects[&message.object];
-        let mut event = None;
-        let mut filled = Vec::new();
+        let mut events = None;
+        let mut payload = Vec::new();
         let mut omitted = Vec::new();
         let mut remaining = 0;
         for field in &object.fields {
             match classify(field) {
-                Role::Event(value) => {
-                    event = Some(value.clone());
-                    filled.push((field.name.clone(), str_expr(&value)));
+                Role::EventConst(value) => {
+                    events = Some(vec![value.clone()]);
+                    payload.push(Part::Filled(field.name.clone(), str_expr(&value)));
                     omitted.push(field.name.clone());
                 }
+                Role::EventEnum(values) => {
+                    events = Some(values);
+                    payload.push(Part::Given(field.name.clone(), false));
+                    remaining += 1;
+                }
                 Role::Filled(expr) => {
-                    filled.push((field.name.clone(), expr));
+                    payload.push(Part::Filled(field.name.clone(), expr));
                     omitted.push(field.name.clone());
                 }
                 Role::WriterOwned => omitted.push(field.name.clone()),
-                Role::Given => remaining += 1,
+                Role::Given => {
+                    payload.push(Part::Given(field.name.clone(), !field.required));
+                    remaining += 1;
+                }
             }
         }
+        let events = events.ok_or_else(|| {
+            Error::Render(format!(
+                "message {}: `event` must be a string constant or an enum of strings, so the emit function can name it and the reader can check it",
+                message.object
+            ))
+        })?;
         let name = &message.object;
         let lower = lower_first(name);
         Ok(Self {
@@ -176,8 +187,8 @@ impl Plan {
             id: message.id.clone(),
             version: message.version.clone(),
             tool_owned: !message.id.starts_with(PROTOCOL_PREFIX),
-            event,
-            filled,
+            events,
+            payload,
             omitted,
             remaining,
             schema_const: format!("{lower}Schema"),
@@ -195,7 +206,9 @@ impl Plan {
 
 enum Role {
     /// The `event` constant.
-    Event(String),
+    EventConst(String),
+    /// `event` is one of these: the author names it.
+    EventEnum(Vec<String>),
     /// Another constant the function fills.
     Filled(ast::Expr),
     /// `t`, `seq`, `run` and `_schema`: the writer's.
@@ -211,8 +224,11 @@ fn classify(field: &Field) -> Role {
         return Role::WriterOwned;
     }
     match &field.value {
+        Value::StringEnum { values, .. } if field.name == "event" => {
+            Role::EventEnum(values.clone())
+        }
         Value::Const { value } => match value {
-            serde_json::Value::String(s) if field.name == "event" => Role::Event(s.clone()),
+            serde_json::Value::String(s) if field.name == "event" => Role::EventConst(s.clone()),
             serde_json::Value::String(s) => Role::Filled(str_expr(s)),
             serde_json::Value::Bool(b) => Role::Filled(bool_expr(*b)),
             serde_json::Value::Number(n) => n
@@ -274,23 +290,37 @@ fn check_names(plans: &[Plan]) -> Result<(), Error> {
 
 fn emit_function(plan: &Plan) -> ast::ModuleItem {
     let mut params = vec![param("run", type_ref("Run", vec![]))];
-    let mut members = Vec::new();
     if plan.has_fields() {
         params.push(param("fields", type_ref(&plan.fields_type, vec![])));
-        members.push(spread(ident_expr("fields")));
     }
-    for (name, value) in &plan.filled {
-        members.push(kv(name, value.clone()));
-    }
+    // The payload is built from the declared fields alone, so a key the type did not stop (a cast,
+    // plain JavaScript, a variable with more properties) is never forwarded to the writer, which
+    // owns the envelope and refuses it.
+    let members = plan
+        .payload
+        .iter()
+        .map(|part| match part {
+            Part::Filled(name, value) => kv(name, value.clone()),
+            Part::Given(name, false) => kv(name, member(ident_expr("fields"), name)),
+            // An optional field is absent when unset, never `undefined` or null.
+            Part::Given(name, true) => spread(ast::Expr::Cond(ast::CondExpr {
+                span: DUMMY_SP,
+                test: Box::new(binary(
+                    ast::BinaryOp::EqEqEq,
+                    member(ident_expr("fields"), name),
+                    ident_expr("undefined"),
+                )),
+                cons: Box::new(object_expr(Vec::new())),
+                alt: Box::new(object_expr(vec![kv(
+                    name,
+                    member(ident_expr("fields"), name),
+                )])),
+            })),
+        })
+        .collect();
     let call = call(
         member(ident_expr("run"), "result"),
-        vec![
-            ast::Expr::Object(ast::ObjectLit {
-                span: DUMMY_SP,
-                props: members,
-            }),
-            ident_expr(&plan.emits_const),
-        ],
+        vec![object_expr(members), ident_expr(&plan.emits_const)],
     );
     export_function(
         &plan.emit_fn,
@@ -298,6 +328,51 @@ fn emit_function(plan: &Plan) -> ast::ModuleItem {
         keyword_type(ast::TsKeywordTypeKind::TsNumberKeyword),
         vec![return_stmt(call)],
     )
+}
+
+/// The type of an emit function's fields: the message without the keys the function fills or the
+/// writer owns, and those keys forbidden, so a variable that carries one is a type error too (an
+/// excess-property check only sees a fresh object literal).
+fn fields_type(plan: &Plan) -> ast::TsType {
+    let mut forbidden: Vec<&str> = WRITER_OWNED.to_vec();
+    forbidden.push("_schema");
+    for name in &plan.omitted {
+        if !forbidden.contains(&name.as_str()) {
+            forbidden.push(name);
+        }
+    }
+    let never = keyword_type(ast::TsKeywordTypeKind::TsNeverKeyword);
+    let forbid = ast::TsType::TsTypeLit(ast::TsTypeLit {
+        span: DUMMY_SP,
+        members: forbidden
+            .iter()
+            .map(|name| {
+                ast::TsTypeElement::TsPropertySignature(ast::TsPropertySignature {
+                    span: DUMMY_SP,
+                    readonly: true,
+                    key: Box::new(key_expr(name)),
+                    computed: false,
+                    optional: true,
+                    type_ann: Some(type_ann(never.clone())),
+                })
+            })
+            .collect(),
+    });
+    ast::TsType::TsUnionOrIntersectionType(ast::TsUnionOrIntersectionType::TsIntersectionType(
+        ast::TsIntersectionType {
+            span: DUMMY_SP,
+            types: vec![
+                Box::new(type_ref(
+                    "Omit",
+                    vec![
+                        type_ref(&plan.name, vec![]),
+                        union(plan.omitted.iter().map(|k| lit_str(k)).collect()),
+                    ],
+                )),
+                Box::new(forbid),
+            ],
+        },
+    ))
 }
 
 fn read_function(plan: &Plan, message: &Message) -> ast::ModuleItem {
@@ -380,20 +455,42 @@ fn read_function(plan: &Plan, message: &Message) -> ast::ModuleItem {
             ]),
         ));
     }
-    if let Some(event) = &plan.event {
-        body.push(if_stmt(
+    // `event` is one of the values the SDL allows: its constant, or the members of its enum.
+    let outside = plan
+        .events
+        .iter()
+        .map(|event| {
             binary(
                 ast::BinaryOp::NotEqEq,
-                member(record, "event"),
+                member(record.clone(), "event"),
                 str_expr(event),
+            )
+        })
+        .reduce(|all, next| binary(ast::BinaryOp::LogicalAnd, all, next))
+        .expect("a plan has at least one event");
+    body.push(if_stmt(
+        outside,
+        refuse(vec![
+            kv("refused", str_expr("wrong_event")),
+            kv(
+                "expected",
+                ast::Expr::Array(ast::ArrayLit {
+                    span: DUMMY_SP,
+                    elems: plan
+                        .events
+                        .iter()
+                        .map(|e| {
+                            Some(ast::ExprOrSpread {
+                                spread: None,
+                                expr: Box::new(str_expr(e)),
+                            })
+                        })
+                        .collect(),
+                }),
             ),
-            refuse(vec![
-                kv("refused", str_expr("wrong_event")),
-                kv("expected", str_expr(event)),
-                kv("found", member(ident_expr("record"), "event")),
-            ]),
-        ));
-    }
+            kv("found", member(record, "event")),
+        ]),
+    ));
     body.push(return_stmt(object_expr(vec![
         kv("ok", bool_expr(true)),
         kv(
@@ -432,7 +529,10 @@ fn refusal_type() -> ast::TsType {
             refused("wrong_event"),
             (
                 "expected",
-                keyword_type(ast::TsKeywordTypeKind::TsStringKeyword),
+                ast::TsType::TsArrayType(ast::TsArrayType {
+                    span: DUMMY_SP,
+                    elem_type: Box::new(keyword_type(ast::TsKeywordTypeKind::TsStringKeyword)),
+                }),
             ),
             (
                 "found",
@@ -530,11 +630,25 @@ fn num_expr(value: f64) -> ast::Expr {
     }))
 }
 
+/// Whether a name is written as a plain key: an identifier name that is not `__proto__`, which an
+/// object literal reads as the prototype setter, `{ __proto__: x }`, even when quoted.
+fn is_plain_key(name: &str) -> bool {
+    name != "__proto__" && wesley_typescript_syntax::is_identifier_name(name)
+}
+
 fn member(object: ast::Expr, property: &str) -> ast::Expr {
+    let prop = if is_plain_key(property) {
+        ast::MemberProp::Ident(ast::IdentName::new(Atom::from(property), DUMMY_SP))
+    } else {
+        ast::MemberProp::Computed(ast::ComputedPropName {
+            span: DUMMY_SP,
+            expr: Box::new(str_expr(property)),
+        })
+    };
     ast::Expr::Member(ast::MemberExpr {
         span: DUMMY_SP,
         obj: Box::new(object),
-        prop: ast::MemberProp::Ident(ast::IdentName::new(Atom::from(property), DUMMY_SP)),
+        prop,
     })
 }
 
@@ -576,10 +690,25 @@ fn as_expr(expr: ast::Expr, ty: ast::TsType) -> ast::Expr {
 }
 
 fn prop_name(name: &str) -> ast::PropName {
-    if wesley_typescript_syntax::is_identifier_name(name) {
+    if name == "__proto__" {
+        // A computed key defines an own property; a plain or quoted one sets the prototype.
+        ast::PropName::Computed(ast::ComputedPropName {
+            span: DUMMY_SP,
+            expr: Box::new(str_expr(name)),
+        })
+    } else if wesley_typescript_syntax::is_identifier_name(name) {
         ast::PropName::Ident(ast::IdentName::new(Atom::from(name), DUMMY_SP))
     } else {
         ast::PropName::Str(str_lit(name))
+    }
+}
+
+/// A property key of a type: an identifier, or a string for a name that is not one.
+fn key_expr(name: &str) -> ast::Expr {
+    if wesley_typescript_syntax::is_identifier_name(name) {
+        ident_expr(name)
+    } else {
+        str_expr(name)
     }
 }
 

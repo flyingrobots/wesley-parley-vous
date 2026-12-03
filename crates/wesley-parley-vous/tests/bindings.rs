@@ -13,7 +13,7 @@ mod support;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use wesley_parley_vous::{bindings, catalog, typescript};
+use wesley_parley_vous::{bindings, catalog, json_schema, typescript};
 
 /// The Parley-vous commit whose public API the checks run against.
 const PARLEY_VOUS_COMMIT: &str = "e5813c23e1cc8263f7f99fac75576b79b330772a";
@@ -55,7 +55,11 @@ fn golden(dir: &str, name: &str, printed: &str) {
 
 #[test]
 fn the_modules_match_their_goldens() {
-    for (fixture, dir) in [("count.graphql", "count"), ("wide.graphql", "wide")] {
+    for (fixture, dir) in [
+        ("count.graphql", "count"),
+        ("wide.graphql", "wide"),
+        ("proto.graphql", "proto"),
+    ] {
         golden(dir, "messages.generated.ts", &types_of(fixture));
         golden(dir, "bindings.generated.ts", &bindings_of(fixture));
     }
@@ -162,7 +166,7 @@ fn checkout() -> Option<PathBuf> {
 fn workspace() -> support::TempTree {
     let work = support::fresh_dir("bindings");
     let tests = manifest().join("tests/typescript/bindings");
-    for (dir, from) in [("count", "count"), ("wide", "wide")] {
+    for (dir, from) in [("count", "count"), ("wide", "wide"), ("proto", "proto")] {
         std::fs::create_dir_all(work.join(dir)).expect("dir");
         for name in ["messages.generated.ts", "bindings.generated.ts"] {
             std::fs::copy(
@@ -215,6 +219,20 @@ fn tsc(checkout: &Path, work: &Path, files: &[&str]) -> std::process::Output {
         .expect("tsc runs")
 }
 
+/// The tsconfig `bun` reads to resolve `parley-vous/write` and `parley-vous/read`.
+fn write_runtime_config(checkout: &Path, work: &Path) {
+    let config = serde_json::json!({
+        "compilerOptions": {
+            "baseUrl": ".",
+            "paths": {
+                "parley-vous/write": [checkout.join("packages/parley-vous/src/write/index.ts")],
+                "parley-vous/read": [checkout.join("packages/parley-vous/src/read/index.ts")]
+            }
+        }
+    });
+    std::fs::write(work.join("tsconfig.json"), config.to_string()).expect("tsconfig");
+}
+
 #[test]
 fn the_goldens_and_their_valid_uses_type_check_under_strict() {
     let Some(checkout) = checkout() else { return };
@@ -229,6 +247,9 @@ fn the_goldens_and_their_valid_uses_type_check_under_strict() {
             "count/accept.ts",
             "wide/messages.generated.ts",
             "wide/bindings.generated.ts",
+            "proto/messages.generated.ts",
+            "proto/bindings.generated.ts",
+            "count/proto_schema.ts",
             "pass/count.ts",
             "pass/wide.ts",
         ],
@@ -248,8 +269,10 @@ fn each_invalid_use_is_a_type_error() {
     for (fixture, code) in [
         ("missing_required.ts", "TS2345"),
         ("wrong_type.ts", "TS2322"),
-        ("envelope_given.ts", "TS2353"),
+        ("envelope_given.ts", "TS2322"),
         ("no_emit_for_protocol.ts", "TS2305"),
+        ("variable_with_envelope_key.ts", "TS2345"),
+        ("whole_line.ts", "TS2345"),
     ] {
         let file = format!("fail/{fixture}");
         let o = tsc(&checkout, &work, &[&file]);
@@ -270,16 +293,7 @@ fn each_invalid_use_is_a_type_error() {
 fn a_line_the_emit_function_writes_is_accepted_by_parley_vous() {
     let Some(checkout) = checkout() else { return };
     let work = workspace();
-    let config = serde_json::json!({
-        "compilerOptions": {
-            "baseUrl": ".",
-            "paths": {
-                "parley-vous/write": [checkout.join("packages/parley-vous/src/write/index.ts")],
-                "parley-vous/read": [checkout.join("packages/parley-vous/src/read/index.ts")]
-            }
-        }
-    });
-    std::fs::write(work.join("tsconfig.json"), config.to_string()).expect("tsconfig");
+    write_runtime_config(&checkout, &work);
     let state = support::fresh_dir("bindings-state");
     let cwd = support::fresh_dir("bindings-cwd");
     std::fs::write(cwd.join("a.txt"), "a").expect("file");
@@ -316,4 +330,39 @@ fn a_line_the_emit_function_writes_is_accepted_by_parley_vous() {
         "{report}"
     );
     assert!(report.contains("\"files\":2"), "{report}");
+}
+
+#[test]
+fn the_evaluated_schema_has_the_json_documents_own_properties_and_the_enum_event_reader_checks() {
+    let Some(checkout) = checkout() else { return };
+    let work = workspace();
+    write_runtime_config(&checkout, &work);
+    let document = json_schema::documents(&catalog_of("proto.graphql"))
+        .into_iter()
+        .next()
+        .expect("one message");
+    let json = work.join("odd.schema.json");
+    std::fs::write(&json, json_schema::print(&document)).expect("schema");
+    let o = Command::new("bun")
+        .arg(work.join("count/proto_schema.ts"))
+        .arg(&json)
+        .current_dir(&*work)
+        .output()
+        .expect("bun runs");
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let report: serde_json::Value =
+        serde_json::from_slice(&o.stdout).expect("the script prints one JSON object");
+    assert_eq!(report["jsonKeys"], report["evaluatedKeys"], "{report}");
+    assert!(report["jsonKeys"]
+        .as_array()
+        .expect("keys")
+        .contains(&serde_json::json!("__proto__")));
+    assert_eq!(report["protoIsOwn"], true, "{report}");
+    assert_eq!(report["phaseStarted"], true, "{report}");
+    assert_eq!(report["phaseMissing"], false, "{report}");
+    assert_eq!(report["phaseOutsideEnum"]["ok"], false, "{report}");
+    assert_eq!(
+        report["phaseOutsideEnum"]["refusal"]["refused"], "wrong_event",
+        "{report}"
+    );
 }
