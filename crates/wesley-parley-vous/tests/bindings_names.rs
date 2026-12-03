@@ -73,7 +73,7 @@ fn an_event_enum_with_no_values_is_an_error_naming_the_message_not_a_panic() {
 }
 
 #[test]
-fn a_field_is_read_once_and_a_function_is_absent() {
+fn every_field_is_read_once_through_the_one_helper() {
     let sdl = format!(
         r#"{HEAD}type Names @parley_vous_message(id: "x.names", version: "1.0.0", title: "x names") @parley_vous_open {{
   event: String! @parley_vous_const(string: "result")
@@ -83,13 +83,14 @@ fn a_field_is_read_once_and_a_function_is_absent() {
 }}"#
     );
     let ts = render(&sdl).expect("renders");
-    assert!(!ts.contains("givenField"), "{ts}");
-    assert!(ts.contains("const raw1 = fields.constructor;"), "{ts}");
+    assert_eq!(ts.matches("function givenField(").count(), 1, "{ts}");
     assert!(
-        ts.contains("const field1 = typeof raw1 === \"function\" ||"),
+        ts.contains("const field1 = givenField(fields, \"constructor\");"),
         "{ts}"
     );
-    assert!(ts.contains("const raw2 = fields.files;"), "{ts}");
-    assert!(ts.contains("const descriptor1 = Object.getOwnPropertyDescriptor(Object.prototype, \"constructor\");"), "{ts}");
-    assert!(ts.contains("!Object.hasOwn(fields, \"constructor\") && descriptor1 !== undefined && \"value\" in descriptor1 && descriptor1.value === raw1"), "{ts}");
+    assert!(
+        ts.contains("const field2 = givenField(fields, \"files\");"),
+        "{ts}"
+    );
+    assert!(!ts.contains("= fields."), "{ts}");
 }

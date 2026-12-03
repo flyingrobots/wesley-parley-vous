@@ -79,23 +79,52 @@ emitOdd(foreignOdd.run, runInNewContext("({})") as OddFields);
 const foreignFiles = capture();
 emitCountResult(foreignFiles.run, runInNewContext("({ files: 2 })") as { files: number });
 
-// A Proxy with only a `get` trap works: a field is a plain read.
+// A Proxy is read through getOwnPropertyDescriptor, so one that answers it as it answers get works,
+// and one with only a `get` trap is not supported: its field is absent.
 const proxied = capture();
 emitCountResult(
   proxied.run,
+  new Proxy({} as { files: number }, {
+    get: (_target, key) => (key === "files" ? 9 : undefined),
+    getOwnPropertyDescriptor: (_target, key) =>
+      key === "files" ? { value: 9, enumerable: true, configurable: true } : undefined,
+  }),
+);
+const getOnly = capture();
+emitCountResult(
+  getOnly.run,
   new Proxy({} as { files: number }, { get: (_target, key) => (key === "files" ? 9 : undefined) }),
 );
 
-// A value inherited from this realm's Object.prototype is never read, however it got there; one
-// the caller gave as an own property is, even when it is the same value.
+// Nothing on this realm's Object.prototype is read or invoked: not a data value, and not an
+// accessor, which is never run.
 const hosted = capture();
 const hostedOwn = capture();
-(Object.prototype as Record<string, unknown>).note = "from the host";
+const hostedAccessor = capture();
+const hostedEqual = capture();
+let accessorRuns = 0;
+const prototype = Object.prototype as Record<string, unknown>;
+prototype.note = "from the host";
 try {
   emitListResult(hosted.run, { entries: [] });
   emitListResult(hostedOwn.run, { entries: [], note: "from the host" });
+  delete prototype.note;
+  Object.defineProperty(Object.prototype, "note", {
+    configurable: true,
+    get() {
+      accessorRuns += 1;
+      return "from an accessor";
+    },
+  });
+  emitListResult(hostedAccessor.run, { entries: [] });
+  delete prototype.note;
+  // A nearer prototype's value is the caller's even when this realm's Object.prototype holds an
+  // equal one.
+  prototype.files = 7;
+  emitCountResult(hostedEqual.run, new Counter());
 } finally {
-  delete (Object.prototype as Record<string, unknown>).note;
+  delete prototype.note;
+  delete prototype.files;
 }
 
 console.log(
@@ -113,7 +142,11 @@ console.log(
     foreignOddKeys: Object.getOwnPropertyNames(foreignOdd.payload()),
     foreignFiles: foreignFiles.payload().files,
     proxyFiles: proxied.payload().files,
+    getOnlyFilesAbsent: getOnly.payload().files === undefined,
     hostedNote: own(hosted.payload(), "note"),
     hostedOwnNote: hostedOwn.payload().note,
+    accessorRuns,
+    accessorNote: own(hostedAccessor.payload(), "note"),
+    equalFiles: hostedEqual.payload().files,
   }),
 );

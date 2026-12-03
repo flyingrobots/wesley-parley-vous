@@ -401,4 +401,8 @@ fn an_emit_function_reads_each_declared_field_once_by_a_plain_access() {
     // A value inherited from this realm's Object.prototype is never read; an own one is.
     assert_eq!(report["hostedNote"], false, "{report}");
     assert_eq!(report["hostedOwnNote"], "from the host", "{report}");
+    assert_eq!(report["getOnlyFilesAbsent"], true, "{report}");
+    assert_eq!(report["accessorRuns"], 0, "{report}");
+    assert_eq!(report["accessorNote"], false, "{report}");
+    assert_eq!(report["equalFiles"], 7, "{report}");
 }
