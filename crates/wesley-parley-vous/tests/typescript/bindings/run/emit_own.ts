@@ -1,4 +1,5 @@
 // Runs the emit functions against a stand-in for `Run` that keeps the payload it is given.
+import { runInNewContext } from "node:vm";
 import type { Run } from "parley-vous/write";
 import { emitCountResult } from "../count/bindings.generated";
 import { emitOdd } from "../proto/bindings.generated";
@@ -57,6 +58,23 @@ emitOdd(noConstructor.run, none);
 const withConstructor = capture();
 emitOdd(withConstructor.run, { constructor: "c" });
 
+// An object of another realm inherits that realm's Object.prototype, which is not this one.
+const foreignFiles = capture();
+emitCountResult(foreignFiles.run, runInNewContext("({ files: 2 })") as { files: number });
+const foreignOdd = capture();
+emitOdd(foreignOdd.run, runInNewContext("({})") as typeof none);
+
+// A Proxy that answers getOwnPropertyDescriptor as it answers get is read like any object.
+const proxied = capture();
+emitCountResult(
+  proxied.run,
+  new Proxy({} as { files: number }, {
+    get: (_target, key) => (key === "files" ? 9 : undefined),
+    getOwnPropertyDescriptor: (_target, key) =>
+      key === "files" ? { value: 9, enumerable: true, configurable: true } : undefined,
+  }),
+);
+
 const own = (o: object, k: string) => Object.hasOwn(o, k);
 console.log(
   JSON.stringify({
@@ -69,6 +87,9 @@ console.log(
     hostedNote: own(hosted.payload(), "note"),
     oddHasConstructor: own(noConstructor.payload(), "constructor"),
     givenConstructor: withConstructor.payload().constructor,
+    foreignFiles: foreignFiles.payload().files,
+    foreignConstructor: own(foreignOdd.payload(), "constructor"),
+    proxyFiles: proxied.payload().files,
     classFiles: instance.payload().files,
   }),
 );

@@ -390,6 +390,9 @@ fn an_emit_function_reads_each_declared_field_once_and_only_as_an_own_property()
     assert_eq!(report["hostedNote"], false, "{report}");
     assert_eq!(report["oddHasConstructor"], false, "{report}");
     assert_eq!(report["givenConstructor"], "c", "{report}");
+    assert_eq!(report["foreignFiles"], 2, "{report}");
+    assert_eq!(report["foreignConstructor"], false, "{report}");
+    assert_eq!(report["proxyFiles"], 9, "{report}");
     // A prototype getter of a required field is a value the caller gave.
     assert_eq!(report["classFiles"], 7, "{report}");
 }
