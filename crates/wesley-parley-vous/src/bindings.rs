@@ -299,20 +299,23 @@ fn classify(field: &Field) -> Role {
 
 /// Refuses a field the writer stamps (`t`, `seq`, `run`, `_schema`) that is declared with a type
 /// the stamped value does not have: the function leaves it out and the writer fills it, so the
-/// line would fail the message's own schema. `t` and `seq` are integers (or a number constant),
-/// `run` a string (or a string constant), and `_schema` the message reference.
+/// line would fail the message's own schema. A type is accepted when it admits what the writer
+/// stamps: `t` and `seq` are integers (an integer, a number constant or any JSON value), `run` a
+/// string (a string, a string constant or any JSON value), and `_schema` the message reference.
 fn check_writer_field(message: &str, field: &Field) -> Result<(), Error> {
     let fits = match field.name.as_str() {
         "t" | "seq" => matches!(
             &field.value,
-            Value::Integer { .. }
+            Value::Any
+                | Value::Integer { .. }
                 | Value::Const {
                     value: serde_json::Value::Number(_)
                 }
         ),
         "run" => matches!(
             &field.value,
-            Value::String(_)
+            Value::Any
+                | Value::String(_)
                 | Value::Const {
                     value: serde_json::Value::String(_)
                 }

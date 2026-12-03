@@ -202,6 +202,18 @@ fn a_writer_stamped_field_declared_with_another_type_is_refused_naming_the_field
             "{err}"
         );
     }
+    // A type that admits what the writer stamps is accepted: an unrestricted JSON value does.
+    let any = format!(
+        r#"{HEAD}scalar JSON @parley_vous_scalar(json: "any")
+type M @parley_vous_message(id: "x.m", version: "1.0.0", title: "x m") @parley_vous_open {{
+  event: String! @parley_vous_const(string: "result")
+  seq: JSON!
+  run: JSON!
+  t: JSON!
+  _schema: SchemaRef! @parley_vous_message_ref
+}}"#
+    );
+    render(&any).expect("renders");
     // The types the writer stamps are accepted.
     let body = "  event: String! @parley_vous_const(string: \"result\")\n  run: String!\n  seq: Int!\n  t: Int64!";
     render(&tool_message(body)).expect("renders");
