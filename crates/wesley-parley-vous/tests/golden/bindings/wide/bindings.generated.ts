@@ -26,6 +26,14 @@ export type Read<T> = {
     readonly ok: false;
     readonly refusal: ReadRefusal;
 };
+export function givenField(fields: object, key: string): unknown {
+    for(let o: object | null = fields; o !== null && o !== Object.prototype; o = Object.getPrototypeOf(o)){
+        if (Object.hasOwn(o, key)) {
+            return (fields as Record<string, unknown>)[key];
+        }
+    }
+    return undefined;
+}
 export const doneSchema: Record<string, unknown> = {
     $schema: "https://json-schema.org/draft/2020-12/schema",
     $id: "https://flyingrobots.dev/parley-vous/schemas/list.done/1.0.0",
@@ -231,8 +239,8 @@ export type ListResultFields = Omit<ListResult, "event" | "t" | "seq" | "run" | 
     readonly event?: never;
 };
 export function emitListResult(run: Run, fields: ListResultFields): number {
-    const field1 = fields.entries;
-    const field2 = fields.note;
+    const field1 = givenField(fields, "entries");
+    const field2 = givenField(fields, "note");
     return run.result({
         event: "result",
         entries: field1,
@@ -364,7 +372,7 @@ export type PhaseFields = Omit<Phase, "t" | "seq" | "run" | "_schema"> & {
     readonly _schema?: never;
 };
 export function emitPhase(run: Run, fields: PhaseFields): number {
-    const field0 = fields.event;
+    const field0 = givenField(fields, "event");
     return run.result({
         event: field0
     }, phaseEmits);

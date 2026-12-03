@@ -10,9 +10,13 @@ function capture(): { run: Run; payload: () => Record<string, unknown> } {
   return { run, payload: () => seen };
 }
 
+// TypeScript reads `{}` as having an inherited `constructor: Function`, which an optional
+// `constructor?: string` refuses, so the fields-less value is cast.
+const none = {} as unknown as Parameters<typeof emitOdd>[1];
+
 // An omitted optional field named __proto__ is not read from the prototype.
 const odd = capture();
-emitOdd(odd.run, {});
+emitOdd(odd.run, none);
 
 // An optional getter is read once, and what it returned is what is sent.
 let reads = 0;
@@ -27,7 +31,7 @@ emitListResult(once.run, {
 
 // An own `__proto__` the caller gave is sent as an own property.
 const given = capture();
-emitOdd(given.run, Object.defineProperty({}, "__proto__", { value: "x", enumerable: true }));
+emitOdd(given.run, Object.defineProperty({}, "__proto__", { value: "x", enumerable: true }) as typeof none);
 
 // A getter on the prototype of a class instance is a value the caller gave.
 class Counter {
@@ -38,6 +42,21 @@ class Counter {
 const instance = capture();
 emitCountResult(instance.run, new Counter());
 
+// A value a host put on Object.prototype is no value the caller gave.
+const hosted = capture();
+(Object.prototype as Record<string, unknown>).note = "from the host";
+try {
+  emitListResult(hosted.run, { entries: [] });
+} finally {
+  delete (Object.prototype as Record<string, unknown>).note;
+}
+
+// `constructor` omitted is absent; given as an own property it is sent.
+const noConstructor = capture();
+emitOdd(noConstructor.run, none);
+const withConstructor = capture();
+emitOdd(withConstructor.run, { constructor: "c" });
+
 const own = (o: object, k: string) => Object.hasOwn(o, k);
 console.log(
   JSON.stringify({
@@ -47,6 +66,9 @@ console.log(
     reads,
     givenProtoOwn: own(given.payload(), "__proto__"),
     givenProto: Object.getOwnPropertyDescriptor(given.payload(), "__proto__")?.value,
+    hostedNote: own(hosted.payload(), "note"),
+    oddHasConstructor: own(noConstructor.payload(), "constructor"),
+    givenConstructor: withConstructor.payload().constructor,
     classFiles: instance.payload().files,
   }),
 );

@@ -26,6 +26,14 @@ export type Read<T> = {
     readonly ok: false;
     readonly refusal: ReadRefusal;
 };
+export function givenField(fields: object, key: string): unknown {
+    for(let o: object | null = fields; o !== null && o !== Object.prototype; o = Object.getPrototypeOf(o)){
+        if (Object.hasOwn(o, key)) {
+            return (fields as Record<string, unknown>)[key];
+        }
+    }
+    return undefined;
+}
 export const countResultSchema: Record<string, unknown> = {
     $schema: "https://json-schema.org/draft/2020-12/schema",
     $id: "https://flyingrobots.dev/parley-vous/schemas/count.result/1.0.0",
@@ -93,7 +101,7 @@ export type CountResultFields = Omit<CountResult, "event" | "t" | "seq" | "run" 
     readonly event?: never;
 };
 export function emitCountResult(run: Run, fields: CountResultFields): number {
-    const field1 = fields.files;
+    const field1 = givenField(fields, "files");
     return run.result({
         event: "result",
         files: field1

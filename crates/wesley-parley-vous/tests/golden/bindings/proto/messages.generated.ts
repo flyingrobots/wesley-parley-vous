@@ -10,6 +10,7 @@ export interface Odd {
     seq: number;
     run: string;
     __proto__?: string;
+    constructor?: string;
     _schema: {
         id: "odd.result";
         version: "1.0.0";

@@ -73,7 +73,7 @@ fn an_event_enum_with_no_values_is_an_error_naming_the_message_not_a_panic() {
 }
 
 #[test]
-fn only_a_name_object_prototype_has_is_read_as_an_own_property() {
+fn every_field_is_read_through_the_one_helper() {
     let sdl = format!(
         r#"{HEAD}type Names @parley_vous_message(id: "x.names", version: "1.0.0", title: "x names") @parley_vous_open {{
   event: String! @parley_vous_const(string: "result")
@@ -84,8 +84,13 @@ fn only_a_name_object_prototype_has_is_read_as_an_own_property() {
     );
     let ts = render(&sdl).expect("renders");
     assert!(
-        ts.contains("Object.hasOwn(fields, \"constructor\") ? fields.constructor : undefined"),
+        ts.contains("function givenField(fields: object, key: string): unknown {"),
         "{ts}"
     );
-    assert!(ts.contains("= fields.files;"), "{ts}");
+    assert!(
+        ts.contains("= givenField(fields, \"constructor\");"),
+        "{ts}"
+    );
+    assert!(ts.contains("= givenField(fields, \"files\");"), "{ts}");
+    assert!(!ts.contains("= fields."), "{ts}");
 }

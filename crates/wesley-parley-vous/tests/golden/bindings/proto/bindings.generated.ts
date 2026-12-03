@@ -26,6 +26,14 @@ export type Read<T> = {
     readonly ok: false;
     readonly refusal: ReadRefusal;
 };
+export function givenField(fields: object, key: string): unknown {
+    for(let o: object | null = fields; o !== null && o !== Object.prototype; o = Object.getPrototypeOf(o)){
+        if (Object.hasOwn(o, key)) {
+            return (fields as Record<string, unknown>)[key];
+        }
+    }
+    return undefined;
+}
 export const oddSchema: Record<string, unknown> = {
     $schema: "https://json-schema.org/draft/2020-12/schema",
     $id: "https://flyingrobots.dev/parley-vous/schemas/odd.result/1.0.0",
@@ -56,6 +64,9 @@ export const oddSchema: Record<string, unknown> = {
             minLength: 1
         },
         ["__proto__"]: {
+            type: "string"
+        },
+        constructor: {
             type: "string"
         },
         _schema: {
@@ -89,11 +100,15 @@ export type OddFields = Omit<Odd, "event" | "t" | "seq" | "run" | "_schema"> & {
     readonly event?: never;
 };
 export function emitOdd(run: Run, fields: OddFields): number {
-    const field1 = Object.hasOwn(fields, "__proto__") ? fields["__proto__"] : undefined;
+    const field1 = givenField(fields, "__proto__");
+    const field2 = givenField(fields, "constructor");
     return run.result({
         event: "result",
         ...field1 === undefined ? {} : {
             ["__proto__"]: field1
+        },
+        ...field2 === undefined ? {} : {
+            constructor: field2
         }
     }, oddEmits);
 }

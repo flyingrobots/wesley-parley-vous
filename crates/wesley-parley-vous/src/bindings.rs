@@ -35,24 +35,10 @@ use crate::Error;
 const PROTOCOL_PREFIX: &str = "parley-vous.";
 
 /// Fields every line carries and the writer fills, so no emit function takes them.
-const WRITER_OWNED: [&str; 3] = ["t", "seq", "run"];
+/// The helper every emit function reads its fields through.
+const GIVEN: &str = "givenField";
 
-/// The names `Object.prototype` has, as ECMAScript defines them: a field of one of these names is
-/// read from an object only as its own property.
-const OBJECT_PROTOTYPE_NAMES: [&str; 12] = [
-    "__proto__",
-    "__defineGetter__",
-    "__defineSetter__",
-    "__lookupGetter__",
-    "__lookupSetter__",
-    "constructor",
-    "hasOwnProperty",
-    "isPrototypeOf",
-    "propertyIsEnumerable",
-    "toLocaleString",
-    "toString",
-    "valueOf",
-];
+const WRITER_OWNED: [&str; 3] = ["t", "seq", "run"];
 
 /// Renders the module. `types_module` is the specifier the message types are imported from, the
 /// module [`typescript::render`](crate::typescript::render) wrote.
@@ -101,6 +87,10 @@ pub fn render(catalog: &Catalog, types_module: &str) -> Result<String, Error> {
             ]),
         ]),
     ));
+
+    if plans.iter().any(|p| p.tool_owned && p.has_fields()) {
+        items.push(given_function());
+    }
 
     for (plan, message) in plans.iter().zip(&catalog.messages) {
         if plan.tool_owned {
@@ -325,22 +315,13 @@ fn emit_function(plan: &Plan) -> ast::ModuleItem {
             Part::Filled(name, value) => members.push(kv(name, value.clone())),
             Part::Given(name, optional) => {
                 let local = format!("field{index}");
-                // A plain read, so a getter on the prototype of a class instance is a value the
-                // caller gave. A name `Object.prototype` has is the exception: `fields.toString`
-                // is the inherited function when the caller gave none, so only an own one counts.
-                let read = if OBJECT_PROTOTYPE_NAMES.contains(&name.as_str()) {
-                    ast::Expr::Cond(ast::CondExpr {
-                        span: DUMMY_SP,
-                        test: Box::new(call(
-                            member(ident_expr("Object"), "hasOwn"),
-                            vec![ident_expr("fields"), str_expr(name)],
-                        )),
-                        cons: Box::new(member(ident_expr("fields"), name)),
-                        alt: Box::new(ident_expr("undefined")),
-                    })
-                } else {
-                    member(ident_expr("fields"), name)
-                };
+                // Through the helper: a value on the object or on a prototype below
+                // `Object.prototype` (a class's getter) is the caller's; one a host put on
+                // `Object.prototype` is not.
+                let read = call(
+                    ident_expr(GIVEN),
+                    vec![ident_expr("fields"), str_expr(name)],
+                );
                 body.push(const_stmt(&local, None, read));
                 if *optional {
                     // An optional field is absent when unset, never `undefined` or null.
@@ -416,6 +397,101 @@ fn fields_type(plan: &Plan) -> ast::TsType {
             ],
         },
     ))
+}
+
+/// `givenField(fields, key)`: the value `key` has on `fields`, read once, when `fields` or a
+/// prototype of it below `Object.prototype` holds it as its own property, and `undefined`
+/// otherwise.
+///
+/// ```text
+/// function givenField(fields: object, key: string): unknown {
+///     for (let o: object | null = fields; o !== null && o !== Object.prototype; o = Object.getPrototypeOf(o)) {
+///         if (Object.hasOwn(o, key)) { return (fields as Record<string, unknown>)[key]; }
+///     }
+///     return undefined;
+/// }
+/// ```
+fn given_function() -> ast::ModuleItem {
+    let o = || ident_expr("o");
+    let null = || ast::Expr::Lit(ast::Lit::Null(ast::Null { span: DUMMY_SP }));
+    let holder = ast::TsType::TsUnionOrIntersectionType(
+        ast::TsUnionOrIntersectionType::TsUnionType(ast::TsUnionType {
+            span: DUMMY_SP,
+            types: vec![
+                Box::new(keyword_type(ast::TsKeywordTypeKind::TsObjectKeyword)),
+                Box::new(keyword_type(ast::TsKeywordTypeKind::TsNullKeyword)),
+            ],
+        }),
+    );
+    let init = ast::VarDecl {
+        kind: ast::VarDeclKind::Let,
+        ..var_decl("o", Some(holder), ident_expr("fields"))
+    };
+    let test = binary(
+        ast::BinaryOp::LogicalAnd,
+        binary(ast::BinaryOp::NotEqEq, o(), null()),
+        binary(
+            ast::BinaryOp::NotEqEq,
+            o(),
+            member(ident_expr("Object"), "prototype"),
+        ),
+    );
+    let update = ast::Expr::Assign(ast::AssignExpr {
+        span: DUMMY_SP,
+        op: ast::AssignOp::Assign,
+        left: ast::AssignTarget::Simple(ast::SimpleAssignTarget::Ident(ast::BindingIdent {
+            id: ident("o"),
+            type_ann: None,
+        })),
+        right: Box::new(call(
+            member(ident_expr("Object"), "getPrototypeOf"),
+            vec![o()],
+        )),
+    });
+    let hit = if_stmt(
+        call(
+            member(ident_expr("Object"), "hasOwn"),
+            vec![o(), ident_expr("key")],
+        ),
+        ast::Stmt::Block(ast::BlockStmt {
+            span: DUMMY_SP,
+            ctxt: SyntaxContext::empty(),
+            stmts: vec![return_stmt(ast::Expr::Member(ast::MemberExpr {
+                span: DUMMY_SP,
+                obj: Box::new(ast::Expr::Paren(ast::ParenExpr {
+                    span: DUMMY_SP,
+                    expr: Box::new(as_expr(ident_expr("fields"), record_of_unknown())),
+                })),
+                prop: ast::MemberProp::Computed(ast::ComputedPropName {
+                    span: DUMMY_SP,
+                    expr: Box::new(ident_expr("key")),
+                }),
+            }))],
+        }),
+    );
+    let walk = ast::Stmt::For(ast::ForStmt {
+        span: DUMMY_SP,
+        init: Some(ast::VarDeclOrExpr::VarDecl(Box::new(init))),
+        test: Some(Box::new(test)),
+        update: Some(Box::new(update)),
+        body: Box::new(ast::Stmt::Block(ast::BlockStmt {
+            span: DUMMY_SP,
+            ctxt: SyntaxContext::empty(),
+            stmts: vec![hit],
+        })),
+    });
+    export_function(
+        GIVEN,
+        vec![
+            param(
+                "fields",
+                keyword_type(ast::TsKeywordTypeKind::TsObjectKeyword),
+            ),
+            param("key", keyword_type(ast::TsKeywordTypeKind::TsStringKeyword)),
+        ],
+        keyword_type(ast::TsKeywordTypeKind::TsUnknownKeyword),
+        vec![walk, return_stmt(ident_expr("undefined"))],
+    )
 }
 
 fn read_function(plan: &Plan, message: &Message) -> Result<ast::ModuleItem, Error> {
