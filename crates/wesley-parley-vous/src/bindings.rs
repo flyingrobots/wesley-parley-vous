@@ -159,7 +159,6 @@ impl Plan {
                 message.object
             ))
         })?;
-        refuse_rules_that_forbid_event(&message.object, &object.rules)?;
         let mut events = None;
         let mut payload = Vec::new();
         let mut omitted = Vec::new();
@@ -193,6 +192,7 @@ impl Plan {
                 message.object
             ))
         })?;
+        refuse_rules_that_forbid_event(&message.object, &object.rules, &events)?;
         let name = &message.object;
         let lower = lower_first(name);
         Ok(Self {
@@ -274,16 +274,27 @@ fn classify(field: &Field) -> Role {
 /// binding could satisfy both. The vocabulary already refuses `@parley_vous_exclusive` naming
 /// `event` (it has no single JSON type); what remains is a `@parley_vous_when` on a field of this
 /// object (a path of one step) that requires `event` and forbids it otherwise.
-fn refuse_rules_that_forbid_event(message: &str, rules: &Rules) -> Result<(), Error> {
+fn refuse_rules_that_forbid_event(
+    message: &str,
+    rules: &Rules,
+    events: &[String],
+) -> Result<(), Error> {
     let refuse = |rule: &str| {
         Err(Error::Render(format!(
             "message {message}: {rule} can forbid `event`, but every line must carry `event` (spec section 1.3), so the emit function and the reader cannot honour both; remove `event` from the rule"
         )))
     };
     if let Some(when) = &rules.when {
+        // The forbidding branch is where the trigger does not hold. A trigger on `event` itself
+        // holds for every event the function can name when each is the value it waits for.
+        let always_holds = when.path == ["event"]
+            && events
+                .iter()
+                .all(|e| when.equals == serde_json::Value::String(e.clone()));
         if when.path.len() == 1
             && when.forbid_otherwise
             && when.require.iter().any(|f| f == "event")
+            && !always_holds
         {
             return refuse("@parley_vous_when");
         }

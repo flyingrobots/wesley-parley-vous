@@ -123,3 +123,27 @@ fn a_rule_on_other_fields_leaves_event_alone() {
     );
     render(&sdl).expect("renders");
 }
+
+#[test]
+fn a_rule_whose_forbidding_branch_cannot_be_reached_is_allowed() {
+    // The function always fills "result", so the trigger always holds and `event` is required.
+    let sdl = format!(
+        r#"{HEAD}type Always @parley_vous_message(id: "x.always", version: "1.0.0", title: "x always") @parley_vous_open @parley_vous_when(path: ["event"], equals: "result", guarded: true, require: ["event"], forbidOtherwise: true) {{
+  event: String @parley_vous_optional @parley_vous_const(string: "result")
+  _schema: SchemaRef! @parley_vous_message_ref
+}}"#
+    );
+    render(&sdl).expect("renders");
+    // An enum event the trigger does not cover in every member can reach the forbidding branch.
+    let sdl = format!(
+        r#"{HEAD}type Some @parley_vous_message(id: "x.some", version: "1.0.0", title: "x some") @parley_vous_open @parley_vous_when(path: ["event"], equals: "a", guarded: true, require: ["event"], forbidOtherwise: true) {{
+  event: String @parley_vous_optional @parley_vous_enum(values: ["a", "b"])
+  _schema: SchemaRef! @parley_vous_message_ref
+}}"#
+    );
+    let err = render(&sdl).expect_err("refused").to_string();
+    assert!(
+        err.contains("Some") && err.contains("@parley_vous_when"),
+        "{err}"
+    );
+}
