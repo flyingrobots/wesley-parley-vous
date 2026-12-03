@@ -788,8 +788,7 @@ fn a_one_value_enum_is_fixed_so_a_matching_set_is_compatible() {
 #[test]
 fn an_integer_field_the_reader_can_return_as_a_bigint_is_typed_to_say_so() {
     // `parley-vous/read` returns an integer beyond 2^53 - 1 as a `bigint`: an `Int64` whose bounds
-    // do not keep it inside that range is `number | bigint` (the syntax library has no `bigint`
-    // keyword; every bigint is assignable to the `BigInt` wrapper interface).
+    // do not keep it inside that range is `number | bigint`.
     let types = |field: &str| {
         let sdl = gated("@parley_vous_open", &format!("  {field}"));
         let ir = wesley_core::lower_schema_sdl(&sdl).expect("lowers");
