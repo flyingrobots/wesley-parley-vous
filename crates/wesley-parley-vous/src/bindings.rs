@@ -395,7 +395,9 @@ fn refuse_rules_that_forbid_event(message: &str, object: &Object) -> Result<(), 
 /// The values the emit function guarantees for a field of the message, or `None` when it
 /// guarantees none: the `event` constant, or every member of an `event` enum (the author picks
 /// one); a required constant it fills; a required message reference it fills (the message's own
-/// identity). An optional field is the caller's, so nothing is guaranteed for it.
+/// identity). An optional field is the caller's, so nothing is guaranteed for it. A rule trigger
+/// never names a message reference, because the vocabulary refuses one in `equals`: that value is
+/// guaranteed but never compared.
 fn guaranteed_values(object: &Object, name: &str) -> Option<Vec<serde_json::Value>> {
     let field = object.fields.iter().find(|f| f.name == name)?;
     match &field.value {
