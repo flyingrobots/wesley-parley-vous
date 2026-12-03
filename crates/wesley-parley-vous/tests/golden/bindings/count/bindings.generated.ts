@@ -93,9 +93,10 @@ export type CountResultFields = Omit<CountResult, "event" | "t" | "seq" | "run" 
     readonly event?: never;
 };
 export function emitCountResult(run: Run, fields: CountResultFields): number {
+    const field1 = Object.hasOwn(fields, "files") ? fields.files : undefined;
     return run.result({
         event: "result",
-        files: fields.files
+        files: field1
     }, countResultEmits);
 }
 export function readCountResult(line: unknown): Read<CountResult> {

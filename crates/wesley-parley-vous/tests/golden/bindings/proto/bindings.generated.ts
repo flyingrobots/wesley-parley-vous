@@ -36,7 +36,6 @@ export const oddSchema: Record<string, unknown> = {
         "t",
         "seq",
         "run",
-        "__proto__",
         "_schema"
     ],
     properties: {
@@ -90,9 +89,12 @@ export type OddFields = Omit<Odd, "event" | "t" | "seq" | "run" | "_schema"> & {
     readonly event?: never;
 };
 export function emitOdd(run: Run, fields: OddFields): number {
+    const field1 = Object.hasOwn(fields, "__proto__") ? fields["__proto__"] : undefined;
     return run.result({
         event: "result",
-        ["__proto__"]: fields["__proto__"]
+        ...field1 === undefined ? {} : {
+            ["__proto__"]: field1
+        }
     }, oddEmits);
 }
 export function readOdd(line: unknown): Read<Odd> {

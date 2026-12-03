@@ -47,3 +47,27 @@ fn an_event_that_is_neither_a_constant_nor_an_enum_is_refused_by_name() {
     let err = render(&sdl).expect_err("refused").to_string();
     assert!(err.contains("Free") && err.contains("event"), "{err}");
 }
+
+#[test]
+fn an_event_enum_with_no_values_is_an_error_naming_the_message_not_a_panic() {
+    let sdl = format!(
+        r#"{HEAD}type Empty @parley_vous_message(id: "x.empty", version: "1.0.0", title: "x empty") @parley_vous_open {{
+  event: String! @parley_vous_enum(values: [])
+  _schema: SchemaRef! @parley_vous_message_ref
+}}"#
+    );
+    let ir = wesley_core::lower_schema_sdl(&sdl).expect("lowers");
+    // The vocabulary may refuse an empty enum itself; either way no panic, and the name is there.
+    match catalog(&ir) {
+        Err(e) => assert!(
+            e.to_string().contains("Empty") || e.to_string().contains("enum"),
+            "{e}"
+        ),
+        Ok(c) => {
+            let err = bindings::render(&c, "./m")
+                .expect_err("refused")
+                .to_string();
+            assert!(err.contains("Empty") && err.contains("event"), "{err}");
+        }
+    }
+}

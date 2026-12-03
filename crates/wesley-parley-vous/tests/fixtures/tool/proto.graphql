@@ -12,6 +12,6 @@ type Odd @parley_vous_message(id: "odd.result", version: "1.0.0", title: "odd re
   t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
   seq: Int! @parley_vous_minimum(value: 0)
   run: String! @parley_vous_minLength(value: 1)
-  __proto__: String!
+  __proto__: String @parley_vous_optional
   _schema: SchemaRef! @parley_vous_message_ref
 }

@@ -231,11 +231,13 @@ export type ListResultFields = Omit<ListResult, "event" | "t" | "seq" | "run" | 
     readonly event?: never;
 };
 export function emitListResult(run: Run, fields: ListResultFields): number {
+    const field1 = Object.hasOwn(fields, "entries") ? fields.entries : undefined;
+    const field2 = Object.hasOwn(fields, "note") ? fields.note : undefined;
     return run.result({
         event: "result",
-        entries: fields.entries,
-        ...fields.note === undefined ? {} : {
-            note: fields.note
+        entries: field1,
+        ...field2 === undefined ? {} : {
+            note: field2
         }
     }, listResultEmits);
 }
@@ -362,8 +364,9 @@ export type PhaseFields = Omit<Phase, "t" | "seq" | "run" | "_schema"> & {
     readonly _schema?: never;
 };
 export function emitPhase(run: Run, fields: PhaseFields): number {
+    const field0 = Object.hasOwn(fields, "event") ? fields.event : undefined;
     return run.result({
-        event: fields.event
+        event: field0
     }, phaseEmits);
 }
 export function readPhase(line: unknown): Read<Phase> {

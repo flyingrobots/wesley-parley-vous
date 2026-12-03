@@ -110,7 +110,7 @@ pub fn render(catalog: &Catalog, types_module: &str) -> Result<String, Error> {
             }
             items.push(emit_function(plan));
         }
-        items.push(read_function(plan, message));
+        items.push(read_function(plan, message)?);
     }
 
     print(&items, types_module)
@@ -146,7 +146,12 @@ struct Plan {
 
 impl Plan {
     fn new(catalog: &Catalog, message: &Message) -> Result<Self, Error> {
-        let object = &catalog.objects[&message.object];
+        let object = catalog.objects.get(&message.object).ok_or_else(|| {
+            Error::Render(format!(
+                "message {}: its object type is not in the catalog",
+                message.object
+            ))
+        })?;
         let mut events = None;
         let mut payload = Vec::new();
         let mut omitted = Vec::new();
@@ -295,38 +300,57 @@ fn emit_function(plan: &Plan) -> ast::ModuleItem {
     }
     // The payload is built from the declared fields alone, so a key the type did not stop (a cast,
     // plain JavaScript, a variable with more properties) is never forwarded to the writer, which
-    // owns the envelope and refuses it.
-    let members = plan
-        .payload
-        .iter()
-        .map(|part| match part {
-            Part::Filled(name, value) => kv(name, value.clone()),
-            Part::Given(name, false) => kv(name, member(ident_expr("fields"), name)),
-            // An optional field is absent when unset, never `undefined` or null.
-            Part::Given(name, true) => spread(ast::Expr::Cond(ast::CondExpr {
-                span: DUMMY_SP,
-                test: Box::new(binary(
-                    ast::BinaryOp::EqEqEq,
-                    member(ident_expr("fields"), name),
-                    ident_expr("undefined"),
-                )),
-                cons: Box::new(object_expr(Vec::new())),
-                alt: Box::new(object_expr(vec![kv(
-                    name,
-                    member(ident_expr("fields"), name),
-                )])),
-            })),
-        })
-        .collect();
+    // owns the envelope and refuses it. Each declared field is read once, into a local, and only
+    // as an own property of `fields`: an inherited one (`__proto__`, or a prototype's) is no value
+    // the caller gave, and a getter is not run twice.
+    let mut body = Vec::new();
+    let mut members = Vec::new();
+    for (index, part) in plan.payload.iter().enumerate() {
+        match part {
+            Part::Filled(name, value) => members.push(kv(name, value.clone())),
+            Part::Given(name, optional) => {
+                let local = format!("field{index}");
+                body.push(const_stmt(
+                    &local,
+                    None,
+                    ast::Expr::Cond(ast::CondExpr {
+                        span: DUMMY_SP,
+                        test: Box::new(call(
+                            member(ident_expr("Object"), "hasOwn"),
+                            vec![ident_expr("fields"), str_expr(name)],
+                        )),
+                        cons: Box::new(member(ident_expr("fields"), name)),
+                        alt: Box::new(ident_expr("undefined")),
+                    }),
+                ));
+                if *optional {
+                    // An optional field is absent when unset, never `undefined` or null.
+                    members.push(spread(ast::Expr::Cond(ast::CondExpr {
+                        span: DUMMY_SP,
+                        test: Box::new(binary(
+                            ast::BinaryOp::EqEqEq,
+                            ident_expr(&local),
+                            ident_expr("undefined"),
+                        )),
+                        cons: Box::new(object_expr(Vec::new())),
+                        alt: Box::new(object_expr(vec![kv(name, ident_expr(&local))])),
+                    })));
+                } else {
+                    members.push(kv(name, ident_expr(&local)));
+                }
+            }
+        }
+    }
     let call = call(
         member(ident_expr("run"), "result"),
         vec![object_expr(members), ident_expr(&plan.emits_const)],
     );
+    body.push(return_stmt(call));
     export_function(
         &plan.emit_fn,
         params,
         keyword_type(ast::TsKeywordTypeKind::TsNumberKeyword),
-        vec![return_stmt(call)],
+        body,
     )
 }
 
@@ -375,7 +399,7 @@ fn fields_type(plan: &Plan) -> ast::TsType {
     ))
 }
 
-fn read_function(plan: &Plan, message: &Message) -> ast::ModuleItem {
+fn read_function(plan: &Plan, message: &Message) -> Result<ast::ModuleItem, Error> {
     let refuse = |fields: Vec<ast::PropOrSpread>| {
         ast::Stmt::Block(ast::BlockStmt {
             span: DUMMY_SP,
@@ -467,7 +491,12 @@ fn read_function(plan: &Plan, message: &Message) -> ast::ModuleItem {
             )
         })
         .reduce(|all, next| binary(ast::BinaryOp::LogicalAnd, all, next))
-        .expect("a plan has at least one event");
+        .ok_or_else(|| {
+            Error::Render(format!(
+                "message {}: `event` allows no value, so no line could be one of its kind",
+                plan.name
+            ))
+        })?;
     body.push(if_stmt(
         outside,
         refuse(vec![
@@ -498,7 +527,7 @@ fn read_function(plan: &Plan, message: &Message) -> ast::ModuleItem {
             as_expr(ident_expr("line"), type_ref(&plan.name, vec![])),
         ),
     ])));
-    export_function(
+    Ok(export_function(
         &plan.read_fn,
         vec![param(
             "line",
@@ -506,7 +535,7 @@ fn read_function(plan: &Plan, message: &Message) -> ast::ModuleItem {
         )],
         type_ref("Read", vec![type_ref(&plan.name, vec![])]),
         body,
-    )
+    ))
 }
 
 fn refusal_type() -> ast::TsType {

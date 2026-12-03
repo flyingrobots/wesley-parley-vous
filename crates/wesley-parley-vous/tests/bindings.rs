@@ -250,6 +250,7 @@ fn the_goldens_and_their_valid_uses_type_check_under_strict() {
             "proto/messages.generated.ts",
             "proto/bindings.generated.ts",
             "count/proto_schema.ts",
+            "count/emit_own.ts",
             "pass/count.ts",
             "pass/wide.ts",
         ],
@@ -365,4 +366,26 @@ fn the_evaluated_schema_has_the_json_documents_own_properties_and_the_enum_event
         report["phaseOutsideEnum"]["refusal"]["refused"], "wrong_event",
         "{report}"
     );
+}
+
+#[test]
+fn an_emit_function_reads_each_declared_field_once_and_only_as_an_own_property() {
+    let Some(checkout) = checkout() else { return };
+    let work = workspace();
+    write_runtime_config(&checkout, &work);
+    let o = Command::new("bun")
+        .arg(work.join("count/emit_own.ts"))
+        .current_dir(&*work)
+        .output()
+        .expect("bun runs");
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let report: serde_json::Value =
+        serde_json::from_slice(&o.stdout).expect("the script prints one JSON object");
+    assert_eq!(report["oddKeys"], serde_json::json!(["event"]), "{report}");
+    assert_eq!(report["oddPrototypeIsObject"], true, "{report}");
+    assert_eq!(report["note"], "once", "{report}");
+    assert_eq!(report["reads"], 1, "{report}");
+    assert_eq!(report["givenProtoOwn"], true, "{report}");
+    assert_eq!(report["givenProto"], "x", "{report}");
+    assert_eq!(report["inheritedNote"], false, "{report}");
 }
