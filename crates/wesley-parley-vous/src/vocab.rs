@@ -23,13 +23,14 @@ const REMOVED_PATTERN: &str = "parley_vous_pattern";
 
 /// The only names `@parley_vous_format` accepts. Each is a format the Parley-vous core checks; this
 /// generator only writes the name as JSON Schema `format` and adds no constraint of its own.
-pub const FORMAT_NAMES: [&str; 6] = [
+pub const FORMAT_NAMES: [&str; 7] = [
     "parley-vous-sha256",
     "parley-vous-code",
     "parley-vous-startup-code",
     "parley-vous-semver",
     "parley-vous-absolute-path",
     "parley-vous-relative-path",
+    "json-pointer",
 ];
 
 /// Every directive in Parley-vous's vocabulary, with the arguments it takes.

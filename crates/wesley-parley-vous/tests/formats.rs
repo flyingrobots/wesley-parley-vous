@@ -1,4 +1,4 @@
-//! `@parley_vous_format(name:)` accepts six names and renders them as JSON Schema `format`; no
+//! `@parley_vous_format(name:)` accepts seven names and renders them as JSON Schema `format`; no
 //! regular expression is accepted anywhere (owner decision of 2026-12-02): `@parley_vous_pattern`
 //! is refused and names its replacement.
 
@@ -8,13 +8,14 @@ use serde_json::{json, Value};
 use wesley_core::WesleyIR;
 use wesley_parley_vous::{catalog, json_schema, rust, typescript};
 
-const NAMES: [&str; 6] = [
+const NAMES: [&str; 7] = [
     "parley-vous-sha256",
     "parley-vous-code",
     "parley-vous-startup-code",
     "parley-vous-semver",
     "parley-vous-absolute-path",
     "parley-vous-relative-path",
+    "json-pointer",
 ];
 
 fn fixture() -> wesley_parley_vous::model::Catalog {
@@ -34,7 +35,7 @@ fn schema() -> Value {
 }
 
 #[test]
-fn each_of_the_six_names_is_rendered_as_a_format() {
+fn each_of_the_seven_names_is_rendered_as_a_format() {
     let s = schema();
     let props = &s["properties"];
     assert_eq!(props["release"]["format"], "parley-vous-semver");
@@ -43,6 +44,7 @@ fn each_of_the_six_names_is_rendered_as_a_format() {
     assert_eq!(props["startup"]["format"], "parley-vous-startup-code");
     assert_eq!(props["where"]["format"], "parley-vous-absolute-path");
     assert_eq!(props["within"]["format"], "parley-vous-relative-path");
+    assert_eq!(props["pointer"]["format"], "json-pointer");
     assert_eq!(
         props["paths"]["items"]["format"],
         "parley-vous-relative-path"
@@ -107,8 +109,8 @@ fn refusal(directives: Value) -> String {
 }
 
 #[test]
-fn another_name_is_refused_naming_it_and_the_six() {
-    for name in ["json-pointer", "uri", "", "Parley-vous-sha256"] {
+fn another_name_is_refused_naming_it_and_the_seven() {
+    for name in ["json-pointers", "uri", "", "Parley-vous-sha256"] {
         let e = refusal(json!({ "parley_vous_format": { "name": name } }));
         assert!(e.starts_with("Parley-vous vocabulary:"), "{e}");
         assert!(
@@ -123,7 +125,7 @@ fn another_name_is_refused_naming_it_and_the_six() {
 }
 
 #[test]
-fn each_of_the_six_names_is_accepted() {
+fn each_of_the_seven_names_is_accepted() {
     for name in NAMES {
         assert!(catalog(&tiny(json!({ "parley_vous_format": { "name": name } }))).is_ok());
     }

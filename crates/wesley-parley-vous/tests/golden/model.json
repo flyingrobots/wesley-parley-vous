@@ -402,7 +402,7 @@
           "required": true,
           "value": {
             "kind": "string",
-            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+            "format": "parley-vous-semver"
           }
         }
       ],
@@ -476,8 +476,8 @@
           "required": true,
           "value": {
             "kind": "string",
-            "pattern": "^/",
-            "minLength": 2
+            "minLength": 2,
+            "format": "parley-vous-absolute-path"
           }
         },
         {
@@ -555,7 +555,7 @@
           "required": true,
           "value": {
             "kind": "string",
-            "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)+$"
+            "format": "parley-vous-code"
           }
         },
         {
@@ -807,7 +807,7 @@
           "required": true,
           "value": {
             "kind": "string",
-            "pattern": "^[0-9a-f]{64}$"
+            "format": "parley-vous-sha256"
           }
         },
         {
@@ -848,7 +848,7 @@
           "required": false,
           "value": {
             "kind": "string",
-            "pattern": "^[0-9a-f]{64}$"
+            "format": "parley-vous-sha256"
           }
         },
         {
@@ -857,7 +857,7 @@
           "required": false,
           "value": {
             "kind": "string",
-            "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)+$"
+            "format": "parley-vous-code"
           }
         }
       ],
@@ -1062,8 +1062,8 @@
           "required": false,
           "value": {
             "kind": "string",
-            "pattern": "^/",
-            "minLength": 2
+            "minLength": 2,
+            "format": "parley-vous-absolute-path"
           }
         },
         {
@@ -1284,7 +1284,7 @@
           "required": true,
           "value": {
             "kind": "string",
-            "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+            "format": "parley-vous-semver"
           }
         },
         {
@@ -1417,8 +1417,8 @@
           "required": false,
           "value": {
             "kind": "string",
-            "pattern": "^/",
-            "minLength": 2
+            "minLength": 2,
+            "format": "parley-vous-absolute-path"
           }
         },
         {
@@ -1899,8 +1899,8 @@
           "required": true,
           "value": {
             "kind": "string",
-            "pattern": "^/",
-            "minLength": 2
+            "minLength": 2,
+            "format": "parley-vous-absolute-path"
           }
         }
       ],
@@ -2071,7 +2071,7 @@
           "required": false,
           "value": {
             "kind": "string",
-            "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)+$"
+            "format": "parley-vous-code"
           }
         }
       ],
@@ -2546,8 +2546,8 @@
           "required": true,
           "value": {
             "kind": "string",
-            "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+$",
-            "minLength": 1
+            "minLength": 1,
+            "format": "parley-vous-relative-path"
           }
         },
         {
@@ -2569,7 +2569,7 @@
           "required": true,
           "value": {
             "kind": "string",
-            "pattern": "^[0-9a-f]{64}$"
+            "format": "parley-vous-sha256"
           }
         },
         {
@@ -2649,7 +2649,7 @@
           "required": true,
           "value": {
             "kind": "string",
-            "pattern": "^startup\\.[a-z0-9_]+(\\.[a-z0-9_]+)*$"
+            "format": "parley-vous-startup-code"
           }
         },
         {
@@ -2741,7 +2741,7 @@
           "required": true,
           "value": {
             "kind": "string",
-            "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)+$"
+            "format": "parley-vous-code"
           }
         },
         {

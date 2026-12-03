@@ -1,4 +1,4 @@
-# A test SDL that uses each of the six formats `@parley_vous_format` accepts, and nothing else of
+# A test SDL that uses each of the seven formats `@parley_vous_format` accepts, and nothing else of
 # Parley-vous's vocabulary but what a message needs. It is not Parley-vous's SDL: Parley-vous's own
 # fixture is under ../parley-vous/ and changes only when Parley-vous's SDL does.
 
@@ -26,6 +26,7 @@ type Formats
   startup: String! @parley_vous_format(name: "parley-vous-startup-code")
   where: String! @parley_vous_format(name: "parley-vous-absolute-path") @parley_vous_minLength(value: 2)
   within: String @parley_vous_optional @parley_vous_format(name: "parley-vous-relative-path")
+  pointer: String @parley_vous_optional @parley_vous_format(name: "json-pointer")
   paths: [String!] @parley_vous_optional @parley_vous_format(name: "parley-vous-relative-path")
   _schema: SchemaRef! @parley_vous_message_ref
 }
