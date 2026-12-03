@@ -228,3 +228,27 @@ fn parley_vouss_own_sdl_renders_its_bindings() {
     .expect("sdl");
     render(&sdl).expect("renders");
 }
+
+#[test]
+fn a_constant_or_a_constraint_that_excludes_stamped_values_is_refused() {
+    for (field, name) in [
+        (r#"seq: Int! @parley_vous_const(int: 42)"#, "seq"),
+        (r#"seq: Int! @parley_vous_maximum(value: 100)"#, "seq"),
+        (r#"seq: Int! @parley_vous_minimum(value: 1)"#, "seq"),
+        (r#"t: Int64! @parley_vous_maximum(value: 100)"#, "t"),
+        (r#"run: String! @parley_vous_const(string: "fixed")"#, "run"),
+        (r#"run: String! @parley_vous_minLength(value: 5)"#, "run"),
+    ] {
+        let body = format!("  event: String! @parley_vous_const(string: \"result\")\n  {field}");
+        let err = render(&tool_message(&body))
+            .expect_err("refused")
+            .to_string();
+        assert!(
+            err.contains("M") && err.contains(&format!("`{name}`")),
+            "{field}: {err}"
+        );
+    }
+    // What the writer may stamp is all admitted: any non-negative safe integer, any non-empty string.
+    let body = "  event: String! @parley_vous_const(string: \"result\")\n  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)\n  seq: Int! @parley_vous_minimum(value: 0)\n  run: String! @parley_vous_minLength(value: 1)";
+    render(&tool_message(body)).expect("renders");
+}

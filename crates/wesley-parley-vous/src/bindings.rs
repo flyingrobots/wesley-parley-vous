@@ -185,7 +185,11 @@ impl Plan {
         let mut omitted = Vec::new();
         let mut remaining = 0;
         for field in &object.fields {
-            check_writer_field(&message.object, field)?;
+            check_writer_field(
+                &message.object,
+                field,
+                !message.id.starts_with(PROTOCOL_PREFIX),
+            )?;
             match classify(field) {
                 Role::EventConst(value) => {
                     events = Some(vec![value.clone()]);
@@ -297,29 +301,38 @@ fn classify(field: &Field) -> Role {
     }
 }
 
-/// Refuses a field the writer stamps (`t`, `seq`, `run`, `_schema`) that is declared with a type
-/// the stamped value does not have: the function leaves it out and the writer fills it, so the
-/// line would fail the message's own schema. A type is accepted when it admits what the writer
-/// stamps: `t` and `seq` are integers (an integer, a number constant or any JSON value), `run` a
-/// string (a string, a string constant or any JSON value), and `_schema` the message reference.
-fn check_writer_field(message: &str, field: &Field) -> Result<(), Error> {
+/// Refuses a tool message's writer-stamped field (`t`, `seq`, `run`) or `_schema` that its schema
+/// would not admit the writer's value for. The function leaves these out and the writer fills
+/// them, so a schema that excludes what the writer may stamp fails the line.
+///
+/// What is checked, and so guaranteed: the declared type is any JSON value, or the right kind
+/// (`t` and `seq` an integer, `run` a string), with no constant and no constraint that excludes a
+/// value the writer may stamp. For an integer that means a minimum of 0 or less, no maximum below
+/// the largest safe integer (`2^53 - 1`, which the vocabulary's `@parley_vous_maximum` carries for
+/// `t`) and no excluded value; for `run`, no format and a minimum length of 1 or less.
+/// What is not checked: that the writer's `run` identifiers or timestamps stay inside a
+/// constraint the check admits. `_schema` must be the message reference, which pins to the
+/// message's own identity. Protocol messages are not checked here: the writer emits their lines
+/// itself (the bootstrap's `seq` is the constant 0).
+fn check_writer_field(message: &str, field: &Field, tool_owned: bool) -> Result<(), Error> {
+    const SAFE_MAX: i64 = (1 << 53) - 1;
     let fits = match field.name.as_str() {
-        "t" | "seq" => matches!(
-            &field.value,
-            Value::Any
-                | Value::Integer { .. }
-                | Value::Const {
-                    value: serde_json::Value::Number(_)
-                }
-        ),
-        "run" => matches!(
-            &field.value,
-            Value::Any
-                | Value::String(_)
-                | Value::Const {
-                    value: serde_json::Value::String(_)
-                }
-        ),
+        "t" | "seq" if tool_owned => match &field.value {
+            Value::Any => true,
+            Value::Integer { constraints, .. } => {
+                constraints.minimum.is_none_or(|m| m <= 0)
+                    && constraints.maximum.is_none_or(|m| m >= SAFE_MAX)
+                    && constraints.not_equal.is_none()
+            }
+            _ => false,
+        },
+        "run" if tool_owned => match &field.value {
+            Value::Any => true,
+            Value::String(constraints) => {
+                constraints.format.is_none() && constraints.min_length.is_none_or(|m| m <= 1)
+            }
+            _ => false,
+        },
         "_schema" => matches!(field.value, Value::MessageRef { .. }),
         _ => return Ok(()),
     };
@@ -327,12 +340,12 @@ fn check_writer_field(message: &str, field: &Field) -> Result<(), Error> {
         return Ok(());
     }
     let wanted = match field.name.as_str() {
-        "t" | "seq" => "an integer",
-        "run" => "a string",
+        "t" | "seq" => "any non-negative integer up to 2^53 - 1",
+        "run" => "any non-empty string",
         _ => "the message reference (@parley_vous_message_ref)",
     };
     Err(Error::Render(format!(
-        "message {message}: field `{}` is stamped by the writer as {wanted}, but is declared with another type, so no emitted line could satisfy the message's schema",
+        "message {message}: field `{}` is stamped by the writer, which may stamp {wanted}, but its declaration excludes some of those values (another type, a constant, or a constraint), so emitted lines would fail the message's schema",
         field.name
     )))
 }
