@@ -335,3 +335,20 @@ fn a_when_rule_that_can_forbid_the_schema_stamp_is_refused() {
         "{err}"
     );
 }
+
+#[test]
+fn a_rule_on_an_optional_constant_trigger_is_refused_because_the_caller_can_omit_it() {
+    let sdl = format!(
+        r#"{HEAD}type Maybe @parley_vous_message(id: "x.maybe", version: "1.0.0", title: "x maybe") @parley_vous_open @parley_vous_when(path: ["enabled"], equals: true, guarded: true, require: ["seq"], forbidOtherwise: true) {{
+  event: String! @parley_vous_const(string: "result")
+  enabled: Boolean @parley_vous_optional @parley_vous_const(bool: true)
+  seq: Int @parley_vous_optional
+  _schema: SchemaRef! @parley_vous_message_ref
+}}"#
+    );
+    let err = render(&sdl).expect_err("refused").to_string();
+    assert!(
+        err.contains("Maybe") && err.contains("`seq`") && err.contains("@parley_vous_when"),
+        "{err}"
+    );
+}
