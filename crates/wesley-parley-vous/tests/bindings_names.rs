@@ -71,3 +71,21 @@ fn an_event_enum_with_no_values_is_an_error_naming_the_message_not_a_panic() {
         }
     }
 }
+
+#[test]
+fn only_a_name_object_prototype_has_is_read_as_an_own_property() {
+    let sdl = format!(
+        r#"{HEAD}type Names @parley_vous_message(id: "x.names", version: "1.0.0", title: "x names") @parley_vous_open {{
+  event: String! @parley_vous_const(string: "result")
+  constructor: String @parley_vous_optional
+  files: Int!
+  _schema: SchemaRef! @parley_vous_message_ref
+}}"#
+    );
+    let ts = render(&sdl).expect("renders");
+    assert!(
+        ts.contains("Object.hasOwn(fields, \"constructor\") ? fields.constructor : undefined"),
+        "{ts}"
+    );
+    assert!(ts.contains("= fields.files;"), "{ts}");
+}

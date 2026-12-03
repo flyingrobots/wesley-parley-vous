@@ -1,5 +1,6 @@
 // Runs the emit functions against a stand-in for `Run` that keeps the payload it is given.
 import type { Run } from "parley-vous/write";
+import { emitCountResult } from "../count/bindings.generated";
 import { emitOdd } from "../proto/bindings.generated";
 import { emitListResult } from "../wide/bindings.generated";
 
@@ -28,9 +29,14 @@ emitListResult(once.run, {
 const given = capture();
 emitOdd(given.run, Object.defineProperty({}, "__proto__", { value: "x", enumerable: true }));
 
-// A field that is not an own property of the fields object is not read from its prototype.
-const inherited = capture();
-emitListResult(inherited.run, Object.assign(Object.create({ note: "inherited" }), { entries: [] }));
+// A getter on the prototype of a class instance is a value the caller gave.
+class Counter {
+  get files(): number {
+    return 7;
+  }
+}
+const instance = capture();
+emitCountResult(instance.run, new Counter());
 
 const own = (o: object, k: string) => Object.hasOwn(o, k);
 console.log(
@@ -41,6 +47,6 @@ console.log(
     reads,
     givenProtoOwn: own(given.payload(), "__proto__"),
     givenProto: Object.getOwnPropertyDescriptor(given.payload(), "__proto__")?.value,
-    inheritedNote: own(inherited.payload(), "note"),
+    classFiles: instance.payload().files,
   }),
 );

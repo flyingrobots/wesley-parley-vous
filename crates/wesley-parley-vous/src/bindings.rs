@@ -37,6 +37,23 @@ const PROTOCOL_PREFIX: &str = "parley-vous.";
 /// Fields every line carries and the writer fills, so no emit function takes them.
 const WRITER_OWNED: [&str; 3] = ["t", "seq", "run"];
 
+/// The names `Object.prototype` has, as ECMAScript defines them: a field of one of these names is
+/// read from an object only as its own property.
+const OBJECT_PROTOTYPE_NAMES: [&str; 12] = [
+    "__proto__",
+    "__defineGetter__",
+    "__defineSetter__",
+    "__lookupGetter__",
+    "__lookupSetter__",
+    "constructor",
+    "hasOwnProperty",
+    "isPrototypeOf",
+    "propertyIsEnumerable",
+    "toLocaleString",
+    "toString",
+    "valueOf",
+];
+
 /// Renders the module. `types_module` is the specifier the message types are imported from, the
 /// module [`typescript::render`](crate::typescript::render) wrote.
 ///
@@ -300,9 +317,7 @@ fn emit_function(plan: &Plan) -> ast::ModuleItem {
     }
     // The payload is built from the declared fields alone, so a key the type did not stop (a cast,
     // plain JavaScript, a variable with more properties) is never forwarded to the writer, which
-    // owns the envelope and refuses it. Each declared field is read once, into a local, and only
-    // as an own property of `fields`: an inherited one (`__proto__`, or a prototype's) is no value
-    // the caller gave, and a getter is not run twice.
+    // owns the envelope and refuses it. Each declared field is read once, into a local.
     let mut body = Vec::new();
     let mut members = Vec::new();
     for (index, part) in plan.payload.iter().enumerate() {
@@ -310,9 +325,10 @@ fn emit_function(plan: &Plan) -> ast::ModuleItem {
             Part::Filled(name, value) => members.push(kv(name, value.clone())),
             Part::Given(name, optional) => {
                 let local = format!("field{index}");
-                body.push(const_stmt(
-                    &local,
-                    None,
+                // A plain read, so a getter on the prototype of a class instance is a value the
+                // caller gave. A name `Object.prototype` has is the exception: `fields.toString`
+                // is the inherited function when the caller gave none, so only an own one counts.
+                let read = if OBJECT_PROTOTYPE_NAMES.contains(&name.as_str()) {
                     ast::Expr::Cond(ast::CondExpr {
                         span: DUMMY_SP,
                         test: Box::new(call(
@@ -321,8 +337,11 @@ fn emit_function(plan: &Plan) -> ast::ModuleItem {
                         )),
                         cons: Box::new(member(ident_expr("fields"), name)),
                         alt: Box::new(ident_expr("undefined")),
-                    }),
-                ));
+                    })
+                } else {
+                    member(ident_expr("fields"), name)
+                };
+                body.push(const_stmt(&local, None, read));
                 if *optional {
                     // An optional field is absent when unset, never `undefined` or null.
                     members.push(spread(ast::Expr::Cond(ast::CondExpr {
