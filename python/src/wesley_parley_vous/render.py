@@ -6,6 +6,8 @@ The model is what ``wesley-parley-vous model`` prints: Parley-vous's vocabulary,
 crate. This module reads it and builds a module through wesley-python's syntax API, mirroring the
 TypeScript renderer (``crates/wesley-parley-vous/src/typescript.rs``):
 
+- A string with a ``@parley_vous_format`` stays a ``str``: the format is written to the JSON Schema only, and the
+  Parley-vous core checks it.
 - A GraphQL enum is an alias of a ``Literal`` union; an inline ``@parley_vous_enum`` is an inline one.
 - Every object that is not a message's own object is a ``TypedDict``, including the object a
   ``messageRef`` points at, since an ordinary field may reference it too.

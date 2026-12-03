@@ -4,6 +4,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## Unreleased
 
+### Changed
+
+- Breaking: `@parley_vous_pattern` is removed, and `@parley_vous_format(name:)` accepts only six names (owner decision of 2026-12-02: no regular expression anywhere in Parley-vous). The names are `parley-vous-sha256`, `parley-vous-code`, `parley-vous-startup-code`, `parley-vous-semver`, `parley-vous-absolute-path` and `parley-vous-relative-path`; another name, `json-pointer` included, is a vocabulary error that lists the six. A format renders as JSON Schema `"format": "<name>"`. A field with `@parley_vous_pattern` is refused with an error that says no regular expression is allowed and names `@parley_vous_format`; the `pattern` member is gone from the model and from every schema this generator writes. A format adds no type constraint: a formatted field stays a string in the Rust, TypeScript and Python output, and the Parley-vous core checks the formats. A literal (`@parley_vous_const`) on a formatted field is refused as one on a pattern was. The tests use a new test SDL, `tests/fixtures/formats/formats.graphql`, that uses each name. Parley-vous's own SDL, in `tests/fixtures/parley-vous/`, still uses patterns and `json-pointer`, so it is refused until Parley-vous's SDL switches and the fixtures are refreshed from it.
+
 ## [0.1.0-alpha.2] - 2026-12-02
 
 The second pre-release: the crate `wesley-parley-vous` 0.1.0-alpha.2 to crates.io and the Python distribution `wesley-parley-vous` 0.1.0a2 to PyPI, from one annotated tag, `v0.1.0-alpha.2` ([RELEASING.md](RELEASING.md)). **It breaks a `std` consumer of the generated Rust module, which now needs `extern crate alloc;` at its crate root, and it refuses lines that the module read before: an explicit `null` where the schema forbids it.** The generated Rust module's other changes are escaped doc comments and a `no_std` build; the fixtures follow Parley-vous at `d482a36`.
