@@ -250,6 +250,13 @@ fn a_constant_or_a_constraint_that_excludes_stamped_values_is_refused() {
             err.contains("M") && err.contains(&format!("`{name}`")),
             "{field}: {err}"
         );
+        // The diagnostic names the range of this field, not a shared one.
+        let range = match name {
+            "seq" => "stamp any integer from 1 through 2^53 - 1 on a tool line",
+            "t" => "stamp any integer from 0 through 2^53 - 1,",
+            _ => "stamp any non-empty string,",
+        };
+        assert!(err.contains(range), "{field}: {err}");
     }
     // What the writer may stamp is all admitted: any non-negative safe integer, any non-empty string.
     let body = "  event: String! @parley_vous_const(string: \"result\")\n  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)\n  seq: Int! @parley_vous_minimum(value: 0)\n  run: String! @parley_vous_minLength(value: 1)";
