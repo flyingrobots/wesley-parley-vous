@@ -107,6 +107,47 @@ fn typescript_writes_the_golden_module() {
 }
 
 #[test]
+fn bindings_writes_the_golden_module_for_a_tools_sdl() {
+    let sdl = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/tool/count.graphql"),
+    )
+    .expect("sdl");
+    let ir =
+        serde_json::to_string(&wesley_core::lower_schema_sdl(&sdl).expect("lowers")).expect("ir");
+    let dir = support::fresh_dir("bindings");
+    let out = dir.join("bindings.ts");
+    let out_arg = out.to_str().expect("utf8");
+    let o = run(
+        &[
+            "bindings",
+            "--out",
+            out_arg,
+            "--types",
+            "./messages.generated",
+        ],
+        &ir,
+    );
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let golden = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/golden/bindings/count/bindings.generated.ts"),
+    )
+    .expect("golden");
+    assert_eq!(std::fs::read_to_string(&out).expect("written"), golden);
+    // --types is the bindings' own, and bindings needs it.
+    assert_eq!(
+        run(&["bindings", "--out", out_arg], &ir).status.code(),
+        Some(2)
+    );
+    assert_eq!(
+        run(&["typescript", "--out", out_arg, "--types", "x"], &ir)
+            .status
+            .code(),
+        Some(2)
+    );
+}
+
+#[test]
 fn rust_writes_the_golden_module() {
     let dir = support::fresh_dir("rs");
     let out = dir.join("messages.rs");

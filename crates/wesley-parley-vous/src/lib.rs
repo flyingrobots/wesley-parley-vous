@@ -7,10 +7,15 @@
 
 #![deny(missing_docs)]
 
+pub mod bindings;
 mod exact;
 pub mod json_schema;
 pub mod model;
+mod production;
 pub mod rust;
+// A copy of the published crate's printer: its unused variants stay as published.
+#[allow(dead_code)]
+mod ts_syntax;
 pub mod typescript;
 pub mod versions;
 pub mod vocab;

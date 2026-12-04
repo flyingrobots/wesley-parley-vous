@@ -29,6 +29,13 @@ thiserror = "2.0"
 wesley-core = { version = "=0.3.0-alpha.4", default-features = false }
 wesley-json-schema = "=0.1.0-alpha.1"
 wesley-typescript-syntax = "=0.1.0-alpha.1"
+# The bindings module builds function and constant declarations, which wesley-typescript-syntax does
+# not cover yet, as swc syntax trees of its own. These are the versions wesley-typescript-syntax
+# pins (so the lockfile holds one swc), and its printer, `swc_ecma_codegen`, prints them.
+swc_atoms = "=11.0.0"
+swc_common = "=28.0.0"
+swc_ecma_ast = "=31.0.0"
+swc_ecma_codegen = "=34.0.1"
 proc-macro2 = "1.0"
 quote = "1.0"
 syn = { version = "2.0", features = ["full"] }

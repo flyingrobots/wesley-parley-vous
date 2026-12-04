@@ -1,0 +1,56 @@
+# A tool's messages that exercise what `count` does not: an optional field, an enum, a list, a
+# nested object, a message with no fields of its own, a non-`result` event and a protocol message.
+
+scalar Int64 @parley_vous_int64
+
+type SchemaRef @parley_vous_closed {
+  id: String!
+  version: String!
+}
+
+enum Kind { file dir }
+
+enum Stage { started finished }
+
+type Entry @parley_vous_open {
+  path: String! @parley_vous_minLength(value: 1)
+  kind: Kind!
+}
+
+"Entries found."
+type ListResult @parley_vous_message(id: "list.result", version: "2.1.0", title: "list result") @parley_vous_open {
+  event: String! @parley_vous_const(string: "result")
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
+  seq: Int! @parley_vous_minimum(value: 0)
+  run: String! @parley_vous_minLength(value: 1)
+  entries: [Entry!]!
+  "Why the listing is short, when it is."
+  note: String @parley_vous_optional
+  _schema: SchemaRef! @parley_vous_message_ref
+}
+
+type Done @parley_vous_message(id: "list.done", version: "1.0.0", title: "list done") @parley_vous_open {
+  event: String! @parley_vous_const(string: "done")
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
+  seq: Int! @parley_vous_minimum(value: 0)
+  run: String! @parley_vous_minLength(value: 1)
+  _schema: SchemaRef! @parley_vous_message_ref
+}
+
+type Warned @parley_vous_message(id: "parley-vous.warning", version: "1.0.0", title: "parley-vous warning") @parley_vous_open {
+  event: String! @parley_vous_const(string: "warning")
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
+  seq: Int! @parley_vous_minimum(value: 0)
+  run: String! @parley_vous_minLength(value: 1)
+  code: String!
+  _schema: SchemaRef! @parley_vous_message_ref
+}
+
+"A message whose event is one of a set, so the author names it on each emit."
+type Phase @parley_vous_message(id: "list.phase", version: "1.0.0", title: "list phase") @parley_vous_open {
+  event: Stage!
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
+  seq: Int! @parley_vous_minimum(value: 0)
+  run: String! @parley_vous_minLength(value: 1)
+  _schema: SchemaRef! @parley_vous_message_ref
+}

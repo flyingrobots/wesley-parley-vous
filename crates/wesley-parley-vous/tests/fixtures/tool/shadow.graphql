@@ -1,0 +1,35 @@
+# Messages named like the TypeScript utility types the bindings use: they must not shadow them.
+
+scalar Int64 @parley_vous_int64
+
+type SchemaRef @parley_vous_closed {
+  id: String!
+  version: String!
+}
+
+type Required @parley_vous_message(id: "shadow.required", version: "1.0.0", title: "shadow required") @parley_vous_open {
+  event: String @parley_vous_optional @parley_vous_enum(values: ["a", "b"])
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
+  seq: Int! @parley_vous_minimum(value: 0)
+  run: String! @parley_vous_minLength(value: 1)
+  count: Int!
+  _schema: SchemaRef! @parley_vous_message_ref
+}
+
+type Pick @parley_vous_message(id: "shadow.pick", version: "1.0.0", title: "shadow pick") @parley_vous_open {
+  event: String! @parley_vous_const(string: "result")
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
+  seq: Int! @parley_vous_minimum(value: 0)
+  run: String! @parley_vous_minLength(value: 1)
+  count: Int!
+  _schema: SchemaRef! @parley_vous_message_ref
+}
+
+type Omit @parley_vous_message(id: "shadow.omit", version: "1.0.0", title: "shadow omit") @parley_vous_open {
+  event: String! @parley_vous_const(string: "result")
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
+  seq: Int! @parley_vous_minimum(value: 0)
+  run: String! @parley_vous_minLength(value: 1)
+  count: Int!
+  _schema: SchemaRef! @parley_vous_message_ref
+}

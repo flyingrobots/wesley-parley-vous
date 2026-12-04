@@ -13,7 +13,7 @@
 
 use std::collections::BTreeMap;
 
-use wesley_typescript_syntax::{print_module, Declaration, Module, Property, TsType};
+use crate::ts_syntax::{print_module, Declaration, Module, Property, TsType};
 
 use crate::model::{Catalog, Object, Value};
 use crate::Error;
@@ -145,10 +145,26 @@ fn interface(catalog: &Catalog, o: &Object, doc: Option<String>) -> Declaration 
     }
 }
 
+/// The type of an integer field, one rule for every integer kind. `parley-vous/read` returns an
+/// integer beyond 2^53 - 1 as a `bigint`, and the generated schema bounds neither `Int` nor `Int64`
+/// beyond what the SDL says, so a field whose bounds do not keep it within plus or minus that
+/// limit can hold one. A bounded field stays
+/// `number`.
+fn integer_type(constraints: &crate::model::IntegerConstraints) -> TsType {
+    let safe = (1i64 << 53) - 1;
+    let inside = constraints.minimum.is_some_and(|m| m >= -safe)
+        && constraints.maximum.is_some_and(|m| m <= safe);
+    if inside {
+        TsType::Number
+    } else {
+        TsType::Union(vec![TsType::Number, TsType::BigInt])
+    }
+}
+
 fn ts_type(catalog: &Catalog, v: &Value) -> TsType {
     match v {
         Value::String(_) => TsType::String,
-        Value::Integer { .. } => TsType::Number,
+        Value::Integer { constraints, .. } => integer_type(constraints),
         Value::Boolean => TsType::Boolean,
         Value::Any => TsType::Unknown,
         Value::JsonObject { .. } => TsType::Record(Box::new(TsType::Unknown)),

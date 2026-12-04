@@ -1,0 +1,48 @@
+# What the emit function must not decide for the caller: an optional constant that a rule makes
+# present only in one branch, and a message reference that is not the envelope's own `_schema`.
+
+scalar Int64 @parley_vous_int64
+scalar JSON @parley_vous_scalar(json: "any")
+
+type SchemaRef @parley_vous_closed {
+  id: String!
+  version: String!
+}
+
+type Marked @parley_vous_message(id: "mark.result", version: "1.0.0", title: "mark result") @parley_vous_open @parley_vous_when(path: ["enabled"], equals: true, guarded: true, require: ["marker"], forbidOtherwise: true) {
+  event: String! @parley_vous_const(string: "result")
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
+  seq: Int! @parley_vous_minimum(value: 0)
+  run: String! @parley_vous_minLength(value: 1)
+  enabled: Boolean!
+  marker: String @parley_vous_optional @parley_vous_const(string: "on")
+  identity: SchemaRef! @parley_vous_message_ref
+  _schema: SchemaRef! @parley_vous_message_ref
+}
+
+type OptionalEvent @parley_vous_message(id: "mark.optional", version: "1.0.0", title: "mark optional") @parley_vous_open {
+  event: String @parley_vous_optional @parley_vous_const(string: "result")
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
+  seq: Int! @parley_vous_minimum(value: 0)
+  run: String! @parley_vous_minLength(value: 1)
+  _schema: SchemaRef! @parley_vous_message_ref
+}
+
+type OptionalEnumEvent @parley_vous_message(id: "mark.enum", version: "1.0.0", title: "mark enum") @parley_vous_open {
+  event: String @parley_vous_optional @parley_vous_enum(values: ["a", "b"])
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
+  seq: Int! @parley_vous_minimum(value: 0)
+  run: String! @parley_vous_minLength(value: 1)
+  _schema: SchemaRef! @parley_vous_message_ref
+}
+
+type Big @parley_vous_message(id: "mark.big", version: "1.0.0", title: "mark big") @parley_vous_open {
+  event: String! @parley_vous_const(string: "result")
+  t: Int64! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 9007199254740991)
+  seq: Int! @parley_vous_minimum(value: 0)
+  run: String! @parley_vous_minLength(value: 1)
+  amount: Int64! @parley_vous_minimum(value: 0)
+  wide: Int! @parley_vous_minimum(value: 0)
+  small: Int! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 100)
+  _schema: SchemaRef! @parley_vous_message_ref
+}
