@@ -126,6 +126,44 @@ fn json_schema_writes_one_file_per_payload_equal_to_its_golden() {
     }
 }
 
+/// A payload name from a raw JSON IR that is not a GraphQL name is refused before anything is
+/// written, so `../` cannot carry a schema outside `--out`.
+#[test]
+fn json_schema_refuses_a_payload_name_that_leaves_out() {
+    let ir = serde_json::json!({
+        "version": "1.0.0",
+        "types": [
+            { "name": "../escape", "kind": "OBJECT",
+              "directives": { "parley_vous_payload": true, "parley_vous_closed": true },
+              "fields": [
+                { "name": "x", "type": { "base": "String", "nullable": false, "isList": false }, "directives": {} }
+            ] }
+        ]
+    });
+    let dir = support::fresh_dir("cli-escape");
+    let out = dir.join("schemas");
+    let o = run(
+        &["json-schema", "--out", out.to_str().expect("utf8")],
+        &ir.to_string(),
+    );
+    assert_eq!(
+        o.status.code(),
+        Some(1),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&o.stderr).contains("payload \"../escape\" is not a GraphQL name"),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    assert!(
+        !dir.join("escape.schema.json").exists(),
+        "written outside --out"
+    );
+    assert!(!out.exists(), "--out created for a refused IR");
+}
+
 #[test]
 fn typescript_writes_the_golden_module() {
     let dir = support::fresh_dir("ts");

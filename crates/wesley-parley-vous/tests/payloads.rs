@@ -344,3 +344,109 @@ fn the_bundle_holds_the_message_and_not_the_payload() {
         .collect();
     assert_eq!(defs, ["x.m"]);
 }
+
+/// A payload-only IR as JSON, as `--ir` or stdin delivers it: Wesley lowered nothing, so the type
+/// name is whatever the JSON says.
+fn raw_payload_ir(name: &str) -> WesleyIR {
+    serde_json::from_value(json!({
+        "version": "1.0.0",
+        "types": [
+            { "name": name, "kind": "OBJECT",
+              "directives": { "parley_vous_payload": true, "parley_vous_closed": true },
+              "fields": [
+                { "name": "x", "type": { "base": "String", "nullable": false, "isList": false }, "directives": {} }
+            ] }
+        ]
+    }))
+    .expect("a well-formed IR")
+}
+
+fn raw_refusal(name: &str) -> String {
+    match catalog(&raw_payload_ir(name)) {
+        Ok(_) => panic!("expected a refusal of payload {name:?}"),
+        Err(e) => e.to_string(),
+    }
+}
+
+/// A payload's name becomes its schema's file name, so it must be a GraphQL name: one path
+/// component that cannot leave `--out` (oracle: the GraphQL Name grammar, `[_A-Za-z][_0-9A-Za-z]*`).
+#[test]
+fn a_payload_name_that_is_not_a_graphql_name_is_refused() {
+    for name in [
+        "../escape",
+        "/tmp/abs",
+        "a/b",
+        "a\\b",
+        "..",
+        "",
+        "1st",
+        "a-b",
+        "a.b",
+        "é",
+    ] {
+        let e = raw_refusal(name);
+        assert!(
+            e.contains(&format!("payload {name:?} is not a GraphQL name")),
+            "{name:?}: {e}"
+        );
+    }
+}
+
+#[test]
+fn a_payload_name_that_is_a_graphql_name_is_accepted() {
+    for name in ["_", "A", "_a1", "Start_Config9"] {
+        assert!(catalog(&raw_payload_ir(name)).is_ok(), "{name:?}");
+    }
+}
+
+/// On a case-insensitive volume `start.schema.json` and `Start.schema.json` are one file.
+#[test]
+fn a_payload_named_like_a_message_id_but_for_case_is_refused() {
+    let e = refusal(&format!(
+        "{SCHEMA_REF}type M @parley_vous_message(id: \"start\", version: \"1.0.0\", title: \"start\") @parley_vous_open {{ event: String! @parley_vous_const(string: \"m\") _schema: SchemaRef! @parley_vous_message_ref }}\ntype Start @parley_vous_payload @parley_vous_closed {{ x: String! }}"
+    ));
+    assert!(
+        e.contains("Start: the payload's schema file Start.schema.json is the message start's file but for case"),
+        "{e}"
+    );
+}
+
+#[test]
+fn two_payloads_whose_names_differ_only_in_case_are_refused() {
+    let e = refusal(
+        "type START @parley_vous_payload @parley_vous_closed { x: String! }\ntype Start @parley_vous_payload @parley_vous_closed { x: String! }",
+    );
+    assert!(
+        e.contains("Start: the payload's schema file Start.schema.json is the payload START's file but for case"),
+        "{e}"
+    );
+}
+
+/// A closed payload of exactly `id` and `version` has the shape of a `_schema` type; reaching it
+/// through `@parley_vous_message_ref` is still a message nesting a payload.
+#[test]
+fn a_message_reference_typed_with_a_payload_is_refused() {
+    let e = refusal(
+        "type P @parley_vous_payload @parley_vous_closed { id: String! version: String! }\ntype M @parley_vous_message(id: \"x.m\", version: \"1.0.0\", title: \"x m\") @parley_vous_open { event: String! @parley_vous_const(string: \"m\") _schema: P! @parley_vous_message_ref }",
+    );
+    assert!(
+        e.contains("M._schema: a message cannot nest the payload type P"),
+        "{e}"
+    );
+}
+
+/// A payload has no `event` and no `_schema` (ADR 0001, Decision 1), so it declares neither.
+#[test]
+fn a_payload_that_declares_event_or_schema_is_refused() {
+    for field in ["event", "_schema"] {
+        let e = refusal(&format!(
+            "type P @parley_vous_payload @parley_vous_open {{ {field}: String! }}"
+        ));
+        assert!(
+            e.contains(&format!(
+                "P.{field}: a payload has no {field}; it is not a message"
+            )),
+            "{field}: {e}"
+        );
+    }
+}
