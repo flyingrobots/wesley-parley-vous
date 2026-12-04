@@ -21,12 +21,20 @@ TYPECHECK = TESTS / "typecheck"
 # The Rust crate's golden model is the single source: its own test keeps it fresh against Parley-vous's SDL.
 MODEL = ROOT.parent / "crates" / "wesley-parley-vous" / "tests" / "golden" / "model.json"
 
+# The model of the payload-only test SDL, kept fresh by the Rust crate's `tests/payloads.rs`.
+PAYLOADS_MODEL = ROOT.parent / "crates" / "wesley-parley-vous" / "tests" / "golden" / "payloads" / "model.json"
+
 UPDATE_ENV = "WESLEY_UPDATE_GOLDEN"
 
 
 def load_model() -> object:
     """Read the golden model."""
     return json.loads(MODEL.read_text(encoding="utf-8"))
+
+
+def load_payloads_model() -> object:
+    """Read the golden model of the payload-only test SDL."""
+    return json.loads(PAYLOADS_MODEL.read_text(encoding="utf-8"))
 
 
 def assert_golden(case: unittest.TestCase, name: str, actual: str) -> None:

@@ -16,12 +16,14 @@ from pathlib import Path
 from tests.support import GOLDEN, TYPECHECK
 
 GOLDEN_MODULE = GOLDEN / "messages.py"
+PAYLOADS_MODULE = GOLDEN / "payloads.py"
 
 # Each fixture that must fail, with the mypy error code and a fragment of the message it must fail with.
 EXPECTED_FAILURES = {
     "bad_missing_required.py": ("typeddict-item", 'Missing key "status"'),
     "bad_event.py": ("typeddict-item", "Literal['end']"),
     "bad_null_optional.py": ("typeddict-item", '"dry_run"'),
+    "bad_payload_null_optional.py": ("typeddict-item", '"budget"'),
 }
 
 
@@ -75,6 +77,24 @@ class GoldenToolchainTest(unittest.TestCase):
         self.assertEqual(namespace["EndSchemaRef"].__required_keys__, frozenset({"id", "version"}))
 
 
+class PayloadsToolchainTest(unittest.TestCase):
+    """The payload golden (flyingrobots/wesley-parley-vous#35) compiles and imports the standard library only."""
+
+    def test_golden_compiles(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            py_compile.compile(str(PAYLOADS_MODULE), cfile=str(Path(tmp) / "out.pyc"), doraise=True)
+
+    def test_required_and_optional_keys_at_runtime(self) -> None:
+        namespace = runpy.run_path(str(PAYLOADS_MODULE), run_name="payloads")
+        self.assertEqual(namespace["StartConfig"].__required_keys__, frozenset({"tool", "retries"}))
+        self.assertEqual(namespace["StartConfig"].__optional_keys__, frozenset({"budget", "limits", "context"}))
+
+    def test_golden_imports_the_standard_library_only(self) -> None:
+        namespace = runpy.run_path(str(PAYLOADS_MODULE), run_name="payloads")
+        modules = {getattr(value, "__module__", None) for value in namespace.values()}
+        self.assertLessEqual(modules - {None}, {"payloads", "typing", "builtins"})
+
+
 class MypyTest(unittest.TestCase):
     """mypy --strict, for Python 3.9, over the golden and the fixtures that use it."""
 
@@ -84,7 +104,7 @@ class MypyTest(unittest.TestCase):
     def setUpClass(cls) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             workdir = Path(tmp)
-            for path in [GOLDEN_MODULE, *sorted(TYPECHECK.glob("*.py"))]:
+            for path in [GOLDEN_MODULE, PAYLOADS_MODULE, *sorted(TYPECHECK.glob("*.py"))]:
                 shutil.copy(path, workdir / path.name)
             cls.errors = _run_mypy(workdir)
 
@@ -92,7 +112,7 @@ class MypyTest(unittest.TestCase):
         return [line for line in self.errors if line.startswith(f"{name}:")]
 
     def test_golden_and_good_uses_are_clean(self) -> None:
-        for name in ("messages.py", "uses_messages.py"):
+        for name in ("messages.py", "uses_messages.py", "payloads.py", "uses_payloads.py"):
             with self.subTest(file=name):
                 self.assertEqual(self._errors_in(name), [])
 
