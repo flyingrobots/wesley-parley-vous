@@ -1,6 +1,6 @@
 [package]
 name = "wesley-parley-vous"
-version = "0.1.0-alpha.2"
+version = "0.1.0-alpha.3"
 edition = "2021"
 rust-version = "1.85"
 description = "Wesley target for Parley-vous: interprets Parley-vous's @parley_vous_* directives and renders Parley-vous's message schemas and bindings"
