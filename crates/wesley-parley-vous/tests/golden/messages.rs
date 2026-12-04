@@ -228,7 +228,7 @@ pub struct End {
     pub status: i64,
     /// The receipt path, absolute, as the bootstrap line declared it.
     pub receipt: ::alloc::string::String,
-    /// True exactly when the head carries redacted or any redaction event was emitted (spec §3.3).
+    /// True when a head carrying redacted or any redaction event reached the receipt, or its append may have written receipt bytes (spec §3.3). Fails closed and is sticky for the run; it says nothing about delivery, durability or completeness.
     pub redacted: bool,
     /// Always `{"id": "parley-vous.end", "version": "1.0.0"}`.
     #[serde(rename = "_schema")]

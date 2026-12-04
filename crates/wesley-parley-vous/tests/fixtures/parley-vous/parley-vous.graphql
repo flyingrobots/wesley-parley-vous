@@ -274,7 +274,7 @@ type End @parley_vous_message(id: "parley-vous.end", version: "1.0.0", title: "p
   status: Int! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 255) @parley_vous_not_equal(int: 3)
   "The receipt path, absolute, as the bootstrap line declared it."
   receipt: String! @parley_vous_format(name: "parley-vous-absolute-path") @parley_vous_minLength(value: 2)
-  "True exactly when the head carries redacted or any redaction event was emitted (spec §3.3)."
+  "True when a head carrying redacted or any redaction event reached the receipt, or its append may have written receipt bytes (spec §3.3). Fails closed and is sticky for the run; it says nothing about delivery, durability or completeness."
   redacted: Boolean!
   _schema: SchemaRef! @parley_vous_message_ref
 }
