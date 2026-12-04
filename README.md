@@ -39,13 +39,13 @@ wesley schema lower --schema spec/parley-vous.graphql --json | wesley-parley-vou
 This is a pre-release, so each install names its version exactly. The binary, from crates.io (it builds with the Rust toolchain, 1.85 or later):
 
 ```sh
-cargo install wesley-parley-vous --version =0.1.0-alpha.2 --locked
+cargo install wesley-parley-vous --version =0.1.0-alpha.3 --locked
 ```
 
 The Python renderer, from PyPI (Python 3.9 or later; it installs the published wesley-python `0.1.0a1`, which it requires exactly). It reads the model the binary prints, so it needs the binary as well:
 
 ```sh
-pip install wesley-parley-vous==0.1.0a2
+pip install wesley-parley-vous==0.1.0a3
 ```
 
 The IR the binary reads comes from Wesley (`cargo install wesley-cli --version =0.3.0-alpha.4 --locked` installs its `wesley` command): `wesley schema lower --schema spec/parley-vous.graphql --json`.
