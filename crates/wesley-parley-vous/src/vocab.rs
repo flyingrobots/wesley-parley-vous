@@ -11,7 +11,8 @@ use serde_json::{Map, Value as Json};
 use wesley_core::{Field as IrField, TypeDefinition, TypeKind, WesleyIR};
 
 use crate::model::{
-    Catalog, Field, IntegerConstraints, Message, Object, Rules, StringConstraints, Value, When,
+    Catalog, Field, IntegerConstraints, Message, Object, Payload, Rules, StringConstraints, Value,
+    When,
 };
 use crate::Error;
 
@@ -36,6 +37,7 @@ pub const FORMAT_NAMES: [&str; 7] = [
 /// Every directive in Parley-vous's vocabulary, with the arguments it takes.
 pub const DIRECTIVES: &[(&str, &[&str])] = &[
     ("parley_vous_message", &["id", "version", "title"]),
+    ("parley_vous_payload", &[]),
     ("parley_vous_int64", &[]),
     ("parley_vous_scalar", &["json"]),
     ("parley_vous_optional", &[]),
@@ -69,6 +71,7 @@ pub const DIRECTIVES: &[(&str, &[&str])] = &[
 
 const ON_OBJECT: &[&str] = &[
     "parley_vous_message",
+    "parley_vous_payload",
     "parley_vous_open",
     "parley_vous_closed",
     "parley_vous_exclusive",
@@ -149,6 +152,21 @@ struct Context<'a> {
     objects: IndexMap<String, Object>,
     /// Object types being interpreted, outermost first, to refuse a cycle instead of recursing.
     visiting: Vec<String>,
+    /// What kind of type the object types being interpreted are reached from.
+    root: Root,
+}
+
+/// The kind of type an object type is reached from. Every message is interpreted before any
+/// payload, so an object type a message reaches is checked as a message's, even when a payload
+/// reaches it too.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Root {
+    Message,
+    Payload,
+}
+
+fn is_payload(t: &TypeDefinition) -> bool {
+    t.directives.contains_key("parley_vous_payload")
 }
 
 struct Identity {
@@ -174,6 +192,7 @@ pub fn catalog(ir: &WesleyIR) -> Result<Catalog, Error> {
         types: ir.types.iter().map(|t| (t.name.as_str(), t)).collect(),
         objects: IndexMap::new(),
         visiting: Vec::new(),
+        root: Root::Message,
     };
     let mut messages = Vec::new();
     let mut seen = HashSet::new();
@@ -181,6 +200,12 @@ pub fn catalog(ir: &WesleyIR) -> Result<Catalog, Error> {
         let Some(msg) = arg(&t.directives, "parley_vous_message", &t.name)? else {
             continue;
         };
+        if is_payload(t) {
+            return fail(format!(
+                "{}: a type is a message or a payload, not both",
+                t.name
+            ));
+        }
         let identity = Identity {
             id: string_arg(&msg, "id", &t.name)?,
             version: string_arg(&msg, "version", &t.name)?,
@@ -202,11 +227,42 @@ pub fn catalog(ir: &WesleyIR) -> Result<Catalog, Error> {
             object: t.name.clone(),
         });
     }
+    let payloads = payloads(&mut cx, ir, &seen)?;
     cx.objects.sort_keys();
     Ok(Catalog {
         messages,
+        payloads,
         objects: cx.objects,
     })
+}
+
+/// Interprets every `@parley_vous_payload` type, after every message (see [`Root`]). A payload is
+/// an object type with no identity; it reaches the object types its fields reference, at any depth,
+/// as a message does, and it may be reached from another payload.
+fn payloads(
+    cx: &mut Context<'_>,
+    ir: &WesleyIR,
+    message_ids: &HashSet<String>,
+) -> Result<Vec<Payload>, Error> {
+    cx.root = Root::Payload;
+    let mut payloads = Vec::new();
+    for t in &ir.types {
+        if arg(&t.directives, "parley_vous_payload", &t.name)?.is_none() {
+            continue;
+        }
+        // `<Type>.schema.json` and `<id>.schema.json` share one directory.
+        if message_ids.contains(&t.name) {
+            return fail(format!(
+                "{}: the payload is named like the message id {}; their schema files would collide",
+                t.name, t.name
+            ));
+        }
+        ensure_object(cx, t)?;
+        payloads.push(Payload {
+            object: t.name.clone(),
+        });
+    }
+    Ok(payloads)
 }
 
 /// A format name must be one of Parley-vous's. Checked in the scan of every type, so a type no
@@ -818,7 +874,13 @@ fn base(cx: &mut Context<'_>, at: &str, name: &str) -> Result<Value, Error> {
             if t.directives.contains_key("parley_vous_message") {
                 return fail(format!("{at}: a message type {name} cannot be nested"));
             }
-            if t.description.is_some() {
+            if is_payload(t) && cx.root == Root::Message {
+                return fail(format!(
+                    "{at}: a message cannot nest the payload type {name}; a payload is not protocol"
+                ));
+            }
+            // A payload's description renders on its own declaration.
+            if t.description.is_some() && !is_payload(t) {
                 return fail(format!("{name}: a nested type's description renders nowhere; describe the field that uses it"));
             }
             ensure_object(cx, t)?;

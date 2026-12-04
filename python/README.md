@@ -1,6 +1,6 @@
 # wesley-parley-vous (Python)
 
-Parley-vous's message types as standard-library Python `TypedDict` classes, for Python 3.9 or later.
+Parley-vous's message and payload types as standard-library Python `TypedDict` classes, for Python 3.9 or later. A payload (an object type marked `@parley_vous_payload`) has no `_schema` and is in no `Line`; a model of payloads alone has no `Line`.
 
 The Rust crate [`wesley-parley-vous`](https://github.com/flyingrobots/wesley-parley-vous) interprets Parley-vous's GraphQL vocabulary once into a model and prints it with `wesley-parley-vous model`. This package reads that model and renders the Python module, through [wesley-python](https://pypi.org/project/wesley-python/)'s syntax API.
 

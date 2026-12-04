@@ -1,5 +1,6 @@
 //! Parley-vous's message schemas, rendered from the [`model`](crate::model) as JSON Schema 2020-12
-//! values and printed by `wesley-json-schema`'s canonical printer.
+//! values and printed by `wesley-json-schema`'s canonical printer, and the schemas of its payloads
+//! (flyingrobots/wesley-parley-vous#35), which have no identity.
 
 use serde_json::{json, Map, Value as Json};
 
@@ -36,6 +37,54 @@ pub fn documents(catalog: &Catalog) -> Vec<Document> {
             value: document(catalog, m),
         })
         .collect()
+}
+
+/// One payload's schema: a 2020-12 document with no `$id`, titled by the payload's type name.
+///
+/// A payload has no id and no version (Parley-vous ADR 0001, Decision 1), so its schema has no
+/// identity either: it is the schema of a bridge value, not a released protocol schema, and it is
+/// not in the [`bundle`].
+#[derive(Debug, Clone, PartialEq)]
+pub struct PayloadDocument {
+    /// The payload's type name.
+    pub name: String,
+    /// `<Type>.schema.json`. A GraphQL type name is one safe path component, and the vocabulary
+    /// refuses a payload named like a message id, so it is never a message's file name.
+    pub file_name: String,
+    /// The schema.
+    pub value: Json,
+}
+
+/// Every payload's schema, in the catalog's payload order.
+#[must_use]
+pub fn payload_documents(catalog: &Catalog) -> Vec<PayloadDocument> {
+    catalog
+        .payloads
+        .iter()
+        .map(|p| {
+            let o = object_of(catalog, &p.object);
+            let mut doc = Map::new();
+            doc.insert("$schema".into(), json!(wesley_json_schema::DIALECT));
+            doc.insert("title".into(), json!(p.object));
+            if let Some(d) = &o.description {
+                doc.insert("description".into(), json!(d));
+            }
+            if let Json::Object(body) = object_schema(catalog, o) {
+                doc.extend(body);
+            }
+            PayloadDocument {
+                name: p.object.clone(),
+                file_name: format!("{}.schema.json", p.object),
+                value: Json::Object(doc),
+            }
+        })
+        .collect()
+}
+
+/// Prints a payload's document canonically.
+#[must_use]
+pub fn print_payload(document: &PayloadDocument) -> String {
+    wesley_json_schema::to_document_string(&document.value)
 }
 
 /// One JSON Schema 2020-12 document embedding every message's schema, unchanged, under `$defs`
@@ -77,10 +126,9 @@ pub fn print(document: &Document) -> String {
 }
 
 fn object_of<'c>(catalog: &'c Catalog, name: &str) -> &'c Object {
-    catalog
-        .objects
-        .get(name)
-        .unwrap_or_else(|| unreachable!("the catalog holds every object a message reaches: {name}"))
+    catalog.objects.get(name).unwrap_or_else(|| {
+        unreachable!("the catalog holds every object a message or a payload reaches: {name}")
+    })
 }
 
 fn document(catalog: &Catalog, m: &Message) -> Json {

@@ -293,3 +293,54 @@ fn typescript_refuses_an_sdl_with_no_message_and_no_payload() {
         "{e}"
     );
 }
+
+const MIXED: &str = r#"
+type SchemaRef @parley_vous_closed { id: String! version: String! }
+type M @parley_vous_message(id: "x.m", version: "1.0.0", title: "x m") @parley_vous_open {
+  event: String! @parley_vous_const(string: "m")
+  _schema: SchemaRef! @parley_vous_message_ref
+}
+type P @parley_vous_payload @parley_vous_closed { x: String! }
+"#;
+
+/// Beside a message, a payload is still in no `Line`.
+#[test]
+fn in_an_sdl_with_a_message_line_holds_the_message_and_not_the_payload() {
+    let ir = wesley_core::lower_schema_sdl(MIXED).expect("lowers");
+    let ts = typescript::render(&catalog(&ir).expect("valid")).expect("renders");
+    assert!(ts.contains("export type Line = M;"), "{ts}");
+    assert!(ts.contains("export interface P {"), "{ts}");
+}
+
+#[test]
+fn in_an_sdl_with_a_message_only_the_message_has_schema_constants() {
+    let ir = wesley_core::lower_schema_sdl(MIXED).expect("lowers");
+    let module = rust::render(&catalog(&ir).expect("valid")).expect("renders");
+    assert_eq!(module.matches("pub const SCHEMA_ID").count(), 1, "{module}");
+    assert!(module.contains("impl M {"), "{module}");
+    assert!(!module.contains("impl P {"), "{module}");
+}
+
+#[test]
+fn the_header_of_a_mixed_module_names_messages_and_payloads() {
+    let ir = wesley_core::lower_schema_sdl(MIXED).expect("lowers");
+    let ts = typescript::render(&catalog(&ir).expect("valid")).expect("renders");
+    assert!(
+        ts.starts_with("/** Parley-vous's message and payload types, generated"),
+        "{ts}"
+    );
+}
+
+/// The bundle is the messages' only: a payload has no `$id` to resolve it by.
+#[test]
+fn the_bundle_holds_the_message_and_not_the_payload() {
+    let ir = wesley_core::lower_schema_sdl(MIXED).expect("lowers");
+    let bundle = wesley_parley_vous::json_schema::bundle(&catalog(&ir).expect("valid"));
+    let defs: Vec<&str> = bundle["$defs"]
+        .as_object()
+        .expect("$defs")
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(defs, ["x.m"]);
+}

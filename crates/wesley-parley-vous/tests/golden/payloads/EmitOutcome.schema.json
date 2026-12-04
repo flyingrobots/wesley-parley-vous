@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "EmitOutcome",
+  "description": "What an emit returned.",
+  "type": "object",
+  "required": [
+    "outcome"
+  ],
+  "properties": {
+    "outcome": {
+      "enum": [
+        "accepted",
+        "refused"
+      ]
+    },
+    "start": {
+      "type": "object",
+      "required": [
+        "tool",
+        "retries"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "tool": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The tool that starts the run."
+        },
+        "budget": {
+          "type": "integer",
+          "description": "How many lines the run may write, absent for no limit."
+        },
+        "retries": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "limits": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "most"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1
+              },
+              "most": {
+                "type": "integer",
+                "description": "At most this many; no bound keeps it within 2^53 - 1."
+              }
+            }
+          },
+          "minItems": 1
+        },
+        "context": {
+          "description": "Anything the tool keeps; null is a value here."
+        }
+      },
+      "description": "The configuration the run started with."
+    }
+  }
+}

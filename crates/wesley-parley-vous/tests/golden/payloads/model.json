@@ -1,0 +1,126 @@
+{
+  "messages": [],
+  "payloads": [
+    {
+      "object": "EmitOutcome"
+    },
+    {
+      "object": "StartConfig"
+    }
+  ],
+  "objects": {
+    "EmitOutcome": {
+      "name": "EmitOutcome",
+      "description": "What an emit returned.",
+      "open": true,
+      "fields": [
+        {
+          "name": "outcome",
+          "required": true,
+          "value": {
+            "kind": "stringEnum",
+            "values": [
+              "accepted",
+              "refused"
+            ],
+            "typeName": "Outcome"
+          }
+        },
+        {
+          "name": "start",
+          "description": "The configuration the run started with.",
+          "required": false,
+          "value": {
+            "kind": "object",
+            "name": "StartConfig"
+          }
+        }
+      ],
+      "rules": {}
+    },
+    "Limit": {
+      "name": "Limit",
+      "open": false,
+      "fields": [
+        {
+          "name": "name",
+          "required": true,
+          "value": {
+            "kind": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "name": "most",
+          "description": "At most this many; no bound keeps it within 2^53 - 1.",
+          "required": true,
+          "value": {
+            "kind": "integer",
+            "bits": 64,
+            "constraints": {}
+          }
+        }
+      ],
+      "rules": {}
+    },
+    "StartConfig": {
+      "name": "StartConfig",
+      "description": "How a run starts.",
+      "open": false,
+      "fields": [
+        {
+          "name": "tool",
+          "description": "The tool that starts the run.",
+          "required": true,
+          "value": {
+            "kind": "string",
+            "minLength": 1
+          }
+        },
+        {
+          "name": "budget",
+          "description": "How many lines the run may write, absent for no limit.",
+          "required": false,
+          "value": {
+            "kind": "integer",
+            "bits": 64,
+            "constraints": {}
+          }
+        },
+        {
+          "name": "retries",
+          "required": true,
+          "value": {
+            "kind": "integer",
+            "bits": 32,
+            "constraints": {
+              "minimum": 0,
+              "maximum": 10
+            }
+          }
+        },
+        {
+          "name": "limits",
+          "required": false,
+          "value": {
+            "kind": "list",
+            "item": {
+              "kind": "object",
+              "name": "Limit"
+            },
+            "minItems": 1
+          }
+        },
+        {
+          "name": "context",
+          "description": "Anything the tool keeps; null is a value here.",
+          "required": false,
+          "value": {
+            "kind": "any"
+          }
+        }
+      ],
+      "rules": {}
+    }
+  }
+}
