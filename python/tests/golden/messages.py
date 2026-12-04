@@ -180,7 +180,7 @@ class End(_EndRequired):
     run: The execution this line belongs to (spec §2.1).
     status: The exit status the process is about to exit with (spec §3.4); never 3, since a run that could not bootstrap has no end.
     receipt: The receipt path, absolute, as the bootstrap line declared it.
-    redacted: True exactly when the head carries redacted or any redaction event was emitted (spec §3.3).
+    redacted: True when a head carrying redacted or any redaction event reached the receipt, or its append may have written receipt bytes (spec §3.3). Fails closed and is sticky for the run; it says nothing about delivery, durability or completeness.
     """
 _ErrorSchemaRefRequired = TypedDict('_ErrorSchemaRefRequired', {'id': Literal['parley-vous.error'], 'version': Literal['1.0.0']})
 

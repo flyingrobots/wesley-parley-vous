@@ -248,8 +248,8 @@ fn versions_passes_parley_vous_sdl_as_released_and_fails_a_changed_release() {
     )
     .expect("sdl")
     .replacen(
-        "(spec §3.3).\"\n  redacted: Boolean!\n",
-        "(spec §3.3).\"\n  redacted: Boolean!\n  x: String!\n",
+        "\"\n  redacted: Boolean!\n",
+        "\"\n  redacted: Boolean!\n  x: String!\n",
         1,
     );
     let ir =

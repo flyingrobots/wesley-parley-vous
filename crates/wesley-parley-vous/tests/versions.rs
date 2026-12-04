@@ -44,7 +44,7 @@ fn edit_end(version: &str, extra_field: &str) -> String {
         &format!("@parley_vous_message(id: \"parley-vous.end\", version: \"{version}\""),
         1,
     );
-    let anchor = "(spec §3.3).\"\n  redacted: Boolean!\n";
+    let anchor = "\"\n  redacted: Boolean!\n";
     assert_eq!(s.matches(anchor).count(), 1, "the anchor is End's alone");
     s.replacen(anchor, &format!("{anchor}{extra_field}"), 1)
 }

@@ -482,7 +482,7 @@
         },
         {
           "name": "redacted",
-          "description": "True exactly when the head carries redacted or any redaction event was emitted (spec §3.3).",
+          "description": "True when a head carrying redacted or any redaction event reached the receipt, or its append may have written receipt bytes (spec §3.3). Fails closed and is sticky for the run; it says nothing about delivery, durability or completeness.",
           "required": true,
           "value": {
             "kind": "boolean"
