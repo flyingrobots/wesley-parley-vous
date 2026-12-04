@@ -227,7 +227,7 @@ pub fn catalog(ir: &WesleyIR) -> Result<Catalog, Error> {
             object: t.name.clone(),
         });
     }
-    let payloads = payloads(&mut cx, ir, &seen)?;
+    let payloads = payloads(&mut cx, ir, &messages)?;
     cx.objects.sort_keys();
     Ok(Catalog {
         messages,
@@ -242,27 +242,80 @@ pub fn catalog(ir: &WesleyIR) -> Result<Catalog, Error> {
 fn payloads(
     cx: &mut Context<'_>,
     ir: &WesleyIR,
-    message_ids: &HashSet<String>,
+    messages: &[Message],
 ) -> Result<Vec<Payload>, Error> {
     cx.root = Root::Payload;
-    let mut payloads = Vec::new();
+    let mut payloads: Vec<Payload> = Vec::new();
     for t in &ir.types {
         if arg(&t.directives, "parley_vous_payload", &t.name)?.is_none() {
             continue;
         }
-        // `<Type>.schema.json` and `<id>.schema.json` share one directory.
-        if message_ids.contains(&t.name) {
-            return fail(format!(
-                "{}: the payload is named like the message id {}; their schema files would collide",
-                t.name, t.name
-            ));
-        }
+        check_payload(t, messages, &payloads)?;
         ensure_object(cx, t)?;
         payloads.push(Payload {
             object: t.name.clone(),
         });
     }
     Ok(payloads)
+}
+
+/// A payload's name is a GraphQL name, so its schema file, `<Type>.schema.json`, is one path
+/// component that cannot leave the output directory, whatever IR it came from. That file shares a
+/// directory with every message's `<id>.schema.json` and every other payload's, and a
+/// case-insensitive volume reads two names that differ only in case as one file, so neither may
+/// equal another but for case. A payload has no `event` and no `_schema`, so it declares neither.
+fn check_payload(
+    t: &TypeDefinition,
+    messages: &[Message],
+    earlier: &[Payload],
+) -> Result<(), Error> {
+    if !is_graphql_name(&t.name) {
+        return fail(format!(
+            "payload {:?} is not a GraphQL name ([_A-Za-z][_0-9A-Za-z]*), so it cannot name a schema file",
+            t.name
+        ));
+    }
+    for f in &t.fields {
+        if f.name == "event" || f.name == "_schema" {
+            return fail(format!(
+                "{}.{}: a payload has no {}; it is not a message",
+                t.name, f.name, f.name
+            ));
+        }
+    }
+    let file = format!("{}.schema.json", t.name);
+    for m in messages {
+        if m.id == t.name {
+            return fail(format!(
+                "{}: the payload is named like the message id {}; their schema files would collide",
+                t.name, m.id
+            ));
+        }
+        if m.id.eq_ignore_ascii_case(&t.name) {
+            return fail(format!(
+                "{}: the payload's schema file {file} is the message {}'s file but for case, and a case-insensitive volume holds one of them",
+                t.name, m.id
+            ));
+        }
+    }
+    for p in earlier {
+        if p.object.eq_ignore_ascii_case(&t.name) {
+            return fail(format!(
+                "{}: the payload's schema file {file} is the payload {}'s file but for case, and a case-insensitive volume holds one of them",
+                t.name, p.object
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// The GraphQL Name grammar, `[_A-Za-z][_0-9A-Za-z]*`, checked by plain code.
+fn is_graphql_name(name: &str) -> bool {
+    let mut bytes = name.bytes();
+    bytes
+        .next()
+        .is_some_and(|b| b == b'_' || b.is_ascii_alphabetic())
+        && bytes.all(|b| b == b'_' || b.is_ascii_alphanumeric())
 }
 
 /// A format name must be one of Parley-vous's. Checked in the scan of every type, so a type no
@@ -803,6 +856,12 @@ fn message_ref(
             "{at}: @parley_vous_message_ref needs an object type"
         ));
     };
+    if is_payload(def) {
+        return fail(format!(
+            "{at}: a message cannot nest the payload type {}; a payload is not protocol",
+            def.name
+        ));
+    }
     let names: Vec<&str> = def.fields.iter().map(|f| f.name.as_str()).collect();
     if names != ["id", "version"]
         || arg(&def.directives, "parley_vous_closed", &def.name)?.is_none()

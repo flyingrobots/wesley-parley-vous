@@ -217,13 +217,15 @@ fn a_type_that_is_both_a_message_and_a_payload_is_refused() {
     );
 }
 
+/// The field is not named `_schema`, which a payload may not declare at all, so the reference
+/// itself is what is refused.
 #[test]
 fn a_message_reference_in_a_payload_is_refused() {
     let e = refusal(&format!(
-        "{SCHEMA_REF}type P @parley_vous_payload @parley_vous_closed {{ _schema: SchemaRef! @parley_vous_message_ref }}"
+        "{SCHEMA_REF}type P @parley_vous_payload @parley_vous_closed {{ identity: SchemaRef! @parley_vous_message_ref }}"
     ));
     assert!(
-        e.contains("P._schema: @parley_vous_message_ref outside a message"),
+        e.contains("P.identity: @parley_vous_message_ref outside a message"),
         "{e}"
     );
 }
