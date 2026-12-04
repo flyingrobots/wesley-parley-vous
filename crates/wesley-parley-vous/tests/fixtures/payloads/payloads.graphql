@@ -1,0 +1,44 @@
+# A test SDL of payloads only (flyingrobots/wesley-parley-vous#35): types that cross Parley-vous's
+# bridge and are not protocol messages, so they have no `event`, no `_schema`, no id and no
+# version. It is not Parley-vous's bridge SDL. It holds one field of each exact-value rule a
+# payload keeps: a wide integer, a bounded one, an optional field that refuses `null`, and an
+# optional field of any JSON value, where `null` is a value.
+
+scalar Int64 @parley_vous_int64
+scalar Json @parley_vous_scalar(json: "any")
+
+enum Outcome {
+  accepted
+  refused
+}
+
+# Reached by StartConfig, so it is in the model as a plain object, and is not itself a payload.
+type Limit @parley_vous_closed {
+  name: String! @parley_vous_minLength(value: 1)
+  "At most this many; no bound keeps it within 2^53 - 1."
+  most: Int64!
+}
+
+"How a run starts."
+type StartConfig @parley_vous_payload @parley_vous_closed {
+  "The tool that starts the run."
+  tool: String! @parley_vous_minLength(value: 1)
+  "How many lines the run may write, absent for no limit."
+  budget: Int64 @parley_vous_optional
+  retries: Int! @parley_vous_minimum(value: 0) @parley_vous_maximum(value: 10)
+  limits: [Limit!] @parley_vous_optional @parley_vous_minItems(value: 1)
+  "Anything the tool keeps; null is a value here."
+  context: Json @parley_vous_optional
+}
+
+"What an emit returned."
+type EmitOutcome @parley_vous_payload @parley_vous_open {
+  outcome: Outcome!
+  "The configuration the run started with."
+  start: StartConfig @parley_vous_optional
+}
+
+# Reached by nothing, so nothing renders it.
+type Unused {
+  x: String!
+}

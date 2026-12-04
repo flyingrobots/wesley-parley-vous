@@ -13,8 +13,34 @@ use serde::Serialize;
 pub struct Catalog {
     /// The message types, in the SDL's type-name order.
     pub messages: Vec<Message>,
-    /// Every object type a message reaches, keyed by type name, in type-name order.
+    /// The payload types, in the SDL's type-name order. Serialised only when there is one, so the
+    /// model of an SDL without payloads is what it was before payloads existed.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub payloads: Vec<Payload>,
+    /// Every object type a message or a payload reaches, keyed by type name, in type-name order.
     pub objects: IndexMap<String, Object>,
+}
+
+impl Catalog {
+    /// What the catalog's types are, as a generated module's header names them: `message`,
+    /// `payload`, or `message and payload`. A catalog with neither is `message`, as before payloads.
+    #[must_use]
+    pub fn kinds(&self) -> &'static str {
+        match (self.messages.is_empty(), self.payloads.is_empty()) {
+            (false, false) => "message and payload",
+            (true, false) => "payload",
+            _ => "message",
+        }
+    }
+}
+
+/// A payload: an object type that crosses Parley-vous's bridge and is not a protocol message
+/// (Parley-vous ADR 0001, Decision 1). It has no `event`, no `_schema`, no id and no version, and it
+/// is in no `Line` union.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct Payload {
+    /// The object type that holds the payload's fields; it is also the payload's name.
+    pub object: String,
 }
 
 /// A message: an object type with a schema identity.
@@ -35,7 +61,7 @@ pub struct Message {
 pub struct Object {
     /// The GraphQL type name.
     pub name: String,
-    /// The type's description. Only a message type may have one.
+    /// The type's description. Only a message or a payload type may have one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub description: Option<String>,
     /// Whether the object admits fields it does not name.

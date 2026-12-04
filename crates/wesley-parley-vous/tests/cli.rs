@@ -90,6 +90,80 @@ fn a_missing_out_is_a_usage_error() {
     assert_eq!(run(&["json-schema"], "").status.code(), Some(2));
 }
 
+/// A payload's schema is `<Type>.schema.json` beside the messages', and has no `$id`
+/// (flyingrobots/wesley-parley-vous#35). The goldens are written with `WESLEY_UPDATE_GOLDEN=1`.
+#[test]
+fn json_schema_writes_one_file_per_payload_equal_to_its_golden() {
+    let sdl = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/payloads/payloads.graphql"),
+    )
+    .expect("sdl");
+    let ir =
+        serde_json::to_string(&wesley_core::lower_schema_sdl(&sdl).expect("lowers")).expect("ir");
+    let dir = support::fresh_dir("cli-payloads");
+    let out = dir.join("schemas");
+    let o = run(&["json-schema", "--out", out.to_str().expect("utf8")], &ir);
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    let mut names: Vec<String> = std::fs::read_dir(&out)
+        .expect("out")
+        .map(|e| e.expect("entry").file_name().into_string().expect("utf8"))
+        .collect();
+    names.sort();
+    assert_eq!(
+        names,
+        ["EmitOutcome.schema.json", "StartConfig.schema.json"]
+    );
+    let goldens = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/golden/payloads");
+    for name in names {
+        let written = std::fs::read_to_string(out.join(&name)).expect("written");
+        if std::env::var_os("WESLEY_UPDATE_GOLDEN").is_some() {
+            std::fs::create_dir_all(&goldens).expect("golden directory");
+            std::fs::write(goldens.join(&name), &written).expect("golden written");
+        }
+        let golden = std::fs::read_to_string(goldens.join(&name))
+            .unwrap_or_else(|e| panic!("{name}: {e}; run with WESLEY_UPDATE_GOLDEN=1"));
+        assert_eq!(written, golden, "{name}");
+    }
+}
+
+/// A payload name from a raw JSON IR that is not a GraphQL name is refused before anything is
+/// written, so `../` cannot carry a schema outside `--out`.
+#[test]
+fn json_schema_refuses_a_payload_name_that_leaves_out() {
+    let ir = serde_json::json!({
+        "version": "1.0.0",
+        "types": [
+            { "name": "../escape", "kind": "OBJECT",
+              "directives": { "parley_vous_payload": true, "parley_vous_closed": true },
+              "fields": [
+                { "name": "x", "type": { "base": "String", "nullable": false, "isList": false }, "directives": {} }
+            ] }
+        ]
+    });
+    let dir = support::fresh_dir("cli-escape");
+    let out = dir.join("schemas");
+    let o = run(
+        &["json-schema", "--out", out.to_str().expect("utf8")],
+        &ir.to_string(),
+    );
+    assert_eq!(
+        o.status.code(),
+        Some(1),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    assert!(
+        String::from_utf8_lossy(&o.stderr).contains("payload \"../escape\" is not a GraphQL name"),
+        "{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    assert!(
+        !dir.join("escape.schema.json").exists(),
+        "written outside --out"
+    );
+    assert!(!out.exists(), "--out created for a refused IR");
+}
+
 #[test]
 fn typescript_writes_the_golden_module() {
     let dir = support::fresh_dir("ts");

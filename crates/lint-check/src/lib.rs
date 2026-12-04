@@ -34,3 +34,9 @@ pub mod optional_kinds;
 #[path = "../../wesley-parley-vous/tests/golden/escaped_docs.rs"]
 #[allow(clippy::struct_excessive_bools, clippy::doc_markdown)]
 pub mod escaped_docs;
+
+/// The payload types of a payload-only SDL (flyingrobots/wesley-parley-vous#35).
+#[rustfmt::skip]
+#[path = "../../wesley-parley-vous/tests/golden/payloads/payloads.rs"]
+#[allow(clippy::struct_excessive_bools, clippy::doc_markdown)]
+pub mod payloads;

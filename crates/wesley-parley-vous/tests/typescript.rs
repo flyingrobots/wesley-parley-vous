@@ -132,6 +132,39 @@ fn each_invalid_use_is_a_type_error() {
     }
 }
 
+/// The payload golden (flyingrobots/wesley-parley-vous#35), which `tests/payloads.rs` holds to the
+/// renderer's output, and its valid uses.
+#[test]
+fn the_payload_golden_module_and_its_valid_uses_type_check() {
+    let files = [
+        manifest().join("tests/golden/payloads/payloads.generated.ts"),
+        manifest().join("tests/typescript/payloads/pass/uses.ts"),
+    ];
+    if let Some(o) = tsc(&files) {
+        assert!(
+            o.status.success(),
+            "{}{}",
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
+        );
+    }
+}
+
+#[test]
+fn a_null_in_an_optional_payload_field_is_a_type_error() {
+    let files = [
+        manifest().join("tests/golden/payloads/payloads.generated.ts"),
+        manifest().join("tests/typescript/payloads/fail/null_optional.ts"),
+    ];
+    if let Some(o) = tsc(&files) {
+        let out = String::from_utf8_lossy(&o.stdout);
+        assert!(
+            !o.status.success() && out.contains("TS2322") && out.contains("null_optional.ts"),
+            "expected TS2322 in null_optional.ts, got:\n{out}"
+        );
+    }
+}
+
 #[test]
 fn a_reference_type_also_used_by_an_ordinary_field_is_declared() {
     let sdl = r#"

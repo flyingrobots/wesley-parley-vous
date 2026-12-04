@@ -10,7 +10,7 @@ use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
-const USAGE: &str = "usage:\n  wesley-parley-vous json-schema --out <dir> [--bundle <file>] [--ir <file>]\n                                                            write <id>.schema.json for every message, and\n                                                            with --bundle one 2020-12 document embedding them all\n  wesley-parley-vous typescript --out <file> [--ir <file>]   write the message types as one TypeScript module\n  wesley-parley-vous bindings --out <file> --types <module> [--ir <file>]\n                                                            write each tool message's emits entry, emit function and\n                                                            reader, importing the types from <module> (the typescript output)\n  wesley-parley-vous rust --out <file> [--ir <file>]         write the message types as one Rust module\n  wesley-parley-vous versions --released <dir> [--ir <file>] check every message version against the released snapshots\n  wesley-parley-vous model [--ir <file>]                     print the interpreted model as JSON\n\nThe IR is Wesley's (`wesley schema lower --json`), read from --ir or stdin.";
+const USAGE: &str = "usage:\n  wesley-parley-vous json-schema --out <dir> [--bundle <file>] [--ir <file>]\n                                                            write <id>.schema.json for every message and\n                                                            <Type>.schema.json for every payload, and\n                                                            with --bundle one 2020-12 document embedding every message\n  wesley-parley-vous typescript --out <file> [--ir <file>]   write the message and payload types as one TypeScript module\n  wesley-parley-vous bindings --out <file> --types <module> [--ir <file>]\n                                                            write each tool message's emits entry, emit function and\n                                                            reader, importing the types from <module> (the typescript output)\n  wesley-parley-vous rust --out <file> [--ir <file>]         write the message and payload types as one Rust module\n  wesley-parley-vous versions --released <dir> [--ir <file>] check every message version against the released snapshots\n  wesley-parley-vous model [--ir <file>]                     print the interpreted model as JSON\n\nThe IR is Wesley's (`wesley schema lower --json`), read from --ir or stdin.";
 
 /// Where `path` leads: the path itself when it exists (following every symbolic link, the last
 /// included), otherwise its longest existing ancestor resolved and the rest appended, `..` and `.`
@@ -164,6 +164,11 @@ fn run(command: &Command, ir: Option<&PathBuf>) -> Result<(), String> {
             for d in wesley_parley_vous::json_schema::documents(&catalog) {
                 let path = out.join(&d.file_name);
                 std::fs::write(&path, wesley_parley_vous::json_schema::print(&d))
+                    .map_err(|e| format!("{}: {e}", path.display()))?;
+            }
+            for d in wesley_parley_vous::json_schema::payload_documents(&catalog) {
+                let path = out.join(&d.file_name);
+                std::fs::write(&path, wesley_parley_vous::json_schema::print_payload(&d))
                     .map_err(|e| format!("{}: {e}", path.display()))?;
             }
             if let Some(path) = bundle {
