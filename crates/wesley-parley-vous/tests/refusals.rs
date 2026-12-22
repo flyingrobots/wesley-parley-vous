@@ -406,3 +406,52 @@ fn a_message_version_that_would_move_its_id_outside_the_base_is_refused() {
         "{e}"
     );
 }
+
+#[test]
+fn foreign_generator_directives_are_ignored() {
+    // A unified schema shares one Wesley IR across generators (@wes_table, @cliCommand, etc.);
+    // directives outside Parley-vous's namespace must be ignored while unknown @parley_* /
+    // @parley_vous_* directives remain refused.
+    let mut v = tiny();
+    let types = v["types"].as_array_mut().expect("types");
+    types.push(json!({
+        "name": "AccountSnapshot",
+        "kind": "OBJECT",
+        "description": null,
+        "directives": {
+            "wes_table": { "name": "account_snapshot", "strict": true },
+            "wes_pk": { "columns": ["id"] }
+        },
+        "interfaces": [],
+        "enumValues": [],
+        "fields": [
+            {
+                "name": "id",
+                "description": null,
+                "directives": { "wes_pk": true },
+                "type": { "base": "String", "nullable": false, "isList": false, "listItemNullable": null }
+            }
+        ]
+    }));
+    types.push(json!({
+        "name": "AnalyzeArgs",
+        "kind": "OBJECT",
+        "description": null,
+        "directives": {
+            "cliCommand": { "name": "analyze" }
+        },
+        "interfaces": [],
+        "enumValues": [],
+        "fields": [
+            {
+                "name": "repo",
+                "description": null,
+                "directives": { "cliOption": { "long": "repo" } },
+                "type": { "base": "String", "nullable": true, "isList": false, "listItemNullable": null }
+            }
+        ]
+    }));
+    let ir: wesley_core::WesleyIR = serde_json::from_value(v).expect("valid IR");
+    let cat = catalog(&ir).expect("foreign directives are ignored");
+    assert_eq!(cat.messages.len(), 1);
+}
