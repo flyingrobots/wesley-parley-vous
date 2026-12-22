@@ -331,9 +331,16 @@ fn check_format_name(format: &str, at: &str) -> Result<(), Error> {
     }
 }
 
+fn is_parley_directive(name: &str) -> bool {
+    name.starts_with("parley_vous_") || name.starts_with("parley_")
+}
+
 fn check_placement(ir: &WesleyIR) -> Result<(), Error> {
     for t in &ir.types {
         for name in t.directives.keys() {
+            if !is_parley_directive(name) {
+                continue;
+            }
             if !is_known(name) {
                 return fail(format!("{}: unknown directive @{name}", t.name));
             }
@@ -358,6 +365,9 @@ fn check_placement(ir: &WesleyIR) -> Result<(), Error> {
                         f.name,
                         FORMAT_NAMES.join(", ")
                     ));
+                }
+                if !is_parley_directive(name) {
+                    continue;
                 }
                 if !is_known(name) {
                     return fail(format!("{}.{}: unknown directive @{name}", t.name, f.name));
