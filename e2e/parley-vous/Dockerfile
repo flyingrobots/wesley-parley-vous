@@ -11,7 +11,7 @@
 # tests name). One fetch floats: jq (apt) resolves to whatever is current when the image is built. Ajv 8.17.1 and its dependencies, which the bundle's consumer test installs, are exact (its package-lock.json).
 
 FROM ghcr.io/astral-sh/uv@sha256:a3ea1357342c1a4bf9a0c53a3deb1b55379aefa037338d8113d5771efa01774f AS uv
-FROM oven/bun@sha256:ec06c3b6cea04192ae6770c434f668ca41d343ad19fa6472216c7b48be39c598 AS bun
+FROM oven/bun@sha256:3aa040e5445efa09d75bb428a64ba50db13e2b3ac9b6b0c7f145615f62b2ee18 AS bun
 FROM node@sha256:be979e5523c76fa4d5ca4ebd3099078f220aa47ec39c48ad5b5df9314debd6eb AS node
 
 FROM rust@sha256:75d26c23c24cc6ea1cdabf0714a6bff8fd7bf3248716043fd7ae86dac7f41b94 AS e2e
@@ -61,6 +61,9 @@ RUN su e2e -c "npx --yes -p typescript@5.9.3 tsc --version"
 # Ajv 8.17.1 and its dependencies, exact from the consumer test's lockfile, which the test installs
 # with `npm ci`; this fills the cache it installs from once the network is gone.
 RUN su e2e -c "mkdir -p /home/e2e/ajv-warm && cp /src/wesley-parley-vous/crates/wesley-parley-vous/tests/ajv/package.json /src/wesley-parley-vous/crates/wesley-parley-vous/tests/ajv/package-lock.json /home/e2e/ajv-warm/ && cd /home/e2e/ajv-warm && npm ci --ignore-scripts --no-audit --no-fund"
+# Pre-warm Parley-vous's npm runtime dependencies (ajv, ajv-formats) into /home/e2e/.npm so
+# hello-rust.test.ts and hello-typescript.test.ts can install packed tarballs offline.
+RUN su e2e -c "mkdir -p /home/e2e/pv-npm-warm && cd /home/e2e/pv-npm-warm && npm init -y >/dev/null && npm install --ignore-scripts --no-audit --no-fund ajv@8.20.0 ajv-formats@3.0.1"
 
 # --- Hermetic from here: no network ---
 RUN --network=none cd /src/wesley && cargo build --release --offline --locked -p wesley-cli \

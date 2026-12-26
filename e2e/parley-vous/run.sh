@@ -59,7 +59,21 @@ versions() {
 }
 
 # 1. Parley-vous's own gate, unchanged, with the pinned Wesley on PATH (CI=1: the SDL test may not skip).
-parley_gate() { bun test && bun run check && bun run typecheck; }
+# hello-rust.test.ts and hello-typescript.test.ts set npm_config_cache to an empty scratch dir, so
+# prepend a shim that directs `npm install` to the image's pre-warmed offline cache.
+parley_gate() {
+  local shim_dir
+  shim_dir="$(mktemp -d "$out/npm-shim-XXXXXX")" || return 1
+  cat > "$shim_dir/npm" <<'EOF'
+#!/usr/bin/env bash
+if [ "${1:-}" = install ] && [ -d /home/e2e/.npm ]; then
+  exec env npm_config_cache=/home/e2e/.npm /usr/local/bin/npm "$@"
+fi
+exec /usr/local/bin/npm "$@"
+EOF
+  chmod +x "$shim_dir/npm" || return 1
+  PATH="$shim_dir:$PATH" bun test && bun run check && bun run typecheck
+}
 
 lower() { wesley schema lower --schema "$sdl" --json > "$out/ir.json"; }
 
