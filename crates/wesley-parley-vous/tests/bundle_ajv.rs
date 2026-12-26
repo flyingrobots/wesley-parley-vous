@@ -1,7 +1,7 @@
 //! An independent consumer of the schema bundle: Ajv2020 (flyingrobots/wesley-parley-vous#7).
 //!
 //! The bundle has no root `$id`, so a consumer reaches a message by the message's own `$id`. These
-//! tests give Ajv the bundle with its root `$id` removed and check that all 17 messages resolve,
+//! tests give Ajv the bundle with its root `$id` removed and check that all 20 messages resolve,
 //! that real lines validate and a broken one does not. Ajv and its dependencies are installed with
 //! `npm ci` from `tests/ajv/package-lock.json` into a temporary directory; off CI the tests skip when `npm` is missing, and on CI
 //! (`CI` set) a missing `npm` fails them.
@@ -22,9 +22,9 @@ const AJV: &str = "8.17.1";
 /// `npm` and `node` runs share a cache, so they take turns.
 static NPM: Mutex<()> = Mutex::new(());
 
-const BOOTSTRAP: &str = r#"{"event":"run","t":1795352899887,"seq":0,"run":"01M81NYC9E28S33150VJB8ZP7E","tool":"count","v":"0.1.0","inv":"638c446f866624d00aed41b516d92549f87b0197871ae5db312b7edaa8051a16","paths":{"receipt":"/private/tmp/parley-emit-readme.Ra5U/work/.parley/receipts/01M81NYC9E28S33150VJB8ZP7E.jsonl"},"_schema":{"id":"parley-vous.run.bootstrap","version":"1.0.0"}}"#;
-const STEP: &str = r#"{"event":"receipt.step","t":1795352899890,"seq":2,"run":"01M81NYC9E28S33150VJB8ZP7E","decision":"counted 2 regular file(s)","because":"directories and special files are not files; only regular files count","detail":{"names":["b.txt","a.txt"]},"_schema":{"id":"parley-vous.receipt.step","version":"1.0.0"}}"#;
-const END: &str = r#"{"event":"end","t":1795352899890,"seq":4,"run":"01M81NYC9E28S33150VJB8ZP7E","status":0,"receipt":"/private/tmp/parley-emit-readme.Ra5U/work/.parley/receipts/01M81NYC9E28S33150VJB8ZP7E.jsonl","redacted":false,"_schema":{"id":"parley-vous.end","version":"1.0.0"}}"#;
+const BOOTSTRAP: &str = r#"{"event":"run","t":1795352899887,"seq":0,"run":"01M81NYC9E28S33150VJB8ZP7E","tool":"count","v":"0.1.0","inv":"638c446f866624d00aed41b516d92549f87b0197871ae5db312b7edaa8051a16","paths":{"receipt":"/private/tmp/parley-emit-readme.Ra5U/work/.parley/receipts/01M81NYC9E28S33150VJB8ZP7E.jsonl"},"producer":{"tool":"count","v":"0.1.0","hostname":"localhost"},"_schema":{"id":"parley-vous.run.bootstrap","version":"1.0.0"}}"#;
+const STEP: &str = r#"{"event":"receipt.step","t":1795352899890,"seq":2,"run":"01M81NYC9E28S33150VJB8ZP7E","decision":"counted 2 regular file(s)","because":"directories and special files are not files; only regular files count","detail":{"names":["b.txt","a.txt"]},"producer":{"tool":"count","v":"0.1.0","hostname":"localhost"},"_schema":{"id":"parley-vous.receipt.step","version":"1.0.0"}}"#;
+const END: &str = r#"{"event":"end","t":1795352899890,"seq":4,"run":"01M81NYC9E28S33150VJB8ZP7E","status":0,"receipt":"/private/tmp/parley-emit-readme.Ra5U/work/.parley/receipts/01M81NYC9E28S33150VJB8ZP7E.jsonl","redacted":false,"producer":{"tool":"count","v":"0.1.0","hostname":"localhost"},"_schema":{"id":"parley-vous.end","version":"1.0.0"}}"#;
 
 fn tool_present(name: &str) -> bool {
     Command::new(name)
@@ -55,7 +55,7 @@ fn ajv_resolves_every_message_by_id_from_the_bundle_without_a_root_id() {
         .iter()
         .map(|d| d.value["$id"].as_str().expect("$id").to_owned())
         .collect();
-    assert_eq!(ids.len(), 17);
+    assert_eq!(ids.len(), 20);
     let mut end_broken: Value = serde_json::from_str(END).expect("json");
     end_broken.as_object_mut().expect("object").remove("status");
     let end_id = format!("{}parley-vous.end/1.0.0", json_schema::ID_BASE);

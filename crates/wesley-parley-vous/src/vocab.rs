@@ -86,6 +86,19 @@ fn fail<T>(message: impl Into<String>) -> Result<T, Error> {
 
 type Args = Map<String, Json>;
 
+fn check_directive_args(name: &str, args: &Args, at: &str) -> Result<(), Error> {
+    let known = DIRECTIVES
+        .iter()
+        .find(|(n, _)| *n == name)
+        .map_or(&[][..], |(_, a)| *a);
+    for k in args.keys() {
+        if !known.contains(&k.as_str()) {
+            return fail(format!("{at}: @{name} has no argument {k}"));
+        }
+    }
+    Ok(())
+}
+
 /// One directive's arguments; a directive with no arguments lowers to `true`. Repeats are refused.
 fn arg(directives: &IndexMap<String, Json>, name: &str, at: &str) -> Result<Option<Args>, Error> {
     let Some(value) = directives.get(name) else {
@@ -97,16 +110,36 @@ fn arg(directives: &IndexMap<String, Json>, name: &str, at: &str) -> Result<Opti
         Json::Array(_) => return fail(format!("{at}: @{name} is repeated")),
         other => return fail(format!("{at}: @{name} has an unreadable value {other}")),
     };
-    let known = DIRECTIVES
-        .iter()
-        .find(|(n, _)| *n == name)
-        .map_or(&[][..], |(_, a)| *a);
-    for k in args.keys() {
-        if !known.contains(&k.as_str()) {
-            return fail(format!("{at}: @{name} has no argument {k}"));
-        }
-    }
+    check_directive_args(name, &args, at)?;
     Ok(Some(args))
+}
+
+/// Every occurrence of a repeatable directive's arguments, in declaration order.
+fn args_list(
+    directives: &IndexMap<String, Json>,
+    name: &str,
+    at: &str,
+) -> Result<Vec<Args>, Error> {
+    let Some(value) = directives.get(name) else {
+        return Ok(Vec::new());
+    };
+    let items: Vec<Args> = match value {
+        Json::Bool(true) => vec![Map::new()],
+        Json::Object(map) => vec![map.clone()],
+        Json::Array(list) => list
+            .iter()
+            .map(|item| match item {
+                Json::Bool(true) => Ok(Map::new()),
+                Json::Object(map) => Ok(map.clone()),
+                other => fail(format!("{at}: @{name} has an unreadable value {other}")),
+            })
+            .collect::<Result<Vec<_>, _>>()?,
+        other => return fail(format!("{at}: @{name} has an unreadable value {other}")),
+    };
+    for args in &items {
+        check_directive_args(name, args, at)?;
+    }
+    Ok(items)
 }
 
 fn is_known(name: &str) -> bool {
@@ -513,8 +546,8 @@ fn rules(
         }
         rules.any_non_empty = Some(names);
     }
-    if let Some(a) = arg(&t.directives, "parley_vous_when", &t.name)? {
-        rules.when = Some(when(cx, t, o, &a, message)?);
+    for a in args_list(&t.directives, "parley_vous_when", &t.name)? {
+        rules.when.push(when(cx, t, o, &a, message)?);
     }
     Ok(rules)
 }

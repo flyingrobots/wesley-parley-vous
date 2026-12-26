@@ -193,9 +193,23 @@ pub struct Rules {
     /// At least one of these list fields is present and non-empty.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub any_non_empty: Option<Vec<String>>,
-    /// A conditional rule.
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub when: Option<When>,
+    /// Conditional rules. A single rule serialises as an object, matching models produced before
+    /// `@parley_vous_when` became repeatable; multiple rules serialise as an array.
+    #[serde(
+        skip_serializing_if = "Vec::is_empty",
+        serialize_with = "serialize_when"
+    )]
+    pub when: Vec<When>,
+}
+
+fn serialize_when<S>(rules: &[When], serializer: S) -> Result<S::Ok, S::Error>
+where
+    S: serde::Serializer,
+{
+    match rules {
+        [single] => single.serialize(serializer),
+        many => many.serialize(serializer),
+    }
 }
 
 /// When the field at `path` equals `equals`, the named fields of its parent are required, or hold

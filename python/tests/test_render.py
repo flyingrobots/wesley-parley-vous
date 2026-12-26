@@ -125,7 +125,7 @@ class GoldenTest(unittest.TestCase):
         model = load_model()
         line = cast("AliasDef", module_from_model(model).definitions[-1])
         self.assertEqual(line.name, "Line")
-        self.assertEqual(len(cast("UnionOf", line.type).members), 17)
+        self.assertEqual(len(cast("UnionOf", line.type).members), 20)
 
 
 class MappingTest(unittest.TestCase):

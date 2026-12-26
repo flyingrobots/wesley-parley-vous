@@ -11,5 +11,6 @@ end: End = {
     "run": "r",
     "receipt": "/r.jsonl",
     "redacted": False,
+    "producer": {"tool": "count", "v": "0.1.0", "hostname": "host"},
     "_schema": {"id": "parley-vous.end", "version": "1.0.0"},
 }

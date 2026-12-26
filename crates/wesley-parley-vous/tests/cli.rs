@@ -60,7 +60,7 @@ fn json_schema_writes_one_file_per_message_equal_to_parleys_as_json() {
         assert_eq!(written, expected, "{name:?}");
         count += 1;
     }
-    assert_eq!(count, 17);
+    assert_eq!(count, 20);
 }
 
 #[test]
@@ -68,7 +68,7 @@ fn model_prints_the_interpreted_catalog() {
     let o = run(&["model"], &ir_text());
     assert!(o.status.success());
     let model: serde_json::Value = serde_json::from_slice(&o.stdout).expect("json");
-    assert_eq!(model["messages"].as_array().map(Vec::len), Some(17));
+    assert_eq!(model["messages"].as_array().map(Vec::len), Some(20));
     assert_eq!(
         model["objects"]["End"]["fields"][0]["value"],
         serde_json::json!({"kind": "const", "value": "end"})
@@ -271,7 +271,7 @@ fn versions_finds_every_message_new_when_nothing_is_released() {
     );
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     let stdout = String::from_utf8_lossy(&o.stdout);
-    assert_eq!(stdout.matches(": New\n").count(), 17, "{stdout}");
+    assert_eq!(stdout.matches(": New\n").count(), 20, "{stdout}");
 }
 
 #[test]
@@ -292,7 +292,7 @@ fn json_schema_writes_the_bundle_only_where_bundle_names() {
         &ir_text(),
     );
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
-    assert_eq!(std::fs::read_dir(&out).expect("out").count(), 17);
+    assert_eq!(std::fs::read_dir(&out).expect("out").count(), 20);
     let ir = serde_json::from_str(&ir_text()).expect("ir");
     let c = wesley_parley_vous::catalog(&ir).expect("valid");
     assert_eq!(

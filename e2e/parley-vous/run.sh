@@ -31,6 +31,7 @@ step() {
 }
 
 count_files() { find "$1" -maxdepth 1 -type f | wc -l | tr -d ' '; }
+count_schemas() { find "$1" -maxdepth 1 -type f -name '*.schema.json' | wc -l | tr -d ' '; }
 
 sdl=spec/parley-vous.graphql
 pin="$(jq -r .config.wesley package.json)"
@@ -58,7 +59,21 @@ versions() {
 }
 
 # 1. Parley-vous's own gate, unchanged, with the pinned Wesley on PATH (CI=1: the SDL test may not skip).
-parley_gate() { bun test && bun run check && bun run typecheck; }
+# hello-rust.test.ts and hello-typescript.test.ts set npm_config_cache to an empty scratch dir, so
+# prepend a shim that directs `npm install` to the image's pre-warmed offline cache.
+parley_gate() {
+  local shim_dir
+  shim_dir="$(mktemp -d "$out/npm-shim-XXXXXX")" || return 1
+  cat > "$shim_dir/npm" <<'EOF'
+#!/usr/bin/env bash
+if [ "${1:-}" = install ] && [ -d /home/e2e/.npm ]; then
+  exec env npm_config_cache=/home/e2e/.npm /usr/local/bin/npm "$@"
+fi
+exec /usr/local/bin/npm "$@"
+EOF
+  chmod +x "$shim_dir/npm" || return 1
+  PATH="$shim_dir:$PATH" bun test && bun run check && bun run typecheck
+}
 
 lower() { wesley schema lower --schema "$sdl" --json > "$out/ir.json"; }
 
@@ -74,8 +89,8 @@ schemas_equal() {
       bad=$((bad + 1))
     fi
   done
-  echo "$((n - bad)) of $n schemas equal as JSON values; $(count_files "$out/schemas") generated"
-  [ "$bad" -eq 0 ] && [ "$n" -eq 17 ] && [ "$(count_files "$out/schemas")" -eq "$n" ]
+  echo "$((n - bad)) of $n schemas equal as JSON values; $(count_schemas "$out/schemas") generated"
+  [ "$bad" -eq 0 ] && [ "$n" -gt 0 ] && [ "$(count_schemas "$out/schemas")" -eq "$n" ]
 }
 
 # 2b. wesley-parley-vous's fixtures and goldens are current: Parley-vous's SDL renders to the staged
@@ -97,8 +112,10 @@ fixtures_current() {
       bad=$((bad + 1))
     fi
   done
-  if [ "$n" -ne 17 ] || [ "$(count_files "$dir/schemas")" -ne "$n" ]; then
-    echo "$(count_files "$dir/schemas") schemas generated; the fixtures hold $n"
+  local expected
+  expected="$(count_schemas "$fixtures")"
+  if [ "$expected" -eq 0 ] || [ "$n" -ne "$expected" ] || [ "$(count_schemas "$dir/schemas")" -ne "$n" ]; then
+    echo "$(count_schemas "$dir/schemas") schemas generated; the fixtures hold $expected"
     bad=$((bad + 1))
   fi
   wesley-parley-vous model --ir "$out/ir.json" > "$dir/model.json" || return 1
@@ -130,10 +147,12 @@ versions_check() {
   mkdir -p "$out/released-none" || return 1
   wesley-parley-vous versions --ir "$out/ir.json" --released "$out/released-none" > "$out/versions.txt" || { cat "$out/versions.txt"; return 1; }
   cat "$out/versions.txt"
-  local new
+  local new total expected
   new="$(grep -c ': New$' "$out/versions.txt")"
-  echo "$new of $(wc -l < "$out/versions.txt" | tr -d ' ') message versions are New"
-  [ "$new" -eq 17 ] && [ "$(wc -l < "$out/versions.txt")" -eq 17 ]
+  total="$(wc -l < "$out/versions.txt" | tr -d ' ')"
+  expected="$(count_schemas schemas)"
+  echo "$new of $total message versions are New"
+  [ "$total" -gt 0 ] && [ "$new" -eq "$total" ] && [ "$total" -eq "$expected" ]
 }
 
 # 4. The generated schemas become the source. Validation cannot differ (step 2 proves every schema
@@ -234,7 +253,7 @@ step "toolchain and pins" versions
 step "Parley-vous's own gate (bun test, check, typecheck)" parley_gate
 step "format names: the generator's equal Parley-vous's conformance file" format_names_agree
 step "lower Parley-vous's SDL with the pinned Wesley" lower
-step "17 generated schemas equal the hand-written ones as JSON values" schemas_equal
+step "generated schemas equal the hand-written ones as JSON values" schemas_equal
 step "wesley-parley-vous's fixtures and goldens are current with Parley-vous's SDL" fixtures_current
 step "every message version is New: Parley-vous has released no schema" versions_check
 step "TypeScript types type-check in the parley-vous package; invalid uses fail" typescript
