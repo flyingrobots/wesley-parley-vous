@@ -47,6 +47,10 @@ RUN cd /src/wesley-parley-vous && cargo fetch --locked
 # The crate's suite runs clippy (tests/rust_lints.rs) on the toolchain the image pins, offline, so the
 # component is installed here, with the network, for that toolchain and no other.
 RUN rustup component add clippy
+# Parley-vous pins its own Rust toolchain (rust-toolchain.toml) with wasm32 targets to build and
+# stage packages/parley-vous/core/parley-vous.wasm; install it and fetch its locked crates here so
+# the build and bun test run offline.
+RUN cd /work/parley-vous && rustup show active-toolchain && cargo fetch --locked
 RUN cd /work/parley-vous && bun install --frozen-lockfile
 RUN uv venv -q --python 3.9.25 /venv/py39 \
  && uv pip install -q --python /venv/py39/bin/python \
@@ -66,6 +70,9 @@ RUN --network=none cd /src/wesley-parley-vous && cargo build --release --offline
 # Its test binaries too, two links at a time: each links all of swc, and ten at once exceed a
 # 4 GB Docker VM (the linker is killed). The run then only executes them.
 RUN --network=none cd /src/wesley-parley-vous && cargo test --offline --locked --no-run -j 2
+# Build and stage Parley-vous's Wasm core (checked against packages/parley-vous/core/identity.json)
+# before its own gate (bun test) runs offline.
+RUN --network=none cd /work/parley-vous && CARGO_NET_OFFLINE=true bun scripts/pack-core.ts --npm
 RUN --network=none uv pip install -q --offline --no-deps --no-build-isolation \
       --python /venv/py39/bin/python /src/wesley-python /src/wesley-parley-vous/python
 

@@ -13,7 +13,8 @@
 # Environment overrides (defaults in brackets):
 #   GIT_ROOT        directory holding the checkouts [~/git]
 #   PARLEY_DIR      the Parley-vous checkout [$GIT_ROOT/parley-vous, else $GIT_ROOT/parley]
-#   PARLEY_REF      [origin/main]   WESLEY_REF     [v0.3.0-alpha.4]
+#   PARLEY_REF      [pinned commit SHA in crates/wesley-parley-vous/tests/fixtures/parley-vous/PROVENANCE.md]
+#   WESLEY_REF      [v0.3.0-alpha.4]
 #   GENERATOR_REF   commit of wesley-parley-vous, read from the repository holding this script [HEAD]
 #   TARGETS_REF     ref used for every generic wesley-* target repository: their first releases,
 #                   wesley-json-schema, wesley-typescript-syntax and wesley-rust-syntax
@@ -22,11 +23,18 @@ set -euo pipefail
 
 ctx="${1:?usage: stage.sh <context-dir>}"
 git_root="${GIT_ROOT:-$HOME/git}"
-parley_ref="${PARLEY_REF:-origin/main}"
 wesley_ref="${WESLEY_REF:-v0.3.0-alpha.4}"
 generator_ref="${GENERATOR_REF:-HEAD}"
 targets_ref="${TARGETS_REF:-v0.1.0-alpha.1}"
 here="$(cd "$(dirname "$0")" && pwd)"
+wp_repo="$(git -C "$here" rev-parse --show-toplevel)"
+if [ -n "${PARLEY_REF:-}" ]; then
+  parley_ref="$PARLEY_REF"
+else
+  provenance="$wp_repo/crates/wesley-parley-vous/tests/fixtures/parley-vous/PROVENANCE.md"
+  parley_ref="$(perl -ne 'if (/at commit `([0-9a-f]{40})`/) { print "$1\n"; exit }' "$provenance")"
+  [ -n "$parley_ref" ] || { echo "error: could not read pinned parley-vous commit SHA from $provenance" >&2; exit 1; }
+fi
 if [ -n "${PARLEY_DIR:-}" ]; then
   parley="$PARLEY_DIR"
 elif [ -d "$git_root/parley-vous" ]; then
