@@ -190,9 +190,16 @@ fn object_schema(catalog: &Catalog, o: &Object) -> Json {
             .collect();
         s.insert("anyOf".into(), Json::Array(branches));
     }
-    if let Some(w) = &o.rules.when {
-        if let Json::Object(rule) = when_schema(catalog, o, w) {
-            s.extend(rule);
+    match o.rules.when.as_slice() {
+        [] => {}
+        [w] => {
+            if let Json::Object(rule) = when_schema(catalog, o, w) {
+                s.extend(rule);
+            }
+        }
+        many => {
+            let branches: Vec<Json> = many.iter().map(|w| when_schema(catalog, o, w)).collect();
+            s.insert("allOf".into(), Json::Array(branches));
         }
     }
     Json::Object(s)

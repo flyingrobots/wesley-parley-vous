@@ -455,3 +455,71 @@ fn foreign_generator_directives_are_ignored() {
     let cat = catalog(&ir).expect("foreign directives are ignored");
     assert_eq!(cat.messages.len(), 1);
 }
+
+#[test]
+fn repeatable_parley_vous_when_renders_all_of_and_serializes_as_array() {
+    let mut v = tiny();
+    tiny_type(&mut v)["fields"]
+        .as_array_mut()
+        .expect("fields")
+        .extend([
+            json!({ "name": "kind", "type": { "base": "String", "nullable": false, "isList": false }, "directives": { "parley_vous_enum": { "values": ["receipt", "artifact", "defect"] } } }),
+            json!({ "name": "copy", "type": { "base": "String", "nullable": true, "isList": false }, "directives": { "parley_vous_optional": true } }),
+            json!({ "name": "code", "type": { "base": "String", "nullable": true, "isList": false }, "directives": { "parley_vous_optional": true } }),
+            json!({ "name": "id", "type": { "base": "String", "nullable": true, "isList": false }, "directives": { "parley_vous_optional": true } }),
+        ]);
+    tiny_type(&mut v)["directives"]["parley_vous_when"] = json!([
+        { "path": ["kind"], "equals": "receipt", "guarded": true, "require": ["id"] },
+        { "path": ["kind"], "equals": "artifact", "guarded": true, "require": ["copy", "id"] },
+        { "path": ["kind"], "equals": "defect", "guarded": true, "require": ["code"] },
+    ]);
+
+    let cat = catalog(&ir(&v)).expect("repeatable @parley_vous_when is accepted");
+    assert_eq!(cat.objects["Tiny"].rules.when.len(), 3);
+
+    let model = serde_json::to_value(&cat).expect("serialises");
+    assert_eq!(
+        model["objects"]["Tiny"]["rules"]["when"]
+            .as_array()
+            .expect("array")
+            .len(),
+        3
+    );
+
+    let s = schema(&v);
+    assert!(s.get("if").is_none(), "multiple rules live in allOf: {s}");
+    let all_of = s["allOf"].as_array().expect("allOf array");
+    assert_eq!(all_of.len(), 3);
+    assert_eq!(
+        all_of[0]["if"]["properties"]["kind"],
+        json!({"const": "receipt"})
+    );
+    assert_eq!(all_of[0]["then"]["required"], json!(["id"]));
+    assert_eq!(all_of[1]["then"]["required"], json!(["copy", "id"]));
+    assert_eq!(all_of[2]["then"]["required"], json!(["code"]));
+}
+
+#[test]
+fn invalid_repeated_parley_vous_when_is_still_refused() {
+    let mut v = tiny();
+    tiny_type(&mut v)["directives"]["parley_vous_when"] = json!([
+        { "path": ["event"], "equals": "tiny", "guarded": true, "require": ["note"] },
+        { "path": ["event"], "equals": "tiny", "guarded": true, "require": ["missing"] },
+    ]);
+    let e = refusal(&v);
+    assert!(
+        e.contains("@parley_vous_when") && e.contains("Tiny.missing"),
+        "{e}"
+    );
+}
+
+#[test]
+fn repeated_non_repeatable_directive_is_still_refused() {
+    let mut v = tiny();
+    tiny_type(&mut v)["directives"]["parley_vous_exclusive"] = json!([
+        { "fields": ["event", "note"] },
+        { "fields": ["event", "note"] },
+    ]);
+    let e = refusal(&v);
+    assert!(e.contains("@parley_vous_exclusive is repeated"), "{e}");
+}

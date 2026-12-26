@@ -339,7 +339,7 @@ pub(crate) fn check(catalog: &Catalog, object: &Object, prods: &[Production]) ->
             involved.push("@parley_vous_any_non_empty");
         }
     }
-    if let Some(when) = &rules.when {
+    for when in &rules.when {
         // `require` and `set` name fields of the trigger's parent: this object for a one-step path,
         // and a nested object for a longer one, where only the root segment is a field of this
         // message.
@@ -350,11 +350,12 @@ pub(crate) fn check(catalog: &Catalog, object: &Object, prods: &[Production]) ->
         }
         if rule_fields(names) {
             involved.push("@parley_vous_when");
+            break;
         }
     }
     let rule_count = usize::from(rules.exclusive.is_some())
         + usize::from(rules.any_non_empty.is_some())
-        + usize::from(rules.when.is_some());
+        + rules.when.len();
     if rule_count >= 2 && !involved.is_empty() {
         return Verdict::Unsupported(format!(
             "the message has several cross-field rules and {} concern a field the emit function or the writer supplies; the analysis covers one such rule at a time, so a combination whose rules could not hold together is not analysed",
@@ -387,8 +388,11 @@ pub(crate) fn check(catalog: &Catalog, object: &Object, prods: &[Production]) ->
         }
     }
 
-    if let Some(when) = &object.rules.when {
-        return check_when(when, prods);
+    for when in &object.rules.when {
+        let verdict = check_when(when, prods);
+        if verdict != Verdict::Compatible {
+            return verdict;
+        }
     }
     Verdict::Compatible
 }
