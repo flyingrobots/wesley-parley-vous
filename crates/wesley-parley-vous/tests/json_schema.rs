@@ -1,4 +1,4 @@
-//! Parley-vous's real SDL, lowered by the published Wesley, reproduces each of Parley-vous's 17
+//! Parley-vous's real SDL, lowered by the published Wesley, reproduces each of Parley-vous's 20
 //! hand-written message schemas as a JSON value (rule (A) of flyingrobots/parley#116).
 
 use std::collections::BTreeMap;
@@ -74,7 +74,7 @@ fn the_sdl_declares_exactly_the_messages_parley_has() {
     let ids: Vec<String> = generated().into_keys().collect();
     let expected: Vec<String> = hand_written().into_keys().collect();
     assert_eq!(ids, expected);
-    assert_eq!(ids.len(), 17);
+    assert_eq!(ids.len(), 20);
 }
 
 #[test]

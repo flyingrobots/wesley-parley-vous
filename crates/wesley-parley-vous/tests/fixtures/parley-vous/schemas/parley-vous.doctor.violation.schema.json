@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://flyingrobots.dev/parley-vous/schemas/parley-vous.doctor.violation/1.0.0",
+  "title": "parley-vous doctor violation",
+  "description": "One violation of the specification, found by `parley-vous doctor` in a captured run (flyingrobots/parley-vous#436, owner's ruling of 2026-12-16 on flyingrobots/parley-vous#554, option A). One line per finding, on the doctor's own stdout, in the order the rules found them. The rule, the section, the stream and the line are the verdict; `problem` is the doctor's sentence and is not part of the comparison with an earlier doctor.",
+  "type": "object",
+  "required": [
+    "event",
+    "t",
+    "seq",
+    "run",
+    "rule",
+    "section",
+    "stream",
+    "line",
+    "problem",
+    "_schema",
+    "producer"
+  ],
+  "properties": {
+    "event": {
+      "const": "doctor.violation"
+    },
+    "t": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "POSIX time in milliseconds (spec §1.3)."
+    },
+    "seq": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 9007199254740991,
+      "description": "The run's single counter (spec §1.3)."
+    },
+    "run": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The doctor's own execution, not the run the capture is about (spec §2.1)."
+    },
+    "rule": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The rule, such as `R7.no_end`."
+    },
+    "section": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The section of the specification the rule is in, such as `§3.3`."
+    },
+    "stream": {
+      "enum": [
+        "stdout",
+        "stderr",
+        "receipt"
+      ],
+      "description": "The stream the line is on."
+    },
+    "line": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "The line's 1-based number; `0` for a finding about the whole stream."
+    },
+    "problem": {
+      "type": "string",
+      "minLength": 1,
+      "description": "What is wrong, in one sentence."
+    },
+    "_schema": {
+      "type": "object",
+      "required": [
+        "id",
+        "version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "const": "parley-vous.doctor.violation"
+        },
+        "version": {
+          "const": "1.0.0",
+          "description": "Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."
+        }
+      }
+    },
+    "producer": {
+      "type": "object",
+      "required": [
+        "tool",
+        "v",
+        "hostname"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "tool": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The program that emitted this line (spec §1.3)."
+        },
+        "v": {
+          "type": "string",
+          "minLength": 1,
+          "description": "That program's own version (spec §1.3)."
+        },
+        "hostname": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Host, container, or pod hostname where the process ran (spec §1.3)."
+        },
+        "pid": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "OS process ID when running in a host process; absent in browser/worker/WASM runtimes."
+        },
+        "instance": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Optional logical instance or worker ID when one process hosts multiple independent workers."
+        }
+      },
+      "description": "The process that emitted this line (spec §1.3)."
+    }
+  }
+}

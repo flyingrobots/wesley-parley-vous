@@ -56,7 +56,7 @@ fn parley_vous_has_released_nothing_so_every_message_is_new() {
     let catalog = wesley_parley_vous::catalog(&ir).expect("valid");
     let empty = support::fresh_dir("released-none");
     let all = check(&catalog, &empty).expect("an empty history");
-    assert_eq!(all.len(), 17);
+    assert_eq!(all.len(), 20);
     for (id, v) in all {
         assert_eq!(v, Verdict::New, "{id}");
     }
@@ -65,7 +65,7 @@ fn parley_vous_has_released_nothing_so_every_message_is_new() {
 #[test]
 fn every_message_released_as_hand_written_is_released() {
     let all = verdicts_against(&sdl(), &[]);
-    assert_eq!(all.len(), 17);
+    assert_eq!(all.len(), 20);
     for (id, v) in all {
         assert!(id.starts_with("parley-vous."), "{id}");
         assert_eq!(v, Verdict::Released, "{id}");
@@ -257,12 +257,14 @@ fn end_against_respelled_snapshot(
     let released = support::released(&["parley-vous.end"]);
     let path = released.join("parley-vous.end/1.0.0.schema.json");
     let text = std::fs::read_to_string(&path).expect("snapshot");
-    assert_eq!(
-        text.matches("\"minLength\": 1,").count(),
+    let anchor = "\"minLength\": 1,\n      \"description\": \"The execution this line belongs to";
+    assert_eq!(text.matches(anchor).count(), 1, "the anchor is unique");
+    let updated = text.replacen(
+        anchor,
+        &anchor.replacen("\"minLength\": 1,", replacement, 1),
         1,
-        "the anchor is unique"
     );
-    std::fs::write(&path, text.replacen("\"minLength\": 1,", replacement, 1)).expect("respelled");
+    std::fs::write(&path, updated).expect("respelled");
     let verdicts = check(&catalog, &released);
     verdicts.map(|all| {
         all.into_iter()

@@ -98,6 +98,8 @@ macro_rules! non_nullable_optional_fields {
 }
 
 non_nullable_optional_fields! {
+    DoctorSummary, "capture";
+    DoctorSummary, "status";
     Error, "remedy";
     Error, "remedy_target";
     Error, "retryable";
@@ -110,6 +112,8 @@ non_nullable_optional_fields! {
     HeadRedacted, "env";
     HeadRedacted, "inputs";
     HeadRedacted, "sources";
+    InputDescriptor, "from";
+    InputDescriptor, "origin";
     InputDescriptor, "role";
     InputDescriptor, "sha256";
     InputDescriptor, "error";
@@ -121,7 +125,13 @@ non_nullable_optional_fields! {
     LensBudget, "bytes";
     LensBudget, "ms";
     LensLoss, "folded";
+    OccurrenceRef, "seq";
+    OutputDescriptor, "bytes";
+    OutputDescriptor, "sha256";
+    OutputDescriptor, "state";
     Page, "cursor";
+    Producer, "instance";
+    Producer, "pid";
     QueryAsker, "cwd";
     QueryAsker, "task";
     QueryBudget, "bytes";
@@ -131,17 +141,25 @@ non_nullable_optional_fields! {
     ReadQuery, "fold";
     ReadQuery, "records";
     ReceiptHead, "inv";
+    ReceiptHead, "inv_derivation";
     ReceiptHead, "session";
+    ReceiptHead, "triggered_by";
+    ReceiptHead, "inputs_complete";
     ReceiptHead, "effects";
     ReceiptHead, "redacted";
     ReceiptHead, "dry_run";
     ReceiptInputs, "inv";
+    ReceiptInputs, "inv_derivation";
+    ReceiptInputs, "complete";
+    ReceiptOutputs, "complete";
     ReceiptStep, "detail";
     RecordRef, "event";
     RecordRef, "t";
     RecordRef, "code";
     RunBootstrap, "inv";
+    RunBootstrap, "inv_derivation";
     RunBootstrap, "session";
+    RunBootstrap, "triggered_by";
     RunBootstrap, "dry_run";
     RunFolded, "stands_for";
     RunSection, "tool";
@@ -203,7 +221,7 @@ fn an_absent_optional_field_is_none() {
 
 #[test]
 fn a_field_whose_schema_allows_null_keeps_it() {
-    let line = r#"{"event":"error","t":1,"seq":3,"run":"r","code":"x.y","problem":"p","measured":null,"_schema":{"id":"parley-vous.error","version":"1.0.0"}}"#;
+    let line = r#"{"event":"error","t":1,"seq":3,"run":"r","code":"x.y","problem":"p","measured":null,"producer":{"tool":"count","v":"0.1.0","hostname":"localhost"},"_schema":{"id":"parley-vous.error","version":"1.0.0"}}"#;
     let parsed: Error = serde_json::from_str(line).expect("parses");
     assert_eq!(parsed.measured, Some(serde_json::Value::Null));
 }
