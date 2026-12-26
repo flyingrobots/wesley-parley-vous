@@ -2,6 +2,8 @@
 from typing import Any, Dict, List, Literal, TypedDict, Union
 BookkeepingOp = Literal['create', 'append', 'delete']
 DroppedField = Literal['resolved', 'argv', 'inv', 'v', 'tool']
+FootprintComplete = Literal['claimed_complete', 'known_partial', 'unknown']
+OutputState = Literal['unknown', 'withheld']
 RunOutcome = Literal['failed', 'undetermined', 'succeeded']
 RunReason = Literal['no_end_in_window', 'end_status_unusable']
 _BookkeepingRequired = TypedDict('_BookkeepingRequired', {'op': BookkeepingOp, 'scope': str})
@@ -14,6 +16,10 @@ class CommandEffects(_CommandEffectsRequired):
     """writes: Subject-matter writes only (spec §4.3).
     bookkeeping: Evidence writes: receipts, sidecars, the local ignore file, retention (spec §4.3).
     """
+_DoctorLineCountsRequired = TypedDict('_DoctorLineCountsRequired', {'stdout': int, 'stderr': int, 'receipt': int})
+
+class DoctorLineCounts(_DoctorLineCountsRequired):
+    pass
 _EmittedTypeRequired = TypedDict('_EmittedTypeRequired', {'id': str, 'version': str})
 
 class EmittedType(_EmittedTypeRequired):
@@ -32,10 +38,13 @@ class HeadRedacted(_HeadRedactedOptional):
     sources: Logical names of declared credential sources that were present (spec §5.3).
     """
 _InputDescriptorRequired = TypedDict('_InputDescriptorRequired', {'path': str})
-_InputDescriptorOptional = TypedDict('_InputDescriptorOptional', {'role': str, 'sha256': str, 'error': str}, total=False)
+_InputDescriptorOptional = TypedDict('_InputDescriptorOptional', {'role': str, 'sha256': str, 'error': str, 'from': 'OccurrenceRef', 'origin': str}, total=False)
 
 class InputDescriptor(_InputDescriptorRequired, _InputDescriptorOptional):
-    """error: Why the input could not be read; no digest then."""
+    """error: Why the input could not be read; no digest then.
+    from: The output occurrence this input derives from (RFC 0001 C1). Mutually exclusive with origin.
+    origin: Reserved-open. Known: external. A reader that does not know the value draws no conclusion about the origin, and reports it as stated and not interpreted, never as unstated. Mutually exclusive with from.
+    """
 _LensAskerRequired = TypedDict('_LensAskerRequired', {'tool': str})
 _LensAskerOptional = TypedDict('_LensAskerOptional', {'cwd': str, 'task': str}, total=False)
 
@@ -62,6 +71,32 @@ _LensWindowRequired = TypedDict('_LensWindowRequired', {'from': int, 'to': int})
 
 class LensWindow(_LensWindowRequired):
     pass
+_OccurrenceRefRequired = TypedDict('_OccurrenceRefRequired', {'run': str, 'slot': str})
+_OccurrenceRefOptional = TypedDict('_OccurrenceRefOptional', {'seq': int}, total=False)
+
+class OccurrenceRef(_OccurrenceRefRequired, _OccurrenceRefOptional):
+    """slot: The slot the producer allocated to the occurrence. Unique within the run, bound at most once, never reused for a second production.
+    seq: The seq of the receipt.outputs record that binds the slot, when the consumer knows it. Corroborating only: when present it must agree with the binding record, and a disagreement makes the reference invalid.
+    """
+_OutputDescriptorRequired = TypedDict('_OutputDescriptorRequired', {'slot': str, 'path': str, 'op': str})
+_OutputDescriptorOptional = TypedDict('_OutputDescriptorOptional', {'sha256': str, 'bytes': int, 'state': OutputState}, total=False)
+
+class OutputDescriptor(_OutputDescriptorRequired, _OutputDescriptorOptional):
+    """slot: Names this occurrence. Unique within the run.
+    op: Reserved-open. Known: produce, modify, delete. A reader that does not know the value reads the entry as an effect of unknown kind at that path.
+    sha256: The bytes observed after the effect. Absent on a delete.
+    state: Present when no digest is given. Closed. unknown: the effect was attempted and its result is not established. withheld: the content was observed and its digest and size are not disclosed, because a digest of short or guessable bytes confirms a guess.
+    """
+_ProducerRequired = TypedDict('_ProducerRequired', {'tool': str, 'v': str, 'hostname': str})
+_ProducerOptional = TypedDict('_ProducerOptional', {'pid': int, 'instance': str}, total=False)
+
+class Producer(_ProducerRequired, _ProducerOptional):
+    """tool: The program that emitted this line (spec §1.3).
+    v: That program's own version (spec §1.3).
+    hostname: Host, container, or pod hostname where the process ran (spec §1.3).
+    pid: OS process ID when running in a host process; absent in browser/worker/WASM runtimes.
+    instance: Optional logical instance or worker ID when one process hosts multiple independent workers.
+    """
 _QueryAskerRequired = TypedDict('_QueryAskerRequired', {'tool': str})
 _QueryAskerOptional = TypedDict('_QueryAskerOptional', {'cwd': str, 'task': str}, total=False)
 
@@ -133,7 +168,7 @@ _CacheHitSchemaRefRequired = TypedDict('_CacheHitSchemaRefRequired', {'id': Lite
 
 class CacheHitSchemaRef(_CacheHitSchemaRefRequired):
     """version: Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."""
-_CacheHitRequired = TypedDict('_CacheHitRequired', {'event': Literal['cache.hit'], 't': int, 'seq': int, 'run': str, 'inv': str, 'served_run': str, 'receipt': str, '_schema': CacheHitSchemaRef})
+_CacheHitRequired = TypedDict('_CacheHitRequired', {'event': Literal['cache.hit'], 't': int, 'seq': int, 'run': str, 'inv': str, 'served_run': str, 'receipt': str, '_schema': CacheHitSchemaRef, 'producer': Producer})
 
 class CacheHit(_CacheHitRequired):
     """Emitted when a program answers from a prior receipt instead of recomputing (spec §2.3).
@@ -145,12 +180,13 @@ class CacheHit(_CacheHitRequired):
     run: The execution this line belongs to (spec §2.1).
     served_run: The run whose receipt supplied the answer.
     receipt: That receipt's path.
+    producer: The process that emitted this line (spec §1.3).
     """
 _CommandSchemaRefRequired = TypedDict('_CommandSchemaRefRequired', {'id': Literal['parley-vous.command'], 'version': Literal['1.0.0']})
 
 class CommandSchemaRef(_CommandSchemaRefRequired):
     """version: Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."""
-_CommandRequired = TypedDict('_CommandRequired', {'event': Literal['command'], 't': int, 'seq': int, 'run': str, 'name': str, 'intent': str, 'effects': CommandEffects, 'secrets': List[str], 'emits': List[EmittedType], '_schema': CommandSchemaRef})
+_CommandRequired = TypedDict('_CommandRequired', {'event': Literal['command'], 't': int, 'seq': int, 'run': str, 'name': str, 'intent': str, 'effects': CommandEffects, 'secrets': List[str], 'emits': List[EmittedType], '_schema': CommandSchemaRef, 'producer': Producer})
 
 class Command(_CommandRequired):
     """A command's description: name, intent, declared effects, declared secrets and the message types it can emit (spec §4.1 to §4.3). Emitted by --schema and --help.
@@ -163,12 +199,57 @@ class Command(_CommandRequired):
     intent: One line: what question the command answers.
     secrets: Arguments by flag, environment variables by name, and credential sources by logical name, whose values are secrets (spec §4.3, §5.3).
     emits: Message types this command can emit, by exact (id, version).
+    producer: The process that emitted this line (spec §1.3).
+    """
+_DoctorSummarySchemaRefRequired = TypedDict('_DoctorSummarySchemaRefRequired', {'id': Literal['parley-vous.doctor.summary'], 'version': Literal['1.0.0']})
+
+class DoctorSummarySchemaRef(_DoctorSummarySchemaRefRequired):
+    """version: Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."""
+_DoctorSummaryRequired = TypedDict('_DoctorSummaryRequired', {'event': Literal['doctor.summary'], 't': int, 'seq': int, 'run': str, 'passed': bool, 'violations': int, 'lines': DoctorLineCounts, 'partial': int, '_schema': DoctorSummarySchemaRef, 'producer': Producer})
+_DoctorSummaryOptional = TypedDict('_DoctorSummaryOptional', {'capture': str, 'status': int}, total=False)
+
+class DoctorSummary(_DoctorSummaryRequired, _DoctorSummaryOptional):
+    """What `parley-vous doctor` concluded about a captured run (flyingrobots/parley-vous#436). The last line of the doctor's stdout before `end`. `passed` is true exactly when `violations` is 0. `capture` is the run the capture is about, absent when none is named: the line's own `run` is the doctor's execution (spec §2.1) and cannot also name the capture. `status` is the status the capture's `end` gave, when it has one that is an integer, and is absent otherwise. `capture` and `status` are never null: an optional field is absent when unset.
+
+    Message `parley-vous.doctor.summary`, schema version `1.0.0`.
+
+    t: POSIX time in milliseconds (spec §1.3).
+    seq: The run's single counter (spec §1.3).
+    run: The doctor's own execution (spec §2.1).
+    passed: Whether no violation was found.
+    violations: How many violations were found, and how many `doctor.violation` lines precede this one.
+    lines: How many newline-terminated lines each captured stream held.
+    capture: The run the capture is about, when one is named. Absent when none is; never null.
+    status: The status the capture's `end` gave, when it has one that is an integer. Absent otherwise; never null.
+    partial: Lines the doctor did not validate in full: a tool's own pair, a repository pair it ships no schema for, or a line beyond this reader's limits (spec §1.5, §4.6).
+    producer: The process that emitted this line (spec §1.3).
+    """
+_DoctorViolationSchemaRefRequired = TypedDict('_DoctorViolationSchemaRefRequired', {'id': Literal['parley-vous.doctor.violation'], 'version': Literal['1.0.0']})
+
+class DoctorViolationSchemaRef(_DoctorViolationSchemaRefRequired):
+    """version: Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."""
+_DoctorViolationRequired = TypedDict('_DoctorViolationRequired', {'event': Literal['doctor.violation'], 't': int, 'seq': int, 'run': str, 'rule': str, 'section': str, 'stream': Literal['stdout', 'stderr', 'receipt'], 'line': int, 'problem': str, '_schema': DoctorViolationSchemaRef, 'producer': Producer})
+
+class DoctorViolation(_DoctorViolationRequired):
+    """One violation of the specification, found by `parley-vous doctor` in a captured run (flyingrobots/parley-vous#436, owner's ruling of 2026-12-16 on flyingrobots/parley-vous#554, option A). One line per finding, on the doctor's own stdout, in the order the rules found them. The rule, the section, the stream and the line are the verdict; `problem` is the doctor's sentence and is not part of the comparison with an earlier doctor.
+
+    Message `parley-vous.doctor.violation`, schema version `1.0.0`.
+
+    t: POSIX time in milliseconds (spec §1.3).
+    seq: The run's single counter (spec §1.3).
+    run: The doctor's own execution, not the run the capture is about (spec §2.1).
+    rule: The rule, such as `R7.no_end`.
+    section: The section of the specification the rule is in, such as `§3.3`.
+    stream: The stream the line is on.
+    line: The line's 1-based number; `0` for a finding about the whole stream.
+    problem: What is wrong, in one sentence.
+    producer: The process that emitted this line (spec §1.3).
     """
 _EndSchemaRefRequired = TypedDict('_EndSchemaRefRequired', {'id': Literal['parley-vous.end'], 'version': Literal['1.0.0']})
 
 class EndSchemaRef(_EndSchemaRefRequired):
     """version: Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."""
-_EndRequired = TypedDict('_EndRequired', {'event': Literal['end'], 't': int, 'seq': int, 'run': str, 'status': int, 'receipt': str, 'redacted': bool, '_schema': EndSchemaRef})
+_EndRequired = TypedDict('_EndRequired', {'event': Literal['end'], 't': int, 'seq': int, 'run': str, 'status': int, 'receipt': str, 'redacted': bool, '_schema': EndSchemaRef, 'producer': Producer})
 
 class End(_EndRequired):
     """The terminal event of a run that bootstrapped: written to stdout and to the receipt as one event. Its seq is the run's final sequence number (spec §3.3).
@@ -181,12 +262,13 @@ class End(_EndRequired):
     status: The exit status the process is about to exit with (spec §3.4); never 3, since a run that could not bootstrap has no end.
     receipt: The receipt path, absolute, as the bootstrap line declared it.
     redacted: True when a head carrying redacted or any redaction event reached the receipt, or its append may have written receipt bytes (spec §3.3). Fails closed and is sticky for the run; it says nothing about delivery, durability or completeness.
+    producer: The process that emitted this line (spec §1.3).
     """
 _ErrorSchemaRefRequired = TypedDict('_ErrorSchemaRefRequired', {'id': Literal['parley-vous.error'], 'version': Literal['1.0.0']})
 
 class ErrorSchemaRef(_ErrorSchemaRefRequired):
     """version: Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."""
-_ErrorRequired = TypedDict('_ErrorRequired', {'event': Literal['error'], 't': int, 'seq': int, 'run': str, 'code': str, 'problem': str, '_schema': ErrorSchemaRef})
+_ErrorRequired = TypedDict('_ErrorRequired', {'event': Literal['error'], 't': int, 'seq': int, 'run': str, 'code': str, 'problem': str, '_schema': ErrorSchemaRef, 'producer': Producer})
 _ErrorOptional = TypedDict('_ErrorOptional', {'measured': Any, 'limit': Any, 'remedy': str, 'remedy_target': str, 'retryable': bool}, total=False)
 
 class Error(_ErrorRequired, _ErrorOptional):
@@ -203,12 +285,13 @@ class Error(_ErrorRequired, _ErrorOptional):
     limit: The threshold that was not met.
     remedy: The lever to pull. Omit rather than invent one.
     remedy_target: What the remedy applies to.
+    producer: The process that emitted this line (spec §1.3).
     """
 _HistoryTransformSchemaRefRequired = TypedDict('_HistoryTransformSchemaRefRequired', {'id': Literal['parley-vous.history.transform'], 'version': Literal['1.0.0']})
 
 class HistoryTransformSchemaRef(_HistoryTransformSchemaRefRequired):
     """version: Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."""
-_HistoryTransformRequired = TypedDict('_HistoryTransformRequired', {'event': Literal['history.transform'], 't': int, 'seq': int, 'run': str, 'name': str, 'sha256': str, '_schema': HistoryTransformSchemaRef})
+_HistoryTransformRequired = TypedDict('_HistoryTransformRequired', {'event': Literal['history.transform'], 't': int, 'seq': int, 'run': str, 'name': str, 'sha256': str, '_schema': HistoryTransformSchemaRef, 'producer': Producer})
 
 class HistoryTransform(_HistoryTransformRequired):
     """The opening line of a projected copy of a run on the shared history stream: every line of this run that follows on this stream is a projection of the receipt copy by the named transform, so a reader can tell a projected copy from a whole one and by what (spec §8, informative). Stream only: the receipt copy is never projected and never carries this line.
@@ -220,12 +303,13 @@ class HistoryTransform(_HistoryTransformRequired):
     run: The execution whose copy on this stream is a projection (spec §2.1).
     name: What the transform is called: the name its configuration gave it, or the function's own name.
     sha256: SHA-256, hex, of the transform's source text as the runtime renders it. It tells two projections apart and pins which one wrote this copy; it is not a build identity, and nothing fetches it.
+    producer: The process that emitted this line (spec §1.3).
     """
 _LensSchemaRefRequired = TypedDict('_LensSchemaRefRequired', {'id': Literal['parley-vous.lens'], 'version': Literal['1.0.0']})
 
 class LensSchemaRef(_LensSchemaRefRequired):
     """version: Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."""
-_LensRequired = TypedDict('_LensRequired', {'event': Literal['lens'], 't': int, 'seq': int, 'run': str, 'query': LensQueryRef, 'asker': LensAsker, 'view': Literal['what-ran', 'what-failed', 'what-changed', 'how-it-decided', 'everything'], 'budget': LensBudget, 'window': LensWindow, 'loss': LensLoss, 'records': List[RecordRef], '_schema': LensSchemaRef})
+_LensRequired = TypedDict('_LensRequired', {'event': Literal['lens'], 't': int, 'seq': int, 'run': str, 'query': LensQueryRef, 'asker': LensAsker, 'view': Literal['what-ran', 'what-failed', 'what-changed', 'how-it-decided', 'everything'], 'budget': LensBudget, 'window': LensWindow, 'loss': LensLoss, 'records': List[RecordRef], '_schema': LensSchemaRef, 'producer': Producer})
 _LensOptional = TypedDict('_LensOptional', {'session': str, 'fold': bool, 'runs': List[RunSection]}, total=False)
 
 class Lens(_LensRequired, _LensOptional):
@@ -246,12 +330,13 @@ class Lens(_LensRequired, _LensOptional):
     loss: What the view loses against the records it was built from, so a later reader knows which questions this result can still answer and cannot mistake a digest for the whole. A digest that folded runs names fewer records than it stands for, and says how many in folded.
     runs: One section per run that records names, in the order records first names it, and none for any other run (flyingrobots/parley#83). It states once what is true of every record of the run — which invocation it was and what became of it — rather than on each entry. Read off the window's records when the lens is built, so it cannot drift from the head it summarises. Part of the line budget.bytes bounds. Optional so that lines written under the earlier drafts still validate; parley-read always writes it.
     records: The records this result was built from, by (run, seq), never more than budget.records of them. Stored rather than recomputed: projecting down to a result is cheap and expanding back up may be impossible within a budget, so the way back has to be written here. A result is built from records, never from another result. Each entry may also carry a fixed summary of the record it names — event, t and, on an error or warning, its code — so a reader can choose what to open without opening it (flyingrobots/parley#77, flyingrobots/parley#83). What is true of the entry's whole run, its identity and outcome, is stated once in runs. The summary is read off the record when the lens is built and is part of the line budget.bytes bounds.
+    producer: The process that emitted this line (spec §1.3).
     """
 _MessageSchemaSchemaRefRequired = TypedDict('_MessageSchemaSchemaRefRequired', {'id': Literal['parley-vous.schema'], 'version': Literal['1.0.0']})
 
 class MessageSchemaSchemaRef(_MessageSchemaSchemaRefRequired):
     """version: Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."""
-_MessageSchemaRequired = TypedDict('_MessageSchemaRequired', {'event': Literal['schema'], 't': int, 'seq': int, 'run': str, 'id': str, 'version': str, 'schema': Dict[str, Any], '_schema': MessageSchemaSchemaRef})
+_MessageSchemaRequired = TypedDict('_MessageSchemaRequired', {'event': Literal['schema'], 't': int, 'seq': int, 'run': str, 'id': str, 'version': str, 'schema': Dict[str, Any], '_schema': MessageSchemaSchemaRef, 'producer': Producer})
 
 class MessageSchema(_MessageSchemaRequired):
     """One message schema, carried by --schema and --help (spec §4.1, §4.2).
@@ -262,12 +347,13 @@ class MessageSchema(_MessageSchemaRequired):
     seq: The run's single counter (spec §1.3).
     run: The execution this line belongs to (spec §2.1).
     schema: The JSON Schema document for that exact (id, version).
+    producer: The process that emitted this line (spec §1.3).
     """
 _PageSchemaRefRequired = TypedDict('_PageSchemaRefRequired', {'id': Literal['parley-vous.page'], 'version': Literal['1.0.0']})
 
 class PageSchemaRef(_PageSchemaRefRequired):
     """version: Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."""
-_PageRequired = TypedDict('_PageRequired', {'event': Literal['page'], 't': int, 'seq': int, 'run': str, 'has_more': bool, '_schema': PageSchemaRef})
+_PageRequired = TypedDict('_PageRequired', {'event': Literal['page'], 't': int, 'seq': int, 'run': str, 'has_more': bool, '_schema': PageSchemaRef, 'producer': Producer})
 _PageOptional = TypedDict('_PageOptional', {'cursor': str}, total=False)
 
 class Page(_PageRequired, _PageOptional):
@@ -279,12 +365,13 @@ class Page(_PageRequired, _PageOptional):
     seq: The run's single counter (spec §1.3).
     run: The execution this line belongs to (spec §2.1).
     cursor: Opaque to the caller.
+    producer: The process that emitted this line (spec §1.3).
     """
 _ReadQuerySchemaRefRequired = TypedDict('_ReadQuerySchemaRefRequired', {'id': Literal['parley-vous.query'], 'version': Literal['1.0.0']})
 
 class ReadQuerySchemaRef(_ReadQuerySchemaRefRequired):
     """version: Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."""
-_ReadQueryRequired = TypedDict('_ReadQueryRequired', {'event': Literal['query'], 't': int, 'seq': int, 'run': str, 'asker': QueryAsker, 'view': Literal['what-ran', 'what-failed', 'what-changed', 'how-it-decided', 'everything'], 'budget': QueryBudget, 'window': QueryWindow, '_schema': ReadQuerySchemaRef})
+_ReadQueryRequired = TypedDict('_ReadQueryRequired', {'event': Literal['query'], 't': int, 'seq': int, 'run': str, 'asker': QueryAsker, 'view': Literal['what-ran', 'what-failed', 'what-changed', 'how-it-decided', 'everything'], 'budget': QueryBudget, 'window': QueryWindow, '_schema': ReadQuerySchemaRef, 'producer': Producer})
 _ReadQueryOptional = TypedDict('_ReadQueryOptional', {'session': str, 'note': str, 'fold': bool, 'records': List[RecordId]}, total=False)
 
 class ReadQuery(_ReadQueryRequired, _ReadQueryOptional):
@@ -303,13 +390,14 @@ class ReadQuery(_ReadQueryRequired, _ReadQueryOptional):
     note: Free text from the asker, recorded and never parsed. Nothing in the answer branches on it.
     fold: Whether the read may fold runs it judges to be repeats of one invocation with one result into the most recent of them (flyingrobots/parley#79). false: nothing is folded, so every run in the window keeps its own records and the budget alone decides what the answer names (flyingrobots/parley#133). true or absent: the reader folds, and the result's lens names the runs a fold stands for in the section of the run that stands for them (parley-vous.lens runs.folded.stands_for). The budget can leave that run out of the answer, and its section with it; the lens then reports that fold as a count alone (parley-vous.lens loss.folded). Never inferred: the reader records it only when the asker states it, and the lens echoes it. It selects nothing on a drill-down.
     records: Present only on a drill-down: the records the read asks for by (run, seq), the identity a parley-vous.lens names them by, in the order asked (flyingrobots/parley#51). A drill-down answers with exactly these records in full, a sidecar's stored record included, and an outcome per id; the view and window are recorded and select nothing, budget.records is the number of ids asked, and budget.bytes, when stated, bounds the records opened: whole records in the order asked while their summed size stays within it, and an over_budget outcome with no contents for each id past it (flyingrobots/parley#78). Absent on a read that answers with a digest.
+    producer: The process that emitted this line (spec §1.3).
     """
 _ReceiptHeadSchemaRefRequired = TypedDict('_ReceiptHeadSchemaRefRequired', {'id': Literal['parley-vous.receipt.head'], 'version': Literal['1.0.0']})
 
 class ReceiptHeadSchemaRef(_ReceiptHeadSchemaRefRequired):
     """version: Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."""
-_ReceiptHeadRequired = TypedDict('_ReceiptHeadRequired', {'event': Literal['receipt.head'], 't': int, 'seq': int, 'run': str, 'tool': str, 'v': str, 'argv': List[str], 'resolved': Dict[str, Any], 'inputs': List[InputDescriptor], '_schema': ReceiptHeadSchemaRef})
-_ReceiptHeadOptional = TypedDict('_ReceiptHeadOptional', {'inv': str, 'session': str, 'effects': HeadEffects, 'redacted': HeadRedacted, 'dry_run': bool}, total=False)
+_ReceiptHeadRequired = TypedDict('_ReceiptHeadRequired', {'event': Literal['receipt.head'], 't': int, 'seq': int, 'run': str, 'tool': str, 'v': str, 'argv': List[str], 'resolved': Dict[str, Any], 'inputs': List[InputDescriptor], '_schema': ReceiptHeadSchemaRef, 'producer': Producer})
+_ReceiptHeadOptional = TypedDict('_ReceiptHeadOptional', {'inv': str, 'inv_derivation': str, 'triggered_by': RecordId, 'session': str, 'effects': HeadEffects, 'inputs_complete': FootprintComplete, 'redacted': HeadRedacted, 'dry_run': bool}, total=False)
 
 class ReceiptHead(_ReceiptHeadRequired, _ReceiptHeadOptional):
     """First line of a receipt file. Carries what the bootstrap line deliberately omitted, so stdout stays small while the record stays complete.
@@ -322,9 +410,13 @@ class ReceiptHead(_ReceiptHeadRequired, _ReceiptHeadOptional):
     tool: The program that wrote this receipt, so a receipt read alone says what produced it (spec §5).
     v: That program's own version; with tool, a component of the inv preimage (spec §2.2) that a receipt read alone must carry.
     inv: Content-addressed identity of the question (spec §2.2); never includes a declared secret. Optional in v0.2: supplied when the tool documents its derivation and the identity is known at this point; never a placeholder (spec §2.2).
+    inv_derivation: The derivation that produced inv, as <name>/<version>. Required when inv is present; that presence rule is a reader check (contracts Table 5).
+    triggered_by: The record of the explicit request that initiated this run (contracts Table 5, ruled A1).
     argv: As received, after §5.3 redaction: a declared secret appears as the literal [redacted].
     resolved: After defaults, environment and path resolution. The gap between this and argv is where bugs live.
     inputs: Every declared input as a descriptor: its path, its role when the tool distinguishes roles, and a content digest once read. A digest that arrives later is carried by receipt.inputs (spec §2.2). Credential files are never inputs (§2.2).
+    inputs_complete: The run's claim about its read footprint. Closed: claimed_complete, known_partial, unknown. Absent means unstated, which a reader treats as unknown.
+    producer: The process that emitted this line (spec §1.3).
     redacted: Present and non-empty whenever a declared secret was supplied to the run; absent otherwise (spec §5.3). Lists where the head carries a replaced value, and which credential sources were present.
     dry_run: True when the run performed no subject-matter writes, no mutating remote action and no retention deletion (spec §4.3). Absent means false.
     """
@@ -332,8 +424,8 @@ _ReceiptInputsSchemaRefRequired = TypedDict('_ReceiptInputsSchemaRefRequired', {
 
 class ReceiptInputsSchemaRef(_ReceiptInputsSchemaRefRequired):
     """version: Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."""
-_ReceiptInputsRequired = TypedDict('_ReceiptInputsRequired', {'event': Literal['receipt.inputs'], 't': int, 'seq': int, 'run': str, 'inputs': List[InputDescriptor], '_schema': ReceiptInputsSchemaRef})
-_ReceiptInputsOptional = TypedDict('_ReceiptInputsOptional', {'inv': str}, total=False)
+_ReceiptInputsRequired = TypedDict('_ReceiptInputsRequired', {'event': Literal['receipt.inputs'], 't': int, 'seq': int, 'run': str, 'inputs': List[InputDescriptor], '_schema': ReceiptInputsSchemaRef, 'producer': Producer})
+_ReceiptInputsOptional = TypedDict('_ReceiptInputsOptional', {'inv': str, 'inv_derivation': str, 'complete': FootprintComplete}, total=False)
 
 class ReceiptInputs(_ReceiptInputsRequired, _ReceiptInputsOptional):
     """The metadata-finalisation record: late input digests and, when known, inv; emitted once inputs are settled and before end (spec §2.2).
@@ -345,12 +437,33 @@ class ReceiptInputs(_ReceiptInputsRequired, _ReceiptInputsOptional):
     run: The execution this line belongs to (spec §2.1).
     inputs: Every declared input as a descriptor: its path, its role when the tool distinguishes roles, and a content digest once read. A digest that arrives later is carried by receipt.inputs (spec §2.2). Credential files are never inputs (§2.2).
     inv: Present when the identity could be computed (spec §2.2).
+    inv_derivation: The derivation that produced inv, as <name>/<version>. Required when inv is present; that presence rule is a reader check (contracts Table 5).
+    complete: The run's claim about its read footprint, stated once on this finalisation record. Closed: claimed_complete, known_partial, unknown. Absent means the run made no claim.
+    producer: The process that emitted this line (spec §1.3).
+    """
+_ReceiptOutputsSchemaRefRequired = TypedDict('_ReceiptOutputsSchemaRefRequired', {'id': Literal['parley-vous.receipt.outputs'], 'version': Literal['1.0.0']})
+
+class ReceiptOutputsSchemaRef(_ReceiptOutputsSchemaRefRequired):
+    """version: Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."""
+_ReceiptOutputsRequired = TypedDict('_ReceiptOutputsRequired', {'event': Literal['receipt.outputs'], 't': int, 'seq': int, 'run': str, 'outputs': List[OutputDescriptor], '_schema': ReceiptOutputsSchemaRef, 'producer': Producer})
+_ReceiptOutputsOptional = TypedDict('_ReceiptOutputsOptional', {'complete': FootprintComplete}, total=False)
+
+class ReceiptOutputs(_ReceiptOutputsRequired, _ReceiptOutputsOptional):
+    """The output-footprint record: observed output entries and, when the run makes a claim, its write-footprint completeness statement.
+
+    Message `parley-vous.receipt.outputs`, schema version `1.0.0`.
+
+    t: POSIX time in milliseconds (spec §1.3).
+    seq: The run's single counter (spec §1.3).
+    run: The execution this line belongs to (spec §2.1).
+    complete: The run's claim about its write footprint so far, present only when the run makes one. Closed: claimed_complete, known_partial, unknown. Absent means the run made no claim.
+    producer: The process that emitted this line (spec §1.3).
     """
 _ReceiptStepSchemaRefRequired = TypedDict('_ReceiptStepSchemaRefRequired', {'id': Literal['parley-vous.receipt.step'], 'version': Literal['1.0.0']})
 
 class ReceiptStepSchemaRef(_ReceiptStepSchemaRefRequired):
     """version: Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."""
-_ReceiptStepRequired = TypedDict('_ReceiptStepRequired', {'event': Literal['receipt.step'], 't': int, 'seq': int, 'run': str, 'decision': str, 'because': str, '_schema': ReceiptStepSchemaRef})
+_ReceiptStepRequired = TypedDict('_ReceiptStepRequired', {'event': Literal['receipt.step'], 't': int, 'seq': int, 'run': str, 'decision': str, 'because': str, '_schema': ReceiptStepSchemaRef, 'producer': Producer})
 _ReceiptStepOptional = TypedDict('_ReceiptStepOptional', {'detail': Dict[str, Any]}, total=False)
 
 class ReceiptStep(_ReceiptStepRequired, _ReceiptStepOptional):
@@ -361,12 +474,13 @@ class ReceiptStep(_ReceiptStepRequired, _ReceiptStepOptional):
     t: POSIX time in milliseconds (spec §1.3).
     seq: The run's single counter (spec §1.3).
     run: The execution this line belongs to (spec §2.1).
+    producer: The process that emitted this line (spec §1.3).
     """
 _RedactionSchemaRefRequired = TypedDict('_RedactionSchemaRefRequired', {'id': Literal['parley-vous.redaction'], 'version': Literal['1.0.0']})
 
 class RedactionSchemaRef(_RedactionSchemaRefRequired):
     """version: Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."""
-_RedactionRequired = TypedDict('_RedactionRequired', {'event': Literal['redaction'], 't': int, 'seq': int, 'run': str, 'in': int, 'at': str, '_schema': RedactionSchemaRef})
+_RedactionRequired = TypedDict('_RedactionRequired', {'event': Literal['redaction'], 't': int, 'seq': int, 'run': str, 'in': int, 'at': str, '_schema': RedactionSchemaRef, 'producer': Producer})
 
 class Redaction(_RedactionRequired):
     """A receipt line recording a redaction not covered by the head's redacted field: in the head itself (in: 1) or in any later record or sidecar (spec §5.3).
@@ -378,13 +492,14 @@ class Redaction(_RedactionRequired):
     run: The execution this line belongs to (spec §2.1).
     in: The seq of the affected record: the head, a result, an error, a reasoning line, or the stored record a sidecar holds (its source).
     at: JSON Pointer (RFC 6901) within that record.
+    producer: The process that emitted this line (spec §1.3).
     """
 _RunBootstrapSchemaRefRequired = TypedDict('_RunBootstrapSchemaRefRequired', {'id': Literal['parley-vous.run.bootstrap'], 'version': Literal['1.0.0']})
 
 class RunBootstrapSchemaRef(_RunBootstrapSchemaRefRequired):
     """version: Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."""
-_RunBootstrapRequired = TypedDict('_RunBootstrapRequired', {'event': Literal['run'], 't': int, 'seq': Literal[0], 'tool': str, 'v': str, 'run': str, 'paths': ReceiptPaths, '_schema': RunBootstrapSchemaRef})
-_RunBootstrapOptional = TypedDict('_RunBootstrapOptional', {'inv': str, 'session': str, 'dry_run': bool}, total=False)
+_RunBootstrapRequired = TypedDict('_RunBootstrapRequired', {'event': Literal['run'], 't': int, 'seq': Literal[0], 'tool': str, 'v': str, 'run': str, 'paths': ReceiptPaths, '_schema': RunBootstrapSchemaRef, 'producer': Producer})
+_RunBootstrapOptional = TypedDict('_RunBootstrapOptional', {'inv': str, 'inv_derivation': str, 'triggered_by': RecordId, 'session': str, 'dry_run': bool}, total=False)
 
 class RunBootstrap(_RunBootstrapRequired, _RunBootstrapOptional):
     """First line of stdout, emitted before work begins so a crashed run still names its receipt.
@@ -395,16 +510,19 @@ class RunBootstrap(_RunBootstrapRequired, _RunBootstrapOptional):
     seq: The bootstrap line is always the first line the run emits, so it is the only line with a pinned seq.
     v: The program's own version, distinct from _schema.version on the same line (spec §3).
     inv: Content-addressed identity of the question: tool, version, normalised args, and the bytes of every declared input; never a declared secret (spec §2.2, §5.3). Optional in v0.2: supplied when the tool documents its derivation and the identity is known at this point; never a placeholder (spec §2.2).
+    inv_derivation: The derivation that produced inv, as <name>/<version>. Required when inv is present; that presence rule is a reader check (contracts Table 5).
+    triggered_by: The record of the explicit request that initiated this run (contracts Table 5, ruled A1).
     run: Unique, lexicographically sortable identity of this execution.
     session: Working period spanning runs. Supplied by the caller or inherited.
     paths: Files this run writes.
+    producer: The process that emitted this line (spec §1.3).
     dry_run: True when the run performed no subject-matter writes, no mutating remote action and no retention deletion (spec §4.3). Absent means false.
     """
 _SidecarSchemaRefRequired = TypedDict('_SidecarSchemaRefRequired', {'id': Literal['parley-vous.sidecar'], 'version': Literal['1.0.0']})
 
 class SidecarSchemaRef(_SidecarSchemaRefRequired):
     """version: Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."""
-_SidecarRequired = TypedDict('_SidecarRequired', {'event': Literal['sidecar'], 't': int, 'seq': int, 'run': str, 'source': int, 'path': str, 'bytes': int, 'sha256': str, '_schema': SidecarSchemaRef})
+_SidecarRequired = TypedDict('_SidecarRequired', {'event': Literal['sidecar'], 't': int, 'seq': int, 'run': str, 'source': int, 'path': str, 'bytes': int, 'sha256': str, '_schema': SidecarSchemaRef, 'producer': Producer})
 
 class Sidecar(_SidecarRequired):
     """A receipt line standing in for a record stored beside the receipt because it exceeded the inline threshold (spec §5).
@@ -418,12 +536,13 @@ class Sidecar(_SidecarRequired):
     path: Relative to the receipt's directory; never absolute, never escaping it.
     bytes: Length of the stored bytes.
     sha256: SHA-256 of the stored bytes; not the semantic digest of §7.1.
+    producer: The process that emitted this line (spec §1.3).
     """
 _StartupFailedSchemaRefRequired = TypedDict('_StartupFailedSchemaRefRequired', {'id': Literal['parley-vous.startup.failed'], 'version': Literal['1.0.0']})
 
 class StartupFailedSchemaRef(_StartupFailedSchemaRefRequired):
     """version: Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."""
-_StartupFailedRequired = TypedDict('_StartupFailedRequired', {'event': Literal['startup.failed'], 't': int, 'seq': Literal[0], 'run': str, 'tool': str, 'v': str, 'code': str, 'problem': str, '_schema': StartupFailedSchemaRef})
+_StartupFailedRequired = TypedDict('_StartupFailedRequired', {'event': Literal['startup.failed'], 't': int, 'seq': Literal[0], 'run': str, 'tool': str, 'v': str, 'code': str, 'problem': str, '_schema': StartupFailedSchemaRef, 'producer': Producer})
 _StartupFailedOptional = TypedDict('_StartupFailedOptional', {'remedy': str, 'remedy_target': str}, total=False)
 
 class StartupFailed(_StartupFailedRequired, _StartupFailedOptional):
@@ -433,12 +552,13 @@ class StartupFailed(_StartupFailedRequired, _StartupFailedOptional):
 
     seq: The only line the run emits (spec §1.3, §3.2).
     code: A §6 code in the startup namespace.
+    producer: The process that emitted this line (spec §1.3).
     """
 _WarningSchemaRefRequired = TypedDict('_WarningSchemaRefRequired', {'id': Literal['parley-vous.warning'], 'version': Literal['1.0.0']})
 
 class WarningSchemaRef(_WarningSchemaRefRequired):
     """version: Full validation is against the schema for this exact id and version (spec §4.5, §4.6)."""
-_WarningRequired = TypedDict('_WarningRequired', {'event': Literal['warning'], 't': int, 'seq': int, 'run': str, 'code': str, 'problem': str, '_schema': WarningSchemaRef})
+_WarningRequired = TypedDict('_WarningRequired', {'event': Literal['warning'], 't': int, 'seq': int, 'run': str, 'code': str, 'problem': str, '_schema': WarningSchemaRef, 'producer': Producer})
 _WarningOptional = TypedDict('_WarningOptional', {'measured': Any, 'limit': Any, 'remedy': str, 'remedy_target': str}, total=False)
 
 class Warning(_WarningRequired, _WarningOptional):
@@ -455,6 +575,7 @@ class Warning(_WarningRequired, _WarningOptional):
     limit: The threshold that was not met.
     remedy: The lever to pull. Omit rather than invent one.
     remedy_target: What the remedy applies to.
+    producer: The process that emitted this line (spec §1.3).
     """
-Line = Union[CacheHit, Command, End, Error, HistoryTransform, Lens, MessageSchema, Page, ReadQuery, ReceiptHead, ReceiptInputs, ReceiptStep, Redaction, RunBootstrap, Sidecar, StartupFailed, Warning]
+Line = Union[CacheHit, Command, DoctorSummary, DoctorViolation, End, Error, HistoryTransform, Lens, MessageSchema, Page, ReadQuery, ReceiptHead, ReceiptInputs, ReceiptOutputs, ReceiptStep, Redaction, RunBootstrap, Sidecar, StartupFailed, Warning]
 'Any Parley-vous message, told apart by `event`.'

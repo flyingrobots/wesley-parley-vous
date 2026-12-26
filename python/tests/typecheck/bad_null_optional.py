@@ -12,6 +12,7 @@ boot: RunBootstrap = {
     "v": "0.1.0",
     "run": "r",
     "paths": {"receipt": "/r.jsonl"},
+    "producer": {"tool": "count", "v": "0.1.0", "hostname": "host"},
     "_schema": {"id": "parley-vous.run.bootstrap", "version": "1.0.0"},
     "dry_run": None,
 }
